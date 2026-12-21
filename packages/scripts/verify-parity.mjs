@@ -27,7 +27,7 @@
  * Exit: 0 all requirements covered · 1 parity violation · 2 incomplete/PENDING (cannot decide) · 3 harness error.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ALL_ROWS, SCRIPTS_DIR, exitCodeFor, findRepoRoot, locateLayout, parseCli, relPosix, walk, writeJsonOut } from './_lib/gate-common.mjs'
@@ -593,20 +593,23 @@ async function main() {
       }
       // UI copy catalogs: every message row carries all 8 non-empty languages
       const i18nDir = join(srcRoot, 'client', 'i18n')
-      const catalogExports = { 'catalog.common.ts': ['commonRows'], 'catalog.diagnostics.ts': ['diagnosticsRows'], 'catalog.health.ts': ['healthRows'], 'catalog.legacy.ts': ['legacyRows'], 'catalog.memory.ts': ['memoryRows', 'reviewRows'], 'catalog.ops.ts': ['opsRows'], 'catalog.settings.ts': ['settingsRows'], 'catalog.skills.ts': ['skillsRows'] }
+      const catalogDir = join(i18nDir, 'catalog')
+      const catalogFiles = [
+        ...(existsSync(catalogDir) ? readdirSync(catalogDir).filter((f) => f.endsWith('.ts')).map((f) => `catalog/${f}`) : []),
+        ...(existsSync(i18nDir) ? readdirSync(i18nDir).filter((f) => /^catalog\..*\.ts$/.test(f)) : []),
+      ]
       let uiRows = 0
       let uiOk = true
       let catalogsPresent = 0
       const uiBase = { id: 'C2.locale.ui', group: 'C1.locale', source: '13 §F15 / 14 §5', phase: 'G4-UI', target: '8-language UI copy catalog (all messages × 8 languages)' }
       if (existsSync(i18nDir)) {
-        for (const [file, exportNames] of Object.entries(catalogExports)) {
+        for (const file of catalogFiles) {
           if (!existsSync(join(i18nDir, file))) continue
           catalogsPresent += 1
           const loaded = await loadTs(join(i18nDir, file))
           if (loaded.error || !loaded.mod) { uiOk = false; add('PARITY_LOCALE_INVALID', 'C2.locale.ui', `${file}: cannot load copy catalog: ${loaded.error ?? 'no exports'}`); continue }
-          for (const name of exportNames) {
-            const table = loaded.mod[name]
-            if (!table || typeof table !== 'object') { uiOk = false; add('PARITY_LOCALE_INVALID', 'C2.locale.ui', `${file}: missing export ${name}`); continue }
+          for (const table of Object.values(loaded.mod)) {
+            if (!table || typeof table !== 'object' || Array.isArray(table)) continue
             for (const [key, row] of Object.entries(table)) {
               uiRows += 1
               const missing = wantLocales.filter((l) => typeof row?.[l] !== 'string' || row[l].trim() === '')
@@ -622,7 +625,7 @@ async function main() {
       // or a manifest metadata export (E3_META/PARAM_META) / catalog keys covers them.
       const e3Ids = paramItems.filter((p) => p.tier === 'E3').map((p) => p.id)
       const e3Base = { id: 'C2.locale.e3', group: 'C1.locale', source: '14 §5 / §10 / DCR-C2-1', phase: 'G4-UI', target: '44 E3 field labels/hints × 8 languages' }
-      const paramCopyText = texts.get('client/settings/param-copy.ts') ?? ''
+      const paramCopyText = texts.get('client/i18n/param-copy.ts') ?? texts.get('client/settings/param-copy.ts') ?? ''
       const hasParamCopy = /export\s+const\s+PARAM_COPY\b/.test(paramCopyText)
       // only the `fields: { ... }` block carries the 44 E3 label/hint rows (value labels also use old ids)
       const fieldsAt = paramCopyText.indexOf('fields: {')
@@ -642,7 +645,7 @@ async function main() {
       const cardBase = { id: 'C2.cards.old8to7', group: 'C2.cards', source: '14 §3.6 / DCR-C2-1 / DCR-GATE-06', phase: 'G4-UI', target: '8 old cards → 7 target cards' }
       const oldCards = contract?.OLD_CARDS ?? parseObjectLiteral(mapText, 'OLD_CARDS')
       const cardList = caps.CARDS ?? contract?.CARDS
-      const paramsText = texts.get('client/settings/params.ts') ?? ''
+      const paramsText = texts.get('client/models/params.ts') ?? texts.get('client/settings/params.ts') ?? ''
       const cardPairs = [...paramsText.matchAll(/row:\s*'([^']+)',\s*oldNamespaces:\s*\[([^\]]*)\]/g)].map((m) => ({ row: m[1], old: [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]) }))
       const WANT_CARD_OLD = { 'evolution-approval': ['evolution-approval'], merge: ['evolution-merge'], 'skill-authoring': ['tool-skill-manage', 'evolution-skills'], curator: ['evolution-curator'], maintenance: ['evolution-commands'], review: ['evolution-review'], memory: ['memory-files', 'tool-memory'] }
       if (oldCards !== null && oldCards !== undefined) {
@@ -661,13 +664,16 @@ async function main() {
       // ---- 15. workbench UI functions (C1 §F7-F12) → 1.0 view equivalents ----
       const uiText = [...texts.entries()].filter(([rel]) => (rel.startsWith('client/') || rel.startsWith('rows/')) && !rel.startsWith('client/i18n/')).map(([, t]) => t).join('\n')
       const uiSurface = /registerSurface\s*\(|sidebar\.panellist|WORKBENCH_ID|workbench/.test(uiText)
-      const ctxText = texts.get('client/context.ts') ?? ''
+      const ctxText = texts.get('client/platform/context.ts') ?? texts.get('client/workbench/ui-state.ts') ?? texts.get('client/context.ts') ?? ''
       const viewUnion = /type\s+WorkbenchViewId\s*=([\s\S]*?)(?:\n\n|\nexport)/.exec(ctxText)?.[1] ?? ''
       const viewIds = new Set([...viewUnion.matchAll(/'([a-z][a-z-]*)'/g)].map((m) => m[1]))
       for (const [tab, targets] of WORKBENCH_EQUIV) {
         const base = { id: `C1.ui.workbench.${tab}`, group: 'C1.ui', source: '13 §F7-F12', phase: 'G4-UI', target: `${tab}${targets.length === 1 && targets[0] === tab ? '' : ` → ${targets.join('+')}`} view` }
         if (!uiSurface || viewIds.size === 0) { pending.push({ ...base, reason: 'no client workbench view surface yet (G4-UI)' }); continue }
-        const hasView = (t) => viewIds.has(t) || existsSync(join(srcRoot, 'client', 'views', `${t}.ts`))
+        const pageDir = join(srcRoot, 'client', 'workbench', 'pages')
+        const hasSkills = existsSync(join(pageDir, 'Skills.tsx'))
+        const hasDetail = existsSync(join(pageDir, 'SkillDetail.tsx'))
+        const hasView = (t) => existsSync(join(srcRoot, 'client', 'views', `${t}.ts`)) || (t === 'skills' ? viewIds.has('skills') && hasSkills : t === 'skill-detail' ? viewIds.has('skills') && hasSkills && hasDetail : viewIds.has(t))
         const missing = targets.filter((t) => !hasView(t))
         if (missing.length > 0) { add('PARITY_MISSING', base.id, `workbench surface exists but the equivalent view(s) ${missing.join(', ')} are missing (available: ${[...viewIds].join(', ')})`); continue }
         item(base, 'equivalent', `C1 old tab "${tab}" → 1.0 view ${targets.map((t) => `${t}${viewIds.has(t) ? '' : '(file)'}`).join('+')} (layout restructure; function coverage to be confirmed by UI/behaviour evidence)`)

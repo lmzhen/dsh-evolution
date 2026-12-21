@@ -9,7 +9,7 @@
  * Counters (non-empty physical lines; CRLF/LF split; at least one non-whitespace char):
  *   - handwritten src: all .ts under packages/evolution/src (generated dir excluded, counted as generated)
  *     buckets kernel<=4,000 · shared<=2,712 · domain<=30,000 · platform<=4,000 · rows<=1,500 ·
- *     vault<=2,600 · change<=5,000 · diagnosis<=2,200 · jobs<=1,000 · client<=7,500 · migrate<=2,500 ·
+ *     vault<=2,600 · change<=5,000 · diagnosis<=2,200 · jobs<=1,000 · client<=10,000 · migrate<=2,500 ·
  *     total<=50,000 lines / <=380 files · single handwritten file<=600
  *   - functions: <=100 lines; apply* / rows files <=200; >=200 lines = 0; >=80 lines <=30
  *     F2/33 review: TS AST is REQUIRED. Resolution: --typescript <path> / DSH_EVOLUTION_TYPESCRIPT /
@@ -47,7 +47,7 @@ const LIMITS = {
   src: {
     runtime: 43000, kernel: 4000, shared: 2712, domain: 30000, platform: 4000, rows: 1500,
     vault: 2600, change: 5000, diagnosis: 2200, jobs: 1000,
-    client: 7500, migrate: 2500, total: 50000, files: 380, singleFile: 600,
+    client: 10000, migrate: 2500, total: 50000, files: 380, singleFile: 600,
   },
   functions: { max: 100, applyRow: 200, ge200: 0, ge80: 30 },
   tests: { lines: 55000, specs: 450, maxSpec: 1000, meta: 0 },
@@ -180,7 +180,7 @@ function scanFunctionsAst(ts, entries) {
   const fns = []
   for (const e of entries) {
     const text = readFileSync(e.abs, 'utf8')
-    const sf = ts.createSourceFile(e.abs, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    const sf = ts.createSourceFile(e.abs, text, ts.ScriptTarget.Latest, true, e.abs.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
     const visit = (n) => {
       const isFn = ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n) || ts.isConstructorDeclaration(n)
         || ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n)

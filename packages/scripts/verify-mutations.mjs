@@ -32,10 +32,10 @@ import { SCRIPTS_DIR, findRepoRoot, locateLayout, parseCli, writeJsonOut } from 
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 const GATE_RUNNER = { structure: 'verify-structure.mjs', budget: 'verify-budget.mjs', generated: 'verify-generated.mjs', 'expiry-registry': 'verify-expiry.mjs', 'platform-contract': 'verify-platform-contract.mjs' }
 const MAX_ANCHORS = 30
-/** the anchor table is frozen — 14 behaviour + 10 gate = 24. Any change to the
+/** the anchor table is frozen — 14 behaviour + 11 gate = 25. Any change to the
  * anchor tables must update this constant deliberately; otherwise the row fails with
  * ANCHOR_REGISTRY_DRIFT (lab `--anchors` override mode is exempt: it runs the given list). */
-const EXPECTED_ANCHORS = 24
+const EXPECTED_ANCHORS = 25
 
 /* ----------------------- 14 behaviour/invariant anchors ----------------------- */
 /** Each: mutate `file` (under packages/evolution/), run `spec` with `pattern`; the test must turn red. */
@@ -64,7 +64,7 @@ const BEHAVIOR_ANCHORS = [
     find: "        : parsed === null", replace: "        : false" },
   { id: 'domain.search-limit', invariant: 'skill_search limit defaults to 3 (and clamps 1..20); truncation counts filtered hits', file: 'src/domain/skills/search-service.ts', spec: 'tests/domain/search-service.test.ts', pattern: 'limits default 3, clamp 1..20',
     find: "  if (typeof limit !== 'number' || Number.isNaN(limit)) return SKILL_SEARCH_DEFAULT_LIMIT", replace: "  if (typeof limit !== 'number' || Number.isNaN(limit)) return 1" },
-  { id: 'domain.skill-doc-bom', invariant: 'SkillDoc codec repairs a leading BOM (CS-01) without losing content', file: 'src/shared/frontmatter-block.ts', spec: 'tests/domain/skill-doc.test.ts', pattern: 'bom-lf-cs01',
+  { id: 'domain.skill-doc-bom', invariant: 'SkillDoc codec repairs a leading BOM (CS-01) without losing content', file: 'src/shared/frontmatter-locate.ts', spec: 'tests/domain/skill-doc.test.ts', pattern: 'bom-lf-cs01',
     find: "  const text = bom ? content.slice(1) : content", replace: "  const text = content" },
   { id: 'domain.memory-noop', invariant: 'memory duplicate add is a noop (no new tx/event, revision unchanged)', file: 'src/domain/memory/memory-service.ts', spec: 'tests/domain/memory-service.test.ts', pattern: 'memory-service: add/read/file/event',
     find: "    const noop = current.raw !== null && current.raw === nextContent", replace: "    const noop = false && current.raw !== null && current.raw === nextContent" },
@@ -82,6 +82,8 @@ const GATE_ANCHORS = [
     mutation: { kind: 'add', path: 'packages/evolution/src/domain/skills/platform-mutation.ts', content: "import { createNodeIo } from '../../platform/node-io.ts'\nexport const l = createNodeIo\n" } },
   { id: 'gate.f2-fn-over-100', invariant: 'F2: TS-AST function budget catches an object-property arrow >100 lines (lexical fallback missed it)', gate: 'budget', codes: ['FN_OVER_100'],
     mutation: { kind: 'add', path: 'packages/evolution/src/domain/skills/fn-mutation.ts', content: `export const handlers = {\n  big: (): number => {\n${Array.from({ length: 130 }, (_, i) => `    let v${i} = ${i}`).join('\n')}\n    return 0\n  },\n}\n` } },
+  { id: 'gate.f2-tsx-fn-over-100', invariant: 'F2: TSX ScriptKind counts a long arrow inside a top-level JSX attribute (old ScriptKind.TS counts 0 functions)', gate: 'budget', codes: ['FN_OVER_100'],
+    mutation: { kind: 'add', path: 'packages/evolution/src/client/workbench/pages/fn-tsx-mutation.tsx', content: `export const tsxAnchor = (\n  <button type="button" onClick={() => {\n${Array.from({ length: 130 }, (_, i) => `    const a${i} = ${i}`).join('\n')}\n  }}>\n    anchor\n  </button>\n)` } },
   { id: 'gate.file-over-600', invariant: 'G01 single handwritten file budget (>600 non-empty lines is red)', gate: 'budget', codes: ['FILE_OVER_600'],
     mutation: { kind: 'add', path: 'packages/evolution/src/domain/skills/file-mutation.ts', content: `${Array.from({ length: 601 }, (_, i) => `export const pad${i} = ${i}`).join('\n')}\n` } },
   { id: 'gate.generated-stale-artifact', invariant: 'G03 generated artifact freshness: an edited locale file is GENERATED_STALE', gate: 'generated', codes: ['GENERATED_STALE'],

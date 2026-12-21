@@ -4,15 +4,10 @@
  * failed dictionary registration can only fall back to English, never to a bare key (UI-07).
  * Placeholders are `{name}`; when `n === 1` and a `<key>.one` row exists, that form wins.
  */
-import { commonRows } from './catalog.common.ts'
-import { skillsRows } from './catalog.skills.ts'
-import { memoryRows, reviewRows } from './catalog.memory.ts'
-import { opsRows } from './catalog.ops.ts'
-import { healthRows } from './catalog.health.ts'
-import { settingsRows } from './catalog.settings.ts'
-import { diagnosticsRows } from './catalog.diagnostics.ts'
-import { runsRows } from './catalog.runs.ts'
-import { legacyRows } from './catalog.legacy.ts'
+import { targetRows } from './catalog/target.ts'
+import { pagesRows } from './catalog/pages.ts'
+import { errorsRows } from './catalog/errors.ts'
+import { overrideRows } from './catalog/overrides.ts'
 import { LOCALES, isLang, normalizeLang, type Lang, type Localized, type MessageParams } from './rows.ts'
 
 export { LOCALES, isLang, normalizeLang }
@@ -20,20 +15,14 @@ export type { Lang, Localized, MessageParams }
 
 /** The single message table. Order matters only for duplicate detection: new copy wins. */
 export const CATALOG = {
-  ...legacyRows,
-  ...commonRows,
-  ...skillsRows,
-  ...memoryRows,
-  ...reviewRows,
-  ...opsRows,
-  ...healthRows,
-  ...settingsRows,
-  ...diagnosticsRows,
-  ...runsRows,
+  ...errorsRows,
+  ...targetRows,
+  ...pagesRows,
+  ...overrideRows,
 } as const
 
 export type MessageKey = keyof typeof CATALOG
-export type Translate = (key: MessageKey, params?: MessageParams) => string
+export type Translate = (key: MessageKey | (string & {}), params?: MessageParams) => string
 
 const TABLE: Readonly<Record<string, Localized>> = CATALOG
 /** Fill `{name}` placeholders; an unmatched placeholder stays visible (a missing value is a bug to see). */

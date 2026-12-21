@@ -20,5 +20,7 @@ export function isLang(value: unknown): value is Lang {
 
 /** Narrow an unknown active-locale value to one of the eight; anything else reads English. */
 export function normalizeLang(value: unknown): Lang {
-  return isLang(value) ? value : 'en'
+  if (typeof value !== 'string') return 'en'
+  const base = value.trim().toLowerCase().split(/[-_]/)[0]
+  return isLang(base) ? base : 'en'
 }

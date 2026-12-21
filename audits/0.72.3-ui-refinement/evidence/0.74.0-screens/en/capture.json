@@ -1,0 +1,95 @@
+{
+ "port": 3114,
+ "lang": "en",
+ "fixture": true,
+ "errs": [],
+ "console": [],
+ "responses": [
+  200,
+  200,
+  200,
+  200,
+  200,
+  200,
+  200,
+  200,
+  200,
+  200,
+  200,
+  200,
+  200,
+  200,
+  200
+ ],
+ "pages": {
+  "overview": {
+   "head": "Overview",
+   "loading": 0,
+   "hanLines": [
+    "把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备"
+   ]
+  },
+  "skills": {
+   "head": "Skills",
+   "loading": 0,
+   "hanLines": [
+    "把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备",
+    "把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备",
+    "准备正式版本发布、需要按顺序核对证据或排查发布阻断时使用。"
+   ]
+  },
+  "memory": {
+   "head": "Memory",
+   "loading": 0,
+   "hanLines": [
+    "发布前先核对版本号、冻结账本和公共 npm 的 latest；本地 Windows 打包字节与 Linux CI 工件可",
+    "回答界面问题时按普通用户看截图：先讲结论，再给操作路径；区分已验证事实、合理推断和仍待确认的部分。",
+    "处理多会话并行时不要重启用户宿主，实验统一放在隔离目录。"
+   ]
+  },
+  "review": {
+   "head": "Review",
+   "loading": 0,
+   "hanLines": []
+  },
+  "approval": {
+   "head": "Approval",
+   "loading": 0,
+   "hanLines": []
+  },
+  "merge": {
+   "head": "Merge",
+   "loading": 0,
+   "hanLines": []
+  },
+  "curator": {
+   "head": "Automatic tidy-up",
+   "loading": 0,
+   "hanLines": []
+  },
+  "maintenance": {
+   "head": "Maintenance",
+   "loading": 0,
+   "hanLines": []
+  },
+  "health": {
+   "head": "Health",
+   "loading": 0,
+   "hanLines": []
+  },
+  "diagnostics": {
+   "head": "Diagnostics & params",
+   "loading": 0,
+   "hanLines": []
+  }
+ },
+ "nav": "[\"Overview\",\"Skills\",\"Memory\",\"Review\",\"Approval\",\"Merge\",\"Auto tidy-up\",\"Maintenance\",\"Health\",\"Diagnostics & params\"]",
+ "headButtons": "[\"Runtime checks\",\"Local self-check\",\"Parameter overview\",\"Refresh all\"]",
+ "tabs": [
+  "nf",
+  "nf"
+ ],
+ "previewClick": "Preview",
+ "previewText": "Change preview | This pending change is out of date, so the original plan can’t be previewed; restage it from the current content. | Technical details",
+ "settingsText": "Capability evolution | Every editable parameter is grouped below by feature; anything not listed is fixed by your install configuration. | Version 0.74.0 · Capability evolution settings and skill history | Writes and approval | Write approval | The master switch for write approval, how long pending items wait before they expire, and the “Write confirmation” "
+}

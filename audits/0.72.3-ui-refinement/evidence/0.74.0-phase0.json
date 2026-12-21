@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "gate": "0.74.0-phase0",
+  "date": "2026-12-21",
+  "base": {
+    "branch": "evolution-1.0",
+    "head": "b0ebcd7be",
+    "versionBefore": "0.73.0",
+    "releaseTarget": "0.74.0"
+  },
+  "approvals": {
+    "userGoal": "goal-38bc951a-7581-4cca-8e87-fe58c38c9c27",
+    "dcrReq01": "approved: client 7500->10000; function gates unchanged; bundle double hard gate unchanged, over-limit needs explicit DCR",
+    "gapSignoffs": "PHASE0-APPROVALS.md"
+  },
+  "gates": {
+    "g01Budget": {
+      "exit": 0,
+      "scripts": {
+        "root": "D:\\dsh\\dsh-evolution-1.0\\packages\\scripts",
+        "files": 29,
+        "lines": 7986,
+        "codeFiles": 24,
+        "jsonFiles": 4,
+        "otherFiles": 1,
+        "fallback": false
+      },
+      "functions": {
+        "scanner": "typescript-ast",
+        "ge80": 21,
+        "over100Count": 0,
+        "ge200": 0,
+        "applyRowMax": {
+          "name": "apply",
+          "file": "rows/review.ts",
+          "lines": 160
+        }
+      },
+      "testsMeta": 0,
+      "violations": []
+    },
+    "g06Parity": {
+      "exit": 0,
+      "summary": {
+        "requirements": 360,
+        "implemented": 260,
+        "equivalent": 6,
+        "deleted": 94,
+        "pending": 0,
+        "violations": 0,
+        "byGroup": {
+          "C1.commands": {
+            "implemented": 25,
+            "deleted": 4,
+            "pending": 0
+          },
+          "C1.topLevel": {
+            "implemented": 1,
+            "deleted": 1,
+            "pending": 0
+          },
+          "C1.tools": {
+            "implemented": 3,
+            "deleted": 2,
+            "pending": 0
+          },
+          "C1.actions": {
+            "implemented": 13,
+            "deleted": 0,
+            "pending": 0
+          },
+          "C1.routes": {
+            "implemented": 3,
+            "deleted": 0,
+            "pending": 0
+          },
+          "C1.routes.old": {
+            "implemented": 18,
+            "deleted": 2,
+            "pending": 0
+          },
+          "C1.rows.old": {
+            "implemented": 0,
+            "deleted": 32,
+            "pending": 0
+          },
+          "C2.namespaces": {
+            "implemented": 0,
+            "deleted": 12,
+            "pending": 0
+          },
+          "C1.rows.target": {
+            "implemented": 14,
+            "deleted": 0,
+            "pending": 0
+          },
+          "C2.switches": {
+            "implemented": 56,
+            "deleted": 5,
+            "pending": 0
+          },
+          "C2.params": {
+            "implemented": 89,
+            "deleted": 10,
+            "pending": 0
+          },
+          "C2.extras": {
+            "implemented": 10,
+            "deleted": 26,
+            "pending": 0
+          },
+          "C1.errors": {
+            "implemented": 2,
+            "deleted": 0,
+            "pending": 0
+          },
+          "C1.locale": {
+            "implemented": 26,
+            "deleted": 0,
+            "pending": 0
+          },
+          "C2.cards": {
+            "implemented": 1,
+            "deleted": 0,
+            "pending": 0
+          },
+          "C1.ui": {
+            "implemented": 5,
+            "deleted": 0,
+            "pending": 0
+          }
+        }
+      },
+      "violations": [],
+      "dualPath": "old-tree catalogs dynamic + new/old path fallback + pages AND; old tree 360/0/0"
+    },
+    "g04Expiry": {
+      "version": "0.74.0",
+      "exit": 0,
+      "violations": [],
+      "pending": [],
+      "migrateV1E2": "expires 0.75.0; targetVersion 0.74.0"
+    },
+    "g07Mutations": {
+      "exit": 0,
+      "verdict": "pass",
+      "summary": {
+        "anchors": 25,
+        "killed": 25,
+        "failed": 0,
+        "behaviour": 14,
+        "gate": 11,
+        "budget": 30,
+        "expected": 25,
+        "totalMs": 77644,
+        "tsArg": "D:\\dsh\\dsh-evolution-1.0\\node_modules\\typescript"
+      },
+      "newAnchor": "gate.f2-tsx-fn-over-100 (TSX ScriptKind 132-line arrow -> FN_OVER_100)"
+    }
+  },
+  "tsxSpike": {
+    "compiler": "TypeScript 6.0.3 (repo node_modules)",
+    "overlay": "r96-rc4-build/upstream-rc4",
+    "command": "node node_modules/typescript/bin/tsc -p upstream-rc4/packages/evolution/evolution/tsconfig.json --noEmit --pretty false",
+    "file": "temporary src/client/__spike.tsx (ReactNode + JSX button); removed after spike",
+    "exit": 0,
+    "tsconfig": {
+      "jsx": "react-jsx",
+      "lib": [
+        "ES2024",
+        "DOM",
+        "DOM.Iterable",
+        "ESNext.Disposable"
+      ]
+    }
+  },
+  "artifacts": {
+    "baselineClient": 6973,
+    "baselineClientLimitBefore": 7500,
+    "clientLimitAfter": 10000,
+    "baselineShared": 2684,
+    "sharedLimit": 2712,
+    "baselineScripts": 7978,
+    "scriptsAfter": 7986,
+    "scriptsLimit": 8000,
+    "scriptsHeadroom": 14,
+    "bundleBaselineRawKB": 673.57,
+    "bundleBaselineGzipKB": 183.48
+  },
+  "notes": [
+    "Phase 0 does not change product UI; only verifier/tsconfig/expiry/tests-budget contract + audit docs changed.",
+    "Old client 43 files remain until Phase 3; Phase 1 adds new architecture alongside, without feature additions to old views.",
+    "Full-src overlay tsc zero-error evidence is a Phase 1 exit criterion (R14-04/R15-02), not Phase 0."
+  ]
+}

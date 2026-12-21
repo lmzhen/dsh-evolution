@@ -1,7 +1,10 @@
 /** Frontmatter block parsing/normalization shared by SKILL.md codec and validators. */
 import { parse as parseYaml } from 'yaml'
 
-export type Eol = '\n' | '\r\n'
+export { stripCr, locateFrontmatterBlock, type Eol, type FrontmatterBlock } from './frontmatter-locate.ts'
+export { AUTHORING_DESCRIPTION_BAR } from './authoring-limits.ts'
+import { locateFrontmatterBlock } from './frontmatter-locate.ts'
+import type { Eol } from './frontmatter-locate.ts'
 
 /** Fields the platform catalog reads as STRINGS; a non-string value reads as absent there. */
 export const PLATFORM_STRING_FIELDS: readonly string[] = ['name', 'description', 'whenToUse']
@@ -12,60 +15,6 @@ export interface PlatformStringSplit {
   kind: 'sequence' | 'mapping' | 'scalar' | 'null'
 }
 
-export interface FrontmatterBlock {
-  readonly bom: boolean
-  readonly headerLines: readonly string[]
-  readonly header: string
-  readonly block: string
-  /** LF-normalized body after the closing fence (starts with `\n` when a newline follows the fence). */
-  readonly body: string
-  /** Exact text after the header, before CRLF normalization (BOM stripped). */
-  readonly rest: string
-  readonly nl: Eol
-}
-
-export function stripCr(line: string): string {
-  return line.endsWith('\r') ? line.slice(0, -1) : line
-}
-
-/** Locate the frontmatter block; null when there is no valid fence pair. */
-export function locateFrontmatterBlock(content: string): FrontmatterBlock | null {
-  const bom = content.startsWith('\uFEFF')
-  const text = bom ? content.slice(1) : content
-  if (!text.trimStart().startsWith('---')) return null
-  const firstBreak = text.indexOf('\n')
-  const nl: Eol = firstBreak > 0 && text[firstBreak - 1] === '\r' ? '\r\n' : '\n'
-  const lines = text.split('\n')
-  const opening = stripCr(lines[0] ?? '')
-  if (opening !== '---') return null
-  let end = -1
-  for (let index = 1; index < lines.length; index += 1) {
-    const line = lines[index] ?? ''
-    if (line === '---' || line === '---\r') {
-      end = index
-      break
-    }
-  }
-  if (end < 0) return null
-  const headerLines = lines.slice(0, end + 1)
-  const header = headerLines.join('\n')
-  const rest = text.slice(header.length)
-  return {
-    bom,
-    headerLines,
-    header,
-    block: lines.slice(1, end).join('\n'),
-    body: rest.replace(/\r\n/g, '\n'),
-    rest,
-    nl,
-  }
-}
-
-/**
- * Rebuild a full file from header lines, an LF body and the chosen EOL. A body
- * that does not start with `\n` gets one, so the closing fence can never be
- * glued to body text.
- */
 export function renderFrontmatterParts(headerLines: readonly string[], body: string, nl: Eol): string {
   const lfBody = body.replace(/\r\n/g, '\n')
   const separated = lfBody.startsWith('\n') ? lfBody : '\n' + lfBody
@@ -113,9 +62,6 @@ export const DEFAULT_SKILL_LIMITS: SkillLimits = {
   maxSkillContentChars: 100_000,
   descriptionStrict: false,
 }
-
-/** Hermes authoring quality bar for descriptions. */
-export const AUTHORING_DESCRIPTION_BAR = 60
 
 /* ------------------------------------------------------------------ */
 /* YAML layer                                                          */

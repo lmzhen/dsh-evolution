@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "targetVersion": "0.73.0",
-  "note": "Single expiry registry (G04 / DCR-GATE-09). 0.73.0 ships zero waivers; the legacy 0.69 migration pipeline/read-only window was deleted under DCR-21; the one-way 1.0->E2 offline migrator remains available for 0.69-0.72 homes through 0.74.0.",
+  "targetVersion": "0.74.0",
+  "note": "Single expiry registry (G04 / DCR-GATE-09). 0.74.0 ships zero waivers; the legacy 0.69 migration pipeline/read-only window was deleted under DCR-21; the one-way 1.0->E2 offline migrator remains available for 0.69-0.72 homes through 0.75.0 (renewed for the 0.74.0 platform-line release).",
   "entries": [
     {
       "id": "migrate-v1-e2",
       "kind": "migrator",
       "owner": "evolution runtime (G2)",
-      "reason": "One-way 1.0 home -> E2 Vault offline migration CLI (evolve-migrate); kept through 0.73.x so existing 0.69-0.72 homes still have an offline path; no runtime import.",
-      "expires": "0.74.0",
+      "reason": "One-way 1.0 home -> E2 Vault offline migration CLI (evolve-migrate); kept through 0.74.x so existing 0.69-0.72 homes still have an offline path; no runtime import.",
+      "expires": "0.75.0",
       "sunset": "0.72.0",
-      "note": "Entry point evolution/src/migrate.ts -> lib/migrate.js; export ./migrate-e2; no runtime import. Renewal to 0.74.0 is explicit debt for the 0.73.0 platform-line release; retiring it needs a separate data-compatibility decision."
+      "note": "Entry point evolution/src/migrate.ts -> lib/migrate.js; export ./migrate-e2; no runtime import. Renewal to 0.75.0 is explicit debt for the 0.74.0 platform-line release; retiring it needs a separate data-compatibility decision."
     }
   ]
 }

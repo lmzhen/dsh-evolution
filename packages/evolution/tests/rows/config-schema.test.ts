@@ -23,7 +23,7 @@ import * as reviewRow from '../../src/rows/review.ts'
 import * as skillAuthoringRow from '../../src/rows/skill-authoring.ts'
 import { DEFAULT_ENTRY_PREVIEW_CHARS, DEFAULT_MEMORY_PROVIDER_NAME, readEntryPreviewChars, readMemoryProvider } from '../../src/rows/memory.ts'
 import { liveConfigPort } from '../../src/rows/row-kit.ts'
-import { PARAM_CARDS, effectiveValue, invalidReason, isOverridden } from '../../src/client/settings/params.ts'
+import { PARAM_CARDS, effectiveValue, invalidReason, isOverridden } from '../../src/client/models/params.ts'
 import { ROWS } from '../../src/shared/capabilities.ts'
 import { createConfigPort } from '../../src/domain/policy/ports.ts'
 import {

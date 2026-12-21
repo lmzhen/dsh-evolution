@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "version": "0.74.0",
+  "baseline": {
+    "version": "0.73.0",
+    "rawKB": 673.57,
+    "gzipKB": 183.48
+  },
+  "current": {
+    "rawKB": 760.22,
+    "rawBytes": 760223,
+    "gzipKB": 210.53,
+    "wrapperFileBytes": 760474,
+    "wrapperGzipBytes": 210702,
+    "measurement": "tsdown minified client.body.js after artifact-indentation fix; client.js zlib gzip"
+  },
+  "delta": {
+    "rawKB": 86.65,
+    "rawPct": 12.86,
+    "gzipKB": 27.05,
+    "gzipPct": 14.74
+  },
+  "buildChanges": [
+    "tsdown minify:true in build-client.mjs",
+    "build-client artifact() no longer prefixes tabs to body lines (P0 fix: minified template literals inside catalog tables must not be indented); fixed build re-verified fresh in Chrome: en overview/health/curator/approval translated, 14 query 200",
+    "pages catalog column-major newline tables + EN override rows"
+  ],
+  "attribution": {
+    "codeOnlyBundleApprox": {
+      "rawKB": 411.35,
+      "gzipKB": 111.79,
+      "note": "pre-catalog minified build; includes target/errors/param-copy/CSS"
+    },
+    "pagesCatalogKeys": 826,
+    "translatedKeys": 588,
+    "reusedReviewedKeys": 238,
+    "extraRows": 16,
+    "languages": 8,
+    "totalCatalogRows": 941
+  },
+  "dcr": {
+    "id": "DCR-REQ-02",
+    "status": "APPROVED by user (2026-12-21 22:06 Asia/Shanghai) together with npm-publish 0.74.0 approval; approved values: 760.22 kB raw / 210.53 kB gzip",
+    "requested": "accept 0.74.0 client body 760.22 kB raw / 210.53 kB gzip (+86.65 kB raw / +27.05 kB gzip) instead of 0.73.0 673.57/183.48",
+    "rationale": "Full 8-language copy for 826 new Chinese-source UI keys + 16 manual rows; DESIGN requires 8-language completeness and forbids deleting copy; column layout + minify applied; without catalog code-only is 411.35/111.79. Additional catalog rows/CSS/JS from independent review fixes added ~12.7 kB raw / ~3.4 kB gzip over initial 747.52/207.16 build.",
+    "alternatives": [
+      "(A) approve DCR-REQ-02 (keeps complete 8-language copy)",
+      "(B) hold hard baseline: trim ~220 rare keys to EN fallback/delete copy, conflicting with 8-language completeness"
+    ]
+  }
+}

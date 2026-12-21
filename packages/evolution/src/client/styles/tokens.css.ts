@@ -1,0 +1,77 @@
+export const tokensCss = String.raw`
+:where(.evo-workbench, .evo-settings-page, .evo-install-scope, .evo-popover) {
+  --evo-bg: #ffffff; --evo-side: #fafaf9; --evo-surface: #ffffff;
+  --evo-ink: #1b211b; --evo-ink-2: #3e4740; --evo-ink-3: #5c655e;
+  --evo-line: #e1dfd8; --evo-line-soft: #eceae4;
+  --evo-hover: #f4f4f1; --evo-active: #ecece7; --evo-stat-hover-bg: #fcfdfc;
+  --evo-accent: #235e4c; --evo-accent-solid: #235e4c; --evo-accent-solid-hover: #1c4e3f; --evo-on-accent: #ffffff;
+  --evo-accent-weak: #ecf4f0; --evo-accent-line: #b1cfc1;
+  --evo-warn: #925022; --evo-warn-weak: #fbf1e8; --evo-warn-line: #e8cfba; --evo-warn-badge-ink: #7a431c;
+  --evo-danger: #9a3f26; --evo-danger-weak: #fbf0eb; --evo-danger-line: #efc9bc;
+  --evo-info: #3f5d72; --evo-info-weak: #eef3f7; --evo-info-line: #c9d9e3;
+  --evo-code-bg: #faf9f5;
+  --evo-ink-solid: #1b211b; --evo-ink-solid-hover: #303730; --evo-on-ink: #ffffff;
+  --evo-input-disabled-bg: #f6f5f2; --evo-input-disabled-ink: #6a726c; --evo-input-disabled-line: #d9d8d2;
+  --evo-chip-neutral-bg: #f0efea;
+  --evo-disabled-bg: #fbfbf9; --evo-disabled-ink: #b2b6b0; --evo-disabled-line: var(--evo-line);
+  --evo-switch-off-bg: #7f8680; --evo-switch-off-line: #6f766f; --evo-switch-thumb: #ffffff;
+  --evo-focus: #235e4c;
+  --evo-shadow-thumb: 0 1px 2px rgba(0,0,0,.24), 0 0 0 .5px rgba(0,0,0,.06);
+  --evo-shadow-dialog: 0 24px 64px rgba(20,24,20,.16), 0 0 0 .5px rgba(20,24,20,.08);
+  --evo-backdrop: rgba(20,24,20,.34);
+  --evo-font: var(--dsh-font-family-text, "Segoe UI"), "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --evo-mono: var(--dsh-font-family-code, ui-monospace), "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  --evo-font-delta: var(--dsh-content-font-delta, calc(var(--dsh-content-font-size, 14px) - 14px));
+  --evo-fs-20: calc(20px + var(--evo-font-delta) * 1.25);
+  --evo-fs-19: calc(19px + var(--evo-font-delta) * 1.2);
+  --evo-fs-18: calc(18px + var(--evo-font-delta) * 1.15);
+  --evo-fs-17: calc(17px + var(--evo-font-delta) * 1.15);
+  --evo-fs-15: calc(15px + var(--evo-font-delta) * 1.05);
+  --evo-fs-14-5: calc(14.5px + var(--evo-font-delta) * 1.03);
+  --evo-fs-14: calc(14px + var(--evo-font-delta));
+  --evo-fs-13-5: calc(13.5px + var(--evo-font-delta));
+  --evo-fs-13: calc(13px + var(--evo-font-delta));
+  --evo-fs-12-5: calc(12.5px + var(--evo-font-delta) * .95);
+  --evo-fs-12: calc(12px + var(--evo-font-delta) * .9);
+  --evo-fs-11: calc(11px + var(--evo-font-delta) * .85);
+  --evo-fs-10: calc(10px + var(--evo-font-delta) * .8);
+  --evo-control-h-md: calc(32px + var(--evo-font-delta));
+  --evo-control-h-sm: calc(28px + var(--evo-font-delta) * .9);
+  --evo-radius-xs: 7px; --evo-radius-sm: 8px; --evo-radius-md: 9px; --evo-radius-lg: 10px; --evo-radius-xl: 12px; --evo-radius-2xl: 16px;
+  --evo-link-underline: #d9d7cf; --evo-attention-ink: #7c4523; --evo-attention-dot: #c98255; --evo-attention-link: #5c493b; --evo-attention-underline: #c9aa92;
+  --evo-quiet-ink: #1f5a48; --evo-quiet-bg: #f2f8f5; --evo-meter-track: #efeee9; --evo-meter-fill: #7d9e8e;
+  --evo-expired-bg: #fcfcfa; --evo-status-dot-ok: #6c9a86; --evo-status-dot-muted: #b7bbb5;
+  --evo-notice-warn-bg: #fdf9f5; --evo-notice-warn-ink: #74452a; --evo-notice-danger-bg: #fdf5f2; --evo-notice-danger-ink: #8a3f2a;
+  --evo-notice-ok-bg: #f5faf7; --evo-notice-ok-ink: #285b4a; --evo-banner-warn-ink: #6f4220; --evo-banner-ok-ink: #45685a;
+  --evo-filter-ok: #6fa48e; --evo-filter-warn: #cf8d62; --evo-filter-error: #c36f55; --evo-glyph-bg: #f6f5f1;
+  --evo-latest-underline: #d4d2ca; --evo-latest-ver-bg: #f4f3ef; --evo-inline-code-bg: #f5f4f0; --evo-saved-bg: #f0f8f4; --evo-notice-inline-bg: #fbf6f0; --evo-tech-body-bg: #faf9f6;
+}
+body[data-ds-dark-theme] :where(.evo-workbench, .evo-settings-page, .evo-install-scope, .evo-popover) {
+  --evo-bg: var(--dsw-alias-bg-base, #151517); --evo-side: #18181a; --evo-surface: #1c1c1f;
+  --evo-ink: var(--dsw-alias-label-primary, #f4f6f4); --evo-ink-2: var(--dsw-alias-label-secondary, #c9d0ca); --evo-ink-3: var(--dsw-alias-label-tertiary, #a4ada6);
+  --evo-line: var(--dsw-alias-border-l2, rgba(255,255,255,.22)); --evo-line-soft: var(--dsw-alias-border-l1, rgba(255,255,255,.12));
+  --evo-hover: var(--dsw-alias-interactive-bg-hover, rgba(255,255,255,.07)); --evo-active: var(--dsw-alias-interactive-bg-active, rgba(255,255,255,.11)); --evo-stat-hover-bg: rgba(255,255,255,.04);
+  --evo-accent: #7fd3ae; --evo-accent-solid: #2f7a60; --evo-accent-solid-hover: #2a6e57; --evo-on-accent: #ffffff;
+  --evo-accent-weak: rgba(127,211,174,.12); --evo-accent-line: rgba(127,211,174,.32);
+  --evo-warn: #f0b388; --evo-warn-weak: rgba(240,179,136,.12); --evo-warn-line: rgba(240,179,136,.32); --evo-warn-badge-ink: #f5c39f;
+  --evo-danger: #f29b83; --evo-danger-weak: rgba(242,155,131,.12); --evo-danger-line: rgba(242,155,131,.32);
+  --evo-info: #9cc6dc; --evo-info-weak: rgba(156,198,220,.12); --evo-info-line: rgba(156,198,220,.32);
+  --evo-code-bg: #1f1f22;
+  --evo-ink-solid: #e8ece8; --evo-ink-solid-hover: #f5f7f5; --evo-on-ink: #151517;
+  --evo-input-disabled-bg: #232326; --evo-input-disabled-ink: #a4ada6; --evo-input-disabled-line: rgba(255,255,255,.16);
+  --evo-chip-neutral-bg: rgba(255,255,255,.08);
+  --evo-disabled-bg: #1c1c1f; --evo-disabled-ink: #8f9791; --evo-disabled-line: rgba(255,255,255,.12);
+  --evo-switch-off-bg: #6a726c; --evo-switch-off-line: #7d857f; --evo-switch-thumb: #f4f6f4;
+  --evo-focus: #7fd3ae;
+  --evo-shadow-thumb: 0 1px 2px rgba(0,0,0,.5), 0 0 0 .5px rgba(0,0,0,.25);
+  --evo-shadow-dialog: 0 24px 64px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.1);
+  --evo-backdrop: rgba(0,0,0,.55);
+  --evo-link-underline: rgba(255,255,255,.25); --evo-attention-ink: #f5c39f; --evo-attention-dot: #e0a273; --evo-attention-link: #e8d5c6; --evo-attention-underline: rgba(240,179,136,.45);
+  --evo-quiet-ink: #9fe0c3; --evo-quiet-bg: rgba(127,211,174,.08); --evo-meter-track: rgba(255,255,255,.1); --evo-meter-fill: #7fd3ae;
+  --evo-expired-bg: #18181a; --evo-status-dot-ok: #7fd3ae; --evo-status-dot-muted: #8f9791;
+  --evo-notice-warn-bg: rgba(240,179,136,.08); --evo-notice-warn-ink: #f5c39f; --evo-notice-danger-bg: rgba(242,155,131,.08); --evo-notice-danger-ink: #f7b5a2;
+  --evo-notice-ok-bg: rgba(127,211,174,.08); --evo-notice-ok-ink: #9fe0c3; --evo-banner-warn-ink: #f5c39f; --evo-banner-ok-ink: #9fe0c3;
+  --evo-filter-ok: #7fd3ae; --evo-filter-warn: #f0b388; --evo-filter-error: #f29b83; --evo-glyph-bg: #232326;
+  --evo-latest-underline: rgba(255,255,255,.25); --evo-latest-ver-bg: rgba(255,255,255,.08); --evo-inline-code-bg: #232326; --evo-saved-bg: rgba(127,211,174,.08); --evo-notice-inline-bg: rgba(240,179,136,.08); --evo-tech-body-bg: #1f1f22;
+}
+`

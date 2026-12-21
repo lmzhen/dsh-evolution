@@ -1,0 +1,103 @@
+{
+ "errs": [],
+ "console": [],
+ "zh": {
+  "overview": {
+   "head": "Overview",
+   "loading": 0,
+   "han": false
+  },
+  "skills": {
+   "head": "Skills",
+   "loading": 0,
+   "han": false
+  },
+  "memory": {
+   "head": "Memory",
+   "loading": 0,
+   "han": false
+  },
+  "review": {
+   "head": "Review",
+   "loading": 0,
+   "han": false
+  },
+  "approval": {
+   "head": "Approval",
+   "loading": 0,
+   "han": false
+  },
+  "merge": {
+   "head": "Merge",
+   "loading": 0,
+   "han": false
+  },
+  "curator": {
+   "head": "Automatic tidy-up",
+   "loading": 0,
+   "han": false
+  },
+  "maintenance": {
+   "head": "Maintenance",
+   "loading": 0,
+   "han": true
+  },
+  "health": {
+   "head": "Health",
+   "loading": 0,
+   "han": false
+  },
+  "diagnostics": {
+   "head": "Diagnostics & params",
+   "loading": 0,
+   "han": false
+  },
+  "paramRows": 10,
+  "preview": "nf",
+  "previewFiles": 0,
+  "settingsText": "no-page"
+ },
+ "en": {
+  "overview": {
+   "head": "Overview",
+   "loading": 0
+  },
+  "skills": {
+   "head": "Skills",
+   "loading": 0
+  },
+  "memory": {
+   "head": "Memory",
+   "loading": 0
+  },
+  "review": {
+   "head": "Review",
+   "loading": 0
+  },
+  "approval": {
+   "head": "Approval",
+   "loading": 0
+  },
+  "merge": {
+   "head": "Merge",
+   "loading": 0
+  },
+  "curator": {
+   "head": "Automatic tidy-up",
+   "loading": 0
+  },
+  "maintenance": {
+   "head": "Maintenance",
+   "loading": 0
+  },
+  "health": {
+   "head": "Health",
+   "loading": 0
+  },
+  "diagnostics": {
+   "head": "Diagnostics & params",
+   "loading": 0
+  },
+  "settingsText": "Capability evolution | Every editable parameter is grouped below by feature; anything not listed is fixed by your install configuration. | Version 0.74.0 · Capability evolution settings and skill history | Writes and approval | Write approval | The master swit"
+ }
+}

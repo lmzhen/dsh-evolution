@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "version": "0.74.0",
+  "generatedAt": "2026-12-21T13:53:58.054Z",
+  "reviewers": [
+    {
+      "name": "review-code",
+      "mode": "independent read-only code quality review",
+      "firstVerdict": "FAIL: 1 P0 (artifact indentation corrupts 825/826 page keys), 2 P1 (approvalConfirm boolean; review health.warn generic)",
+      "reReviewVerdict": "PASS — P0 and both P1 closed; no new P0/P1",
+      "verified": [
+        "build-client.mjs:67 body unchanged; fresh profile en-clean 10 pages English, 15/15 HTTP 200, 0 errors; catalog no tab prefixes; overrides no cycle; 941 rows 0 Han outside zh/ja; release bump consistent; 593/593 tests"
+      ],
+      "residualP2": [
+        "no unit test / fresh two-click armed capture for approval confirm path",
+        "merge detail single-slot state",
+        "stale --version 0.73.0 usage examples in verify scripts"
+      ]
+    },
+    {
+      "name": "review-ui",
+      "mode": "independent multimodal aesthetics/UX review vs DESIGN-v2/mockups",
+      "firstVerdict": "NOT PASS: P0 (390 nav hidden labels; params table crushed; empty evidence polluted), P1 (en stat/header/pills/units, table squeeze, preview raw code, memory numbering, EN plurals)",
+      "reReviewVerdict": "PASS — no remaining P0/P1 found in fixed build",
+      "verified": [
+        "narrow-zh 10 nav labels visible; params internal scroll readable; doctor/params single-line short cells; stale preview plain + tech fold + duplicate close removed; en overview stat/footnote; en approval/diagnostics right-aligned actions; en health pill nowrap; en maintenance packages intact; en curator 1×; settings Runtime space; memory 1/2/3; zh-empty clean"
+      ],
+      "acceptedResidualP2": [
+        "G-HEALTH-DIMS 300 vs 43 documented DTO semantics",
+        "en health detail orphan 60)",
+        "en skills Archived 0 alone on second filter row"
+      ],
+      "evidenceNotes": [
+        "EN doctor/params tabs were not filmed (duplicate screenshots removed from evidence)",
+        "narrow-zh captures are empty dev home; rich narrow tables/cards verified by metrics only"
+      ],
+      "notClaimed": [
+        "non-empty merge card, maintenance warning/curator plan visuals",
+        "dark theme / 10-22px / custom font visual pass",
+        "ja/es/fr/de/ru/pt visual screenshots"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "version": "0.74.0",
+  "tests": 593,
+  "pass": 593,
+  "fail": 0,
+  "durationMs": 176243,
+  "files": 139,
+  "specs": 130,
+  "clientTests": 43,
+  "log": "full-tests-074-final2.log",
+  "note": "Final run after all P0/P1 fixes; includes built-artifact P0 fix verified in fresh Chrome separately (realhost)."
+}

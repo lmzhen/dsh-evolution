@@ -160,7 +160,7 @@ Definition: **non-empty physical lines** (CRLF/LF split, at least one non-whites
 | item | limit | notes |
 |---|---:|---|
 | kernel / shared / domain / platform | 4,000 / 1,000 / 30,000 / 2,500 | recursive over `src`; `src/generated/**` is counted as generated, never handwritten |
-| rows / client / migrate | 1,200 / 7,500 / 2,500 | runtime = kernel+platform+domain+rows+shared+root |
+| rows / client / migrate | 1,200 / 10,000 / 2,500 | runtime = kernel+platform+domain+rows+shared+root; client 10,000 per DCR-REQ-01 (0.74.0), function gates unchanged |
 | runtime / handwritten total / files | 43,000 / 50,000 / 380 | root entries (`index.ts`, `runtime.ts`) count toward runtime/total |
 | single handwritten file | 600 | generated file / spec limits are 1,000 each |
 | functions | <=100; `apply*`/`rows/**` <=200; >=200 = 0; >=80 count <=30 | **TS AST only**; no TS => cannot-decide exit 2. Counts FunctionDeclaration, Method, Constructor, get/set, ArrowFunction, FunctionExpression (incl. object-property/class-field arrows). Name-based `apply*`/`rows/**` bucket. |
@@ -322,7 +322,7 @@ Surface extraction is live: the capability manifest (`ROWS`/`COMMANDS`/`TOP_LEVE
 `SKILL_ACTIONS`), `shared/contract.ts` (`API_ROUTES`/`QUERY_OPS`/`COMMAND_OPS`/`LEGACY_ROUTE_MAP`/
 `PARAM_CATALOG`/`EXTRA_CONFIG_META`/`RETIRED_CONFIG`/`LEGACY_ERROR_MAP`), `shared/errors.ts`,
 `migrate/profile.ts` (or `migrate/row-map.ts`) `ROW_TARGETS`/`NAMESPACE_TARGETS`, the generated
-locale/patch files, `client/i18n/catalog.*.ts`, `client/settings/params.ts`+`param-copy.ts`, the
+locale/patch files, `client/i18n/catalog/*.ts`, `client/models/params.ts`+`client/i18n/param-copy.ts`, the
 client view surface and the tool/route/action/runtime surfaces.
 
 Verdicts: `implemented` | `equivalent` (explicit mapping/DCR recorded, e.g. old workbench tabs → 1.0

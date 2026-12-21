@@ -64,7 +64,7 @@ function clientPackages() {
 
 /** Wrap one CommonJS body into the loader's factory artifact. */
 function artifact(id, body) {
-  const indented = body.split(/\r?\n/).map((line) => (line === '' ? '' : `\t\t${line}`)).join('\n')
+  const indented = body
   return [
     'window.__ModuleLoader__.load({',
     `\tid: ${JSON.stringify(id)},`,
@@ -94,6 +94,7 @@ const CLIENT_CONFIG = [
   "  format: ['cjs'],",
   "  platform: 'browser',",
   "  target: 'es2022',",
+  '  minify: true,',
   '  dts: false,',
   '  clean: true,',
   '  external: [/^react($|\\/)/, /^react-dom($|\\/)/, /^@deepseek-ai\\//, /^zod($|\\/)/, /^@tanstack\\//],',

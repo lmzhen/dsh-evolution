@@ -8,7 +8,7 @@
  *   - 2 bundle patches: evolution-all/cordis.patch.yml (12 rows) and evolution-host/cordis.patch.yml (8 rows);
  *   - 1 registry: scripts/gen-registry.json (artifact/source hashes, kinds, caps, generator lines).
  * It does NOT generate commands, tools, routes, DTOs, docs, capability graphs, tests or any code.
- * It also does NOT generate or verify UI runtime dictionaries (`client/i18n/catalog.*.ts`,
+ * It also does NOT generate or verify UI runtime dictionaries (`client/i18n/catalog/*.ts`,
  * `client/settings/param-copy.ts`): those are reviewed hand-maintained TS checked by client tests.
  *
  * Source of truth: `evolution/src/shared/capabilities.ts` (runtime data; erasable TS imported directly

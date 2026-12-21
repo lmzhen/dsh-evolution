@@ -1,0 +1,100 @@
+{
+ "errs": [],
+ "console": [],
+ "zh": {
+  "overview": {
+   "head": "Overview",
+   "loading": 0
+  },
+  "skills": {
+   "head": "Skills",
+   "loading": 0
+  },
+  "memory": {
+   "head": "Memory",
+   "loading": 0
+  },
+  "review": {
+   "head": "Review",
+   "loading": 0
+  },
+  "approval": {
+   "head": "Approval",
+   "loading": 0
+  },
+  "merge": {
+   "head": "Merge",
+   "loading": 0
+  },
+  "curator": {
+   "head": "Automatic tidy-up",
+   "loading": 0
+  },
+  "maintenance": {
+   "head": "Maintenance",
+   "loading": 0
+  },
+  "health": {
+   "head": "Health",
+   "loading": 0
+  },
+  "diagnostics": {
+   "head": "Diagnostics & params",
+   "loading": 0
+  },
+  "previewClick": "nf",
+  "previewText": ""
+ },
+ "en": {
+  "overview": {
+   "head": "Overview",
+   "loading": 0
+  },
+  "overviewStats": "[{\"k\":\"Skills\",\"v\":\"1\",\"kt\":133.140625,\"vt\":133.140625,\"kl\":521,\"vl\":629.875,\"kr\":548.25,\"vr\":639.65625},{\"k\":\"Memory entries\",\"v\":\"5\",\"kt\":133.140625,\"vt\":133.140625,\"kl\":673.65625,\"vl\":782.546875,\"kr\":760.390625,\"vr\":792.328125},{\"k\":\"Approval\",\"v\":\"0\",\"kt\":133.140625,\"vt\":133.140625,\"kl\":826.328125,\"vl\":935.53125,\"kr\":876.140625,\"vr\":944.984375},{\"k\":\"Merges awaiting approval\",\"v\":\"0\",\"kt\":133.140625,\"vt\":133.140625,\"kl\":978.984375,\"vl\":1088.203125,\"kr\":1080.203125,\"vr\":1097.65625},{\"k\":\"Review findings\",\"v\":\"3\",\"kt\":133.140625,\"vt\":133.140625,\"kl\":1131.65625,\"vl\":1240.546875,\"kr\":1217.46875,\"vr\":1250.328125},{\"k\":\"Health warnings\",\"v\":\"1\",\"kt\":133.140625,\"vt\":133.140625,\"kl\":1284.328125,\"vl\":1393.21875,\"kr\":1373.453125,\"vr\":1403}]",
+  "skills": {
+   "head": "Skills",
+   "loading": 0
+  },
+  "memory": {
+   "head": "Memory",
+   "loading": 0
+  },
+  "review": {
+   "head": "Review",
+   "loading": 0
+  },
+  "approval": {
+   "head": "Approval",
+   "loading": 0
+  },
+  "merge": {
+   "head": "Merge",
+   "loading": 0
+  },
+  "curator": {
+   "head": "Automatic tidy-up",
+   "loading": 0
+  },
+  "maintenance": {
+   "head": "Maintenance",
+   "loading": 0
+  },
+  "health": {
+   "head": "Health",
+   "loading": 0
+  },
+  "diagnostics": {
+   "head": "Diagnostics & params",
+   "loading": 0
+  }
+ },
+ "narrow": {
+  "overview": "{\"scrollW\":390,\"innerW\":390,\"labels\":10}",
+  "approval": "{\"scrollW\":390,\"innerW\":390,\"labels\":10}",
+  "health": "{\"scrollW\":390,\"innerW\":390,\"labels\":10}",
+  "skills": "{\"scrollW\":390,\"innerW\":390,\"labels\":10}",
+  "diagnostics": "{\"scrollW\":390,\"innerW\":390,\"labels\":10}"
+ },
+ "zhNav": "[\"Overview\",\"Skills\",\"Memory\"]",
+ "enNav": "[\"Overview\",\"Skills\",\"Memory\"]"
+}

@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "version": "0.74.0",
+  "generatedAt": "2026-12-21T13:51:56.501Z",
+  "build": {
+    "tscB": "exit 0 (build-lib --force)",
+    "buildLib": "exit 0 — evolution:32.js evolution-all:1.js evolution-host:1.js",
+    "clientBody": {
+      "rawKB": 760.22,
+      "gzipKB": 210.53
+    }
+  },
+  "budget": {
+    "exit": 0,
+    "source": {
+      "client": 7448,
+      "shared": 2686,
+      "rows": 1477,
+      "total": 41753
+    },
+    "limits": {
+      "client": 10000,
+      "shared": 2712,
+      "scripts": 8000,
+      "tests": 55000,
+      "ge80": 30
+    },
+    "functions": {
+      "ge80": 27,
+      "over100": 0
+    },
+    "scripts": {
+      "lines": 7987,
+      "limit": 8000
+    },
+    "tests": {
+      "lines": 22274,
+      "files": 139,
+      "specs": 130,
+      "maxSpec": {
+        "file": "platform/skill-provider.test.ts",
+        "lines": 922
+      },
+      "meta": 0,
+      "clientTests": 43
+    },
+    "docs": {
+      "files": 13,
+      "lines": 1594
+    },
+    "violations": 0
+  },
+  "parity": {
+    "exit": 0,
+    "requirements": 360,
+    "pending": 0,
+    "violations": 0,
+    "byGroup": {
+      "C1.commands": {
+        "implemented": 25,
+        "deleted": 4,
+        "pending": 0
+      },
+      "C1.topLevel": {
+        "implemented": 1,
+        "deleted": 1,
+        "pending": 0
+      },
+      "C1.tools": {
+        "implemented": 3,
+        "deleted": 2,
+        "pending": 0
+      },
+      "C1.actions": {
+        "implemented": 13,
+        "deleted": 0,
+        "pending": 0
+      },
+      "C1.routes": {
+        "implemented": 3,
+        "deleted": 0,
+        "pending": 0
+      },
+      "C1.routes.old": {
+        "implemented": 18,
+        "deleted": 2,
+        "pending": 0
+      },
+      "C1.rows.old": {
+        "implemented": 0,
+        "deleted": 32,
+        "pending": 0
+      },
+      "C2.namespaces": {
+        "implemented": 0,
+        "deleted": 12,
+        "pending": 0
+      },
+      "C1.rows.target": {
+        "implemented": 14,
+        "deleted": 0,
+        "pending": 0
+      },
+      "C2.switches": {
+        "implemented": 56,
+        "deleted": 5,
+        "pending": 0
+      },
+      "C2.params": {
+        "implemented": 89,
+        "deleted": 10,
+        "pending": 0
+      },
+      "C2.extras": {
+        "implemented": 10,
+        "deleted": 26,
+        "pending": 0
+      },
+      "C1.errors": {
+        "implemented": 2,
+        "deleted": 0,
+        "pending": 0
+      },
+      "C1.locale": {
+        "implemented": 26,
+        "deleted": 0,
+        "pending": 0
+      },
+      "C2.cards": {
+        "implemented": 1,
+        "deleted": 0,
+        "pending": 0
+      },
+      "C1.ui": {
+        "implemented": 5,
+        "deleted": 0,
+        "pending": 0
+      }
+    }
+  },
+  "platformContract": {
+    "exit": 0,
+    "violations": 0,
+    "releaseVersion": "0.74.0"
+  },
+  "structure": {
+    "exit": 0,
+    "result": "PASS"
+  },
+  "expiry": {
+    "exit": 0,
+    "version": "0.74.0"
+  },
+  "generated": {
+    "exit": 0,
+    "result": "PASS",
+    "note": "gen-registry regenerated at familyVersion 0.74.0 after manifest bump"
+  },
+  "mutations": {
+    "exit": 0,
+    "summary": "PASS: 25/25 anchors killed; 0 anchor(s) not killed / baseline not green",
+    "anchors": 25
+  },
+  "unitTests": {
+    "exit": 0,
+    "tests": 593,
+    "pass": 593,
+    "fail": 0,
+    "durationMs": 176243.1333,
+    "log": "full-tests-074-final2.log",
+    "note": "Run after P0/P1 fixes (artifact indentation, approval confirm, review generic warning, catalog rows/overrides, CSS)."
+  },
+  "manifestVersions": {
+    "root": "0.74.0",
+    "evolution": "0.74.0",
+    "evolutionAll": "0.74.0",
+    "evolutionHost": "0.74.0",
+    "releaseCommon": "0.74.0"
+  },
+  "sourceLogs": "final2-budget.json, final2-parity.json, final2-platform.json, final2-structure.log, final2-expiry.log, final2-generated.log, final2-mutations.log, full-tests-074-final2.log in lab",
+  "releaseArtifacts": {
+    "exit": 0,
+    "packages": [
+      "@lmzhen/dsh-evolution",
+      "@lmzhen/dsh-evolution-all",
+      "@lmzhen/dsh-evolution-host"
+    ],
+    "evidence": "final2-release-artifacts.json in lab"
+  }
+}

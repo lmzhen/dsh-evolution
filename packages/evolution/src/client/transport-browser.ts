@@ -14,7 +14,7 @@
  * environment) `createBrowserTransport()` returns `undefined`, the seat is not provided, and the
  * UI keeps its typed, localized `TRANSPORT_UNAVAILABLE` state instead of pretending to be offline.
  */
-import type { FetchInitLike, FetchLike, FetchResponseLike, Transport } from './transport.ts'
+import type { FetchInitLike, FetchLike, FetchResponseLike, Transport } from './core/transport.ts'
 
 /** Structural view of the platform's page-global transport hooks (`ClientTransportHooks.fetch`). */
 interface PlatformTransportHooks {

@@ -13,7 +13,7 @@ import { HealthService } from '../domain/skills/health/health.ts'
 import { GraphService, parseGraphNodeId, readMemoryIndex, renderGraphDirectory, type GraphNodeId, type LearningGraph } from '../domain/skills/learning-graph.ts'
 import type { WriteOrigin } from '../domain/skills/plan-common.ts'
 import { ReplayService } from '../domain/skills/replay.ts'
-import { readSkillDoc } from '../domain/skills/skill-doc.ts'
+import { displayBodyText } from '../shared/frontmatter-locate.ts'
 import { SkillService } from '../domain/skills/skill-service.ts'
 import { SkillWriteService, type SkillAction } from '../domain/skills/skill-write-service.ts'
 import { UsageService } from '../domain/skills/usage-service.ts'
@@ -38,12 +38,6 @@ export { runtimeConfig as Config }
 /** `evolution` host plus a lazy lookup of the other rows' services (`ctx.get` at call time). */
 export interface RuntimeHostWithServices extends RuntimeHost {
   readonly services: { get(name: string): unknown }
-}
-
-/** Old `displayBodyOf` semantics on the 1.0 codec: drop the frontmatter block and one leading blank line. */
-function displayBody(text: string): string {
-  const doc = readSkillDoc(text)
-  return doc === null || doc.body.trim() === '' ? text : doc.body.replace(/^\s*\n/, '')
 }
 
 export async function apply(ctx: RowContext): Promise<void> {
@@ -130,7 +124,7 @@ export async function apply(ctx: RowContext): Promise<void> {
       },
       replay: { replay: () => replayService.replay() },
       services: { get: (serviceName) => ctx.get(serviceName) },
-      text: { count: (text) => graphemeCount(text), truncate: (text, max) => truncateGraphemes(text, max, ''), displayBody },
+      text: { count: (text) => graphemeCount(text), truncate: (text, max) => truncateGraphemes(text, max, ''), displayBody: displayBodyText },
       // `/evolution skills refresh`: explicit external sync of both roots (28 §6.2); changes propagate
       // through the home revision/commit subscription, not through non-existent row refresh hooks.
       refreshSkills: async () => {

@@ -1,0 +1,56 @@
+{
+ "pages": {
+  "overview": {
+   "head": "总览",
+   "loading": 0,
+   "hasEmpty": false
+  },
+  "skills": {
+   "head": "技能库",
+   "loading": 0,
+   "hasEmpty": true
+  },
+  "memory": {
+   "head": "记忆",
+   "loading": 0,
+   "hasEmpty": true
+  },
+  "review": {
+   "head": "复核",
+   "loading": 0,
+   "hasEmpty": true
+  },
+  "approval": {
+   "head": "待我确认",
+   "loading": 0,
+   "hasEmpty": true
+  },
+  "merge": {
+   "head": "合并建议",
+   "loading": 0,
+   "hasEmpty": true
+  },
+  "curator": {
+   "head": "自动整理",
+   "loading": 0,
+   "hasEmpty": false
+  },
+  "maintenance": {
+   "head": "维护",
+   "loading": 0,
+   "hasEmpty": false
+  },
+  "health": {
+   "head": "健康检查",
+   "loading": 0,
+   "hasEmpty": true
+  },
+  "diagnostics": {
+   "head": "诊断与参数",
+   "loading": 0,
+   "hasEmpty": false
+  }
+ },
+ "errs": [],
+ "console": []
+}
