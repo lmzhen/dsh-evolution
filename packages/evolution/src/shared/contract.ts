@@ -42,8 +42,27 @@ export interface ApprovalPendingData { rows: ApprovalRow[] }
 export type ApprovalPreviewData = { available: true; id: string; kind: string; files: FileDiff[]; truncated: boolean; totalFiles: number } | { available: false; id: string; reason: string; code?: ContractErrorCode }
 
 export type VersionActionKind = 'baseline' | 'create' | 'patch' | 'update' | 'restore' | 'delete' | 'archive' | 'consolidate' | 'restructure' | 'extract' | 'merge' | 'support-write' | 'support-remove' | 'undo' | 'other'
+/** Origin label for one Skill version (execution-round provenance; never a logical-intent claim). */
+export type VersionSourceLabel = 'this-turn' | 'this-turn-review' | 'this-turn-notice' | 'review-prompt' | 'review-notice' | 'review-prompt-notice' | 'subagent' | 'review-aux' | 'curator' | 'merge' | 'manual' | 'external' | 'migration' | 'approved' | 'restaged' | 'extracted' | 'unknown'
+export interface VersionProvenance { label: VersionSourceLabel; groupKey?: string }
+export type EditRoundSource = 'agent-turn' | 'subagent' | 'review-aux' | 'curator' | 'merge'
+export type EditRoundAppliedVia = 'approval' | 'restage' | 'extract'
+/** Transport shape in plans/proposals and the ambient aux context; `runId` is projected to top-level `tx.runId`. */
+export interface EditRoundContext {
+  kind: 'turn' | 'run'
+  source: EditRoundSource
+  sessionId?: string
+  turn?: number
+  prompt?: boolean
+  notice?: boolean
+  userMessage?: boolean
+  runId?: string
+  appliedVia?: EditRoundAppliedVia
+}
+/** Persisted provenance (no transport runId; run identity lives in `tx.runId`). */
+export type StoredEditRound = Omit<EditRoundContext, 'runId'>
 /** One content/support version row (28 §4.5); `v` is the version number, `at` epoch ms. */
-export interface VersionRow { v: number; txId: string; unit: string; at: number; action: string; actionKind: VersionActionKind; path: string; chars: number; undoable: boolean; charsDelta?: number; runId?: string; summary?: string; reason?: string; current?: boolean }
+export interface VersionRow { v: number; txId: string; unit: string; at: number; action: string; actionKind: VersionActionKind; path: string; chars: number; undoable: boolean; charsDelta?: number; runId?: string; summary?: string; reason?: string; current?: boolean; provenance?: VersionProvenance }
 export interface HistorySkillRow { name: string; versions: number; description: string; managed: boolean; protectedBy: string | null; protectionUnknown: boolean; lastAt: number | null; pinned?: boolean; bodyChars?: number; supportFiles?: number | null; unreadable?: boolean; archived?: boolean; state?: string; archivedAt?: number | null }
 export interface HistorySkillsData { skills: HistorySkillRow[] }
 export interface HistoryVersionsData { name: string; content: VersionRow[]; support: VersionRow[] }

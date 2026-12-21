@@ -14,6 +14,7 @@
  * `unavailable`/`NEEDS_LIVE_SESSION` result instead of a fabricated completion.
  */
 import { AUX_COMPLETION_INSTRUCTION } from '../../shared/review-prompts.ts'
+import { currentEditRound } from '../skills/edit-round.ts'
 
 export const REVIEW_DONE_TOOL_NAME = 'review_done'
 export const REVIEW_WAIT_TOOL_NAME = 'review_wait'
@@ -239,7 +240,9 @@ function toolCallOf(raw: unknown, index: number): ReviewModelToolCall | null {
   if (typeof raw !== 'object' || raw === null) return null
   const value = raw as Record<string, unknown>
   if (typeof value.name !== 'string' || value.name.length === 0) return null
-  const id = typeof value.id === 'string' && value.id.length > 0 ? value.id : `call-${index}`
+  const ambient = currentEditRound()
+  const fallback = ambient?.kind === 'run' && ambient.runId !== undefined ? `review:${ambient.runId}:call-${index}` : `call-${index}`
+  const id = typeof value.id === 'string' && value.id.length > 0 ? value.id : fallback
   const args = typeof value.arguments === 'string' ? value.arguments : JSON.stringify(value.arguments ?? {})
   return { id, name: value.name, arguments: args }
 }

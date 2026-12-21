@@ -13,6 +13,7 @@ import { REVIEW_DONE_TOOL_NAME, type ReviewBoundary, type ReviewModelPort, type 
 import { reviewNoticeAllowed } from '../../src/domain/review/model.ts'
 import { FeedbackService } from '../../src/domain/skills/feedback-service.ts'
 import { sha256Hex } from '../../src/shared/content.ts'
+import { currentEditRound } from '../../src/domain/skills/edit-round.ts'
 
 const SESSION = 'sess-review-1'
 const BOUNDARY: ReviewBoundary = { sessionId: SESSION, boundarySeq: 1, turn: 4, messages: [{ role: 'user', content: 'task' }], toolAllow: ['skill_manage', 'memory'] }
@@ -461,5 +462,37 @@ test('WP7 P2-12: lifecycle-aborted review run returns aborted without report/eve
     assert.equal(f.host.home.read(reader => reader.getMeta('review.last')), null)
     assert.equal(Object.keys(f.host.home.read(reader => reader.listMeta('review.report:'))).length, 0)
     assert.equal(f.host.home.read(reader => reader.getEvents?.() ?? []).length, 0)
+  } finally { await f.close() }
+})
+
+test('aux review run binds the edit-round ALS to the claimed runId only inside the tool loop', async () => {
+  const f = await makeFixture()
+  try {
+    const review = reviewOf(f)
+    let round = 0
+    const ambient: Array<ReturnType<typeof currentEditRound>> = []
+    const ports: ReviewPorts = {
+      model: {
+        async next() {
+          round += 1
+          if (round === 1) return { text: 'checking', toolCalls: [{ id: 's1', name: 'skill_manage', arguments: JSON.stringify({ action: 'patch', name: 'alpha', old_string: 'a', new_string: 'b', summary: 'x' }) }] }
+          return { toolCalls: [{ id: 'd1', name: REVIEW_DONE_TOOL_NAME, arguments: JSON.stringify({ summary: 'done', memoryChanged: false, skillsChanged: [], unresolved: [] }) }] }
+        },
+      },
+      tools: {
+        async execute(input) {
+          ambient.push(currentEditRound())
+          return { results: input.calls.map((call) => ({ callId: call.id, text: 'ok' })) }
+        },
+      },
+      toolsCatalog: [],
+    }
+    assert.equal(currentEditRound(), undefined)
+    const result = await review.run({ sessionId: SESSION, boundary: BOUNDARY, trigger: 'cadence', ports })
+    assert.equal(result.ok, true)
+    assert.ok(result.status !== 'unavailable' && result.status !== 'skipped')
+    assert.equal(ambient.length, 1)
+    assert.deepEqual(ambient[0], { kind: 'run', source: 'review-aux', runId: result.runId })
+    assert.equal(currentEditRound(), undefined, 'ambient store does not leak past the aux tool loop')
   } finally { await f.close() }
 })

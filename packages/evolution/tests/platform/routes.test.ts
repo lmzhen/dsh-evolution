@@ -662,3 +662,40 @@ test('G3-backed ops: SERVICE_UNAVAILABLE without services; fake services exercis
     assert.equal(healthRows.scan.status, 'complete')
   } finally { await teardown(ctx, dir) }
 })
+
+test('version rows: opaque same-round groupKey, label enum, tag-only manual rows', async () => {
+  const { ctx, host, dir } = await boot()
+  try {
+    const writer = new SkillWriteService(domainHost(host))
+    const mk = (body: string) => `---\nname: "prov-demo"\ndescription: "provenance demo"\n---\n\n# Demo\n\n${body}\n`
+    const sessionActor = { type: 'session', id: 'session-provenance' }
+    const write = (action: 'create' | 'update', content: string, provenance?: { kind: 'turn'; source: 'agent-turn'; sessionId: string; turn: number }) =>
+      writer.execute({
+        args: { action, name: 'prov-demo', content },
+        actor: sessionActor, origin: 'foreground',
+        ...(provenance === undefined ? {} : { provenance }),
+      })
+    assert.equal((await write('create', mk('v1'), { kind: 'turn', source: 'agent-turn', sessionId: 'session-provenance', turn: 11 })).ok, true)
+    assert.equal((await write('update', mk('v2'), { kind: 'turn', source: 'agent-turn', sessionId: 'session-provenance', turn: 11 })).ok, true)
+    assert.equal((await write('update', mk('v3'), { kind: 'turn', source: 'agent-turn', sessionId: 'session-provenance', turn: 12 })).ok, true)
+    // A user-operator write has no model round and stays tag-only.
+    const manual = await writer.execute({ args: { action: 'update', name: 'prov-demo', content: mk('v4') }, actor: { type: 'user' }, origin: 'command' })
+    assert.equal(manual.ok, true)
+    const raw = await query(ctx, 'history.versions', { name: 'prov-demo' })
+    const rows = dataOf<{ content: Array<{ v: number; provenance?: { label: string; groupKey?: string } }> }>(raw).content
+    assert.equal(rows.length, 4)
+    assert.deepEqual(rows[0]!.provenance, { label: 'manual' }, 'manual row is tag-only')
+    // Newest model row is turn 12 (standalone visible segment); the two turn-11 rows share one opaque key.
+    const modelRows = rows.filter((row) => row.provenance?.label === 'this-turn')
+    assert.equal(modelRows.length, 3)
+    const turn11 = modelRows.filter((row) => row.provenance?.groupKey === modelRows[2]!.provenance?.groupKey)
+    assert.equal(turn11.length, 2, 'both turn-11 versions share the group key')
+    assert.notEqual(modelRows[0]!.provenance?.groupKey, modelRows[2]!.provenance?.groupKey)
+    for (const row of rows) {
+      if (row.provenance?.groupKey !== undefined) assert.match(row.provenance.groupKey, /^g\d+$/, 'group keys are opaque, not raw turn/session ids')
+    }
+    const body = JSON.stringify(raw)
+    assert.ok(!body.includes('session-provenance'), 'raw session id must not leak into version rows')
+    assert.ok(!body.includes('turn:session-provenance'), 'raw turn group key must not leak into version rows')
+  } finally { await teardown(ctx, dir) }
+})

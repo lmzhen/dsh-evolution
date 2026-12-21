@@ -1,7 +1,7 @@
 # 执行轮次来源（EditRound）设计 v3：两轮独立审查后的修订版
 
 - 日期：2026-12-21 初稿；2026-12-22 Round 1（v2）与 Round 2（v3）修订。
-- 状态：**设计建议，尚未实现**。本文是当前实现依据；审查记录见 [REVIEW-ROUND-1.md](REVIEW-ROUND-1.md)（v1→v2）与 [REVIEW-ROUND-2.md](REVIEW-ROUND-2.md)（v2→v3）；[UI-PROPOSAL.md](UI-PROPOSAL.md)、[SESSION-TURN-EVALUATION.md](SESSION-TURN-EVALUATION.md) 仍然有效。
+- 状态：**Phase 1 + 最小同轮可见性已于 2026-12-22 落地**（见 §9）；完整 Phase 2（折叠/组级回退/因果链）未实现。本文是当前实现依据；审查记录见 [REVIEW-ROUND-1.md](REVIEW-ROUND-1.md)（v1→v2）与 [REVIEW-ROUND-2.md](REVIEW-ROUND-2.md)（v2→v3）；[UI-PROPOSAL.md](UI-PROPOSAL.md)、[SESSION-TURN-EVALUATION.md](SESSION-TURN-EVALUATION.md) 仍然有效。
 - 一句话：**身份只取实际执行作用域——agent turn 用 `(sessionId, turn)`，插件进程内 run 直接复用 `tx.runId`；来源/触发/通知只记最小事实标签。Phase 1 只做来源采集 + 逐版本来源标签；分组 UI 是可选 Phase 2。**
 
 ## 1. v3 相对 v2 的关键修订
@@ -109,4 +109,28 @@ type Provenance = RoundIdentity & {
 
 ## 8. 状态
 
-- 仅设计文档（v3）与审查记录；**未写实现代码**。下一轮实现从 Phase 1 最小切片开始；若 Phase 2 数据门槛未达，不写分组 UI。
+- 设计（v3）与审查记录已归档；**Phase 1 + 最小同轮可见性已落地**（见 §9）；完整 Phase 2（默认折叠、组级回退、触发轮 N/通知 run 归因账本、父会话因果链）未实现，按数据门槛后置。
+
+## 9. 实现落地记录（Phase 1 + 最小同轮可见性，2026-12-22）
+
+### 9.1 已落地
+
+- **来源身份与最小事实**：`EditRoundContext/StoredEditRound` 在 `shared/contract.ts`；纯派生函数在 `domain/edit-round.ts`；ALS 在 `domain/skills/edit-round.ts`；live 映射/事实采集在 `domain/skills/edit-round-tracker.ts`。
+- **agent turn / PTC**：`skill-authoring` 无门控 session 监听维护 session 作用域的 `(rootCallId ?? callId) → {turn,step}`；`skill_manage.execute` 用 `rootCallId` 定位 PTC 根 turn；`tool/result`、`turn/end` 清理；callId 不跨 session 复用。
+- **aux 复核**：`ReviewService.run` 在 `claim.runId` 后、只围绕 `#executeAux` 绑定 ALS；`skill_manage` 解析 ALS 优先；aux 缺 id 时 fallback callId 带 `review:<runId>:` 前缀；`runId` 经 `legacy.tx.meta` 单条合并 payload 投影到 `tx.runId`，持久化 `editRound` 不重复存 runId；通知发送在 ALS 作用域之外。
+- **inject / 通知标签**：tracker 在写入前根据 `user/message` 的实际 source 观察 `prompt`（evolution-review notice 非结果通知）、`notice`（`self-improvement review`）与真实用户消息 `userMessage`；写入时用当下快照；不建通知账本、不承诺触发轮 N。手动 `/evolution review`/`learn` 仍为普通用户消息来源，暂未单独标为“手动提示”（见 9.2）。
+- **审批/重暂存/extract**：`apply`/`#proposalEvents` 各自只写一条合并 `legacy.tx.meta`；审批/重暂存/extract 设置 `appliedVia`；`tx.proposalId != null` 或带 `appliedVia` 的版本只显示来源标签、永不成组；`restage` 从 proposal meta 取原 provenance（经 `routes → runtime → SkillWriteService.restage`）并标 `restagedFrom`；extract step 1 的 proposal meta 带 provenance，step 2 自动批准沿用原轮次并标 `extracted`。
+- **curator/merge**：curator `settlePlan` 附加 run provenance 并把 `runId` 传给 `home.apply`/propose；merge `withMergeRunId` 附加 merge provenance，`apply/propose` 都经 `withMergeRunId`；merge `openStage` 回退 runId 改为进程内序号 + 随机后缀，`runAuthoring` 把 claim 的 runId 传入 `openStage`；job 子会话仍只读无写入。
+- **版本读取**：`VaultMemoryHome` 把 `editRound` 写入 legacy meta（transport runId 剥离）；`VaultHomeReader` 读出 `editRound`；`history.versionEntry` 派生 `{label, group}`；`routes.versionRows` 只对内容版本输出 `VersionRow.provenance = {label, groupKey?}`，groupKey 为每次响应的不透明 `gN`，不向浏览器下发原始 sessionId/turn/runId。
+- **UI（最小同轮可见性）**：`client/models/skills.ts` 的 `versionSegments` 仅把**连续、同 groupKey、≥2 个内容版本**合成组；`SkillDetail` 每组显示 `<h4>` 事实组头（如「本轮对话 · 可见 N 个正文版本」），组内逐版保留 vN/摘要/时间/比较/正文/回退；每版本显示来源标签（完整枚举见 `shared/contract.ts` / `models/skills.ts`）；support 版本不加标签、不分组；旧/无法派生版本显示「来源未记录」；无默认折叠、无组级回退；帮助文案说明“按实际执行轮次，不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。”；全部新文案 8 语言（zh/en/ja/es/fr/de/ru/pt）。
+- **测试**：`tests/domain/edit-round.test.ts`（纯派生/tracker/ALS）、`tests/domain/edit-round-write-paths.test.ts`（restage/extract）、`tests/rows/skill-authoring.test.ts`（direct/PTC/aux ALS、prompt/notice/mixed、cleanup、proposal approval）、`tests/platform/routes.test.ts`（opaque groupKey、标签、手动 tag-only、无 raw 泄漏）、`tests/review/review-service.test.ts`（aux ALS 仅包工具循环）、`tests/merge/authoring.test.ts` 与 `tests/curator/curator-service.test.ts`（run provenance）、`tests/client/skills-provenance.test.ts`（segments/本地化）。
+
+### 9.2 尚未实现/已知边界（与文档差异，按实际为准）
+
+- **不显示“第 N 轮触发”**：inject 触发轮 N 与 aux triggerTurn 未持久化；当前标签为 `复核提示生效`、`后台复核`，不写 N；不建 trigger 账本。
+- **手动 `/evolution review`、`/evolution learn` 注入**：`platform/commands.ts` 仍以 `source:{kind:'user'}` 注入，未单独识别为手动复核提示；其生效轮如发生编辑会显示为普通本轮来源/不含复核标签。后续如要区分，按 v3 §2 用专用 source/最小映射补齐。
+- **通知归因**：仅当写入前观察到实际 result notice（source form notice、summary `self-improvement review`）的 `user/message` 时标 `review-notice`/`this-turn-notice`；不持久化 notice→reviewRunId 关联，不显示原 review run。
+- **子代理**：子会话有独立 session/header origin；tracker 尽可能读取 `session.header.origin === 'subagent'`；未单测真实 `session/event` 的 header 传递（纯 tracker 测试覆盖）。父会话 `parentSession` 未落库到 provenance。
+- **旧 merge runId**：旧版本无 editRound，永不成组；新 merge 使用随机/唯一 runId；历史 `run_merge_*` 数据不用于分组。
+- **完整 Phase 2 未做**：折叠、组级回退、晚批准跨组关联、父/子因果链、通知账本、计数/埋点门槛均后置；当前分组只对 API 返回的内容版本窗口（200）内连续段生效，组头写「可见 N 个正文版本」；support 不参与分组，历史列表行“历史 N 条”仍含 support（未改既有计数）。
+- **真实宿主 UI 截图**：本地 lab overlay 宿主在本次验证环境启动受阻（模块加载长时间未就绪），未取得真实界面截图；已完成 TypeScript/client bundle 构建、API/客户端单元与集成测试；发布前需补一次真实宿主 UI 验收。

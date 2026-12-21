@@ -80,3 +80,12 @@
 **独立审查 Round 1（2026-12-22 追加）**：3 个上下文独立评审确认“执行轮次来源”方向成立，但指出 v1 的多处漏洞与过度设计；[EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md) 已修订为 v2（复用 `tx.runId`、最小扁平事实、修正 aux/PTC/通知/持久化接缝、非连续组、删 job 子会话写入、语义改称“执行轮次来源”）。**实施建议改为：Phase 1 先采集来源 + 逐版本来源标签（含晚批准/重暂存/子代理/通知后）；分组 UI 作为 Phase 2 可选，仅对连续内容版本段并满足门槛后开启。** 详见 [REVIEW-ROUND-1.md](REVIEW-ROUND-1.md)。
 
 **独立审查 Round 2（2026-12-22 追加）**：3 个新开的上下文独立评审复评 v2，结论均为 `adopt with changes`；确认 ALS 优先、单条合并 `legacy.tx.meta`、PTC 自动复核默认不触发、审批/重暂存/extract 永不成组、手动手册注入/8 语言/隐私/窗口等修正，设计升为 v3。详见 [REVIEW-ROUND-2.md](REVIEW-ROUND-2.md) 与最新 [EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md)。
+
+## 7. 落地记录（Phase 1 + 最小同轮可见性，2026-12-22）
+
+已按 Round 2 收束后的方案实现，具体实现边界以 [EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md) §9 为准：
+
+- **逐版本来源标签（已做）**：`SkillDetail` 历史版本行尾显示小号标签——`本轮对话`、`本轮对话（含复核提示）`、`本轮对话（含复核通知）`、`复核提示生效`、`复核结果通知后`、`本轮含复核提示与通知`、`子代理执行`、`后台复核`、`本次整理`、`本次合并`、`手动操作`、`外部同步`、`迁移`、`批准后生效`、`重新暂存后生效`、`提取后生效`、`来源未记录`。全部 8 语言（`client/i18n/catalog/target.ts`），无原始 session/turn/run ID 下发浏览器。
+- **最小同轮可见性（已做）**：同一内容版本列表中，**连续、同组、≥2 个正文版本**才显示轻量组头（`<h4>` + 左侧竖线），文案为 `{来源} · 可见 {n} 个正文版本`；单版本不显示组头，仅保留逐版标签。组内逐版保留 `vN`、当前/摘要/时间/比较/正文/回退；无默认折叠、无组级回退。
+- **诚实边界（按实现）**：不显示“第 N 轮触发”（inject/aux 均暂不显示触发轮）；proposal-mediated（批准/重暂存/extract）版本只带来源标签、永不成组；support 版本保持“附带文件版本”块，不加标签、不参与分组；旧/不可派生记录显示「来源未记录」；帮助文案明确“按实际执行轮次，不合并跨轮继续、通知后或子代理的修改”。手动 `/evolution review` 注入暂未与普通用户消息区分（后续按 v3 补专用 source/映射）。
+- **UI 验收状态**：已通过 TypeScript 构建、client bundle 构建、i18n 8 语言测试、segments/标签单测、API `history.versions` provenance/groupKey 集成测试；**真实宿主截图尚未取得**（本地 lab overlay 宿主启动阻塞），发布前需补真机 UI 验收。

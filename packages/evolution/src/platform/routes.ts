@@ -10,7 +10,7 @@ import {
   type HistoryBodyData, type HistoryDiffData,
   type HistoryVersionsData, type MaintenanceViewData, type MemoryViewData, type MutationAck, type OverviewData, type ParamApplies,
   type ParamRow, type ParamTier, type ParamsViewData, type QueryOp, type ReviewViewData, type ReviewViewPayload, type SkillDetailData, type TextDiffHunk,
-  type UndoData, type VersionActionKind, type VersionRow, type WriteAck,
+  type EditRoundContext, type UndoData, type VersionActionKind, type VersionProvenance, type VersionRow, type WriteAck,
 } from '../shared/contract.ts'
 import { isEvolutionError } from '../shared/errors.ts'
 import { ROWS } from '../shared/capabilities.ts'
@@ -32,7 +32,7 @@ export interface HomePort {
   syncExternal(opts: { scope?: 'all' | 'paths'; mode?: 'fast' | 'hash'; waitMs?: number }): Promise<{ imported: string[]; deleted: string[]; issues: unknown[]; rev: number }>
   contentRevision(): number
 }
-export interface VersionLike { version: number; txId: string; unit: string; runId: string | null; at: number; action: string; path: string; hash: string | null; chars: number; summary?: string; undoable: boolean; reason?: string }
+export interface VersionLike { version: number; txId: string; unit: string; runId: string | null; at: number; action: string; path: string; hash: string | null; chars: number; summary?: string; undoable: boolean; reason?: string; provenance?: { label: VersionProvenance['label']; group?: string } | undefined }
 export interface SkillRowLike { name: string; description: string; whenToUse?: string | undefined; managed: boolean; pinned: boolean; protectedBy: string | null; protectionUnknown: boolean; unreadable: boolean; bodyChars?: number | undefined; supportFiles: number | null }
 export interface SkillPort { listSummaries(): SkillRowLike[]; readDoc(skillId: string): { content: string; hash: string; doc: { frontmatter: Readonly<Record<string, unknown>>; body: string } | null } | null; listSupportFiles(skillId: string): { kind: 'present'; files: readonly string[]; dirs: number } | { kind: 'unknown'; reason: string } }
 export interface HistoryPort { versions(input: { skillId: string; chain?: 'content' | 'support'; limit?: number }): VersionLike[]; summaryBySkill(): Map<string, { content: number; support: number; lastAt: number }>; buildRestorePlan(input: { skillId: string; to?: number | string; unit?: string; actor: ActorRef; reason?: string }): { kind: 'noop' | 'plan'; reason?: string; plan?: PlanLike } }
@@ -63,7 +63,7 @@ export interface PlanBuildLike { plan?: PlanLike | undefined; message: string; n
 export interface ArchivedSkillReadLike { skillId: string; archiveDir: string; description: string; whenToUse?: string | undefined; body: string; support: readonly string[]; archivedAt: number | null }
 export interface WritePort {
   execute(request: { action: string; args: Record<string, unknown>; actor: ActorRef; origin: string }): Promise<{ ok: boolean; message: string; pending?: boolean; proposalId?: string; proposal_id?: string; txId?: string; rev?: number }>
-  restage?(request: { action: string; args: Record<string, unknown>; actor: ActorRef; origin: string }): Promise<{ ok: boolean; message: string; pending?: boolean; proposalId?: string; proposal_id?: string; txId?: string; rev?: number }>
+  restage?(request: { action: string; args: Record<string, unknown>; actor: ActorRef; origin: string; provenance?: EditRoundContext; restagedFrom?: string }): Promise<{ ok: boolean; message: string; pending?: boolean; proposalId?: string; proposal_id?: string; txId?: string; rev?: number }>
   planRestructure?(input: { actor: ActorRef; origin: string; name: string; moves: ReadonlyArray<{ heading: string; to_file: string }>; summary?: string }): unknown
   archive: {
     planRestore(input: { skillId: string; actor: ActorRef; origin: string }): PlanBuildLike
@@ -100,10 +100,21 @@ export type OpOutcome<T = unknown> = { ok: true; data: T } | { ok: false; error:
 const ACTION_KIND: Readonly<Record<string, VersionActionKind>> = { create: 'create', patch: 'patch', edit: 'patch', update: 'update', restore: 'restore', delete: 'delete', archive: 'archive', consolidate: 'consolidate', restructure: 'restructure', extract: 'extract', merge: 'merge', write_file: 'support-write', remove_file: 'support-remove', undo: 'undo' }
 const contentVersions = (deps: ApiDeps, name: string, limit = 200): VersionLike[] => deps.history.versions({ skillId: name, chain: 'content', limit })
 function versionRows(entries: readonly VersionLike[], chain: 'content' | 'support'): VersionRow[] {
+  const opaqueGroups = new Map<string, string>()
+  const opaqueGroupKey = (raw: string): string => {
+    const existing = opaqueGroups.get(raw)
+    if (existing !== undefined) return existing
+    const key = `g${opaqueGroups.size + 1}`
+    opaqueGroups.set(raw, key)
+    return key
+  }
   return entries.map((entry, index) => {
     const older = entries[index + 1]
     const delta = chain === 'content' && older !== undefined ? entry.chars - older.chars : undefined
-    return { v: entry.version, txId: entry.txId, unit: entry.unit, at: entry.at, action: entry.action, actionKind: ACTION_KIND[entry.action] ?? 'other', path: entry.path, chars: entry.chars, undoable: entry.undoable, ...(delta !== undefined ? { charsDelta: delta } : {}), ...(entry.runId ? { runId: entry.runId } : {}), ...(entry.summary !== undefined ? { summary: entry.summary } : {}), ...(entry.reason !== undefined ? { reason: entry.reason } : {}), ...(chain === 'content' && entry.reason === 'already-current' ? { current: true } : {}) }
+    const provenance: VersionProvenance | undefined = chain === 'content' && entry.provenance !== undefined
+      ? { label: entry.provenance.label, ...(entry.provenance.group === undefined ? {} : { groupKey: opaqueGroupKey(entry.provenance.group) }) }
+      : undefined
+    return { v: entry.version, txId: entry.txId, unit: entry.unit, at: entry.at, action: entry.action, actionKind: ACTION_KIND[entry.action] ?? 'other', path: entry.path, chars: entry.chars, undoable: entry.undoable, ...(delta !== undefined ? { charsDelta: delta } : {}), ...(entry.runId ? { runId: entry.runId } : {}), ...(entry.summary !== undefined ? { summary: entry.summary } : {}), ...(entry.reason !== undefined ? { reason: entry.reason } : {}), ...(chain === 'content' && entry.reason === 'already-current' ? { current: true } : {}), ...(provenance === undefined ? {} : { provenance }) }
   })
 }
 function versionText(deps: ApiDeps, entry: VersionLike): string | null {
@@ -418,7 +429,12 @@ async function restageApprovalOp(id: string, deps: ApiDeps): Promise<{ id: strin
   if (restage === undefined || typeof restage.action !== 'string' || typeof restage.args !== 'object' || restage.args === null || deps.write.restage === undefined) {
     throw new OpError('PLAN_NOT_APPLICABLE', { proposalId: id })
   }
-  const result = await deps.write.restage({ action: restage.action, args: restage.args as Record<string, unknown>, actor: USER, origin: 'command' })
+  const rawProvenance = (existing.plan.meta as { editRound?: unknown } | undefined)?.editRound
+  const originalProvenance = typeof rawProvenance === 'object' && rawProvenance !== null && !Array.isArray(rawProvenance) ? rawProvenance as EditRoundContext : undefined
+  const result = await deps.write.restage({
+    action: restage.action, args: restage.args as Record<string, unknown>, actor: USER, origin: 'command', restagedFrom: id,
+    ...(originalProvenance === undefined ? {} : { provenance: originalProvenance }),
+  })
   if (result.pending !== true || result.proposalId === undefined) throw new OpError('PLAN_NOT_APPLICABLE', { proposalId: id })
   return { id, status: 'pending', proposalId: result.proposalId, restagedFrom: id, message: `已重新暂存（${result.proposalId}）` }
 }

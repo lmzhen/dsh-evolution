@@ -1,5 +1,6 @@
 import type { Actor, ProposalStatus, ProposalView, RunStatus } from './plan.ts'
 import type { PathKind } from '../shared/paths.ts'
+import type { StoredEditRound } from '../shared/contract.ts'
 
 export interface PathRecord {
   path: string
@@ -37,6 +38,7 @@ export interface TxRecord {
   runId: string | null
   undoOf: string | null
   migrationRef: string | null
+  editRound?: StoredEditRound | undefined
 }
 
 export interface TxOpRecord {

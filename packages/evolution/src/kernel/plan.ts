@@ -3,6 +3,7 @@ import { prepareContent, isValidHash, type ContentKind } from '../shared/content
 import { EvolutionError } from '../shared/errors.ts'
 import { LIMITS } from '../shared/limits.ts'
 import { assertSkillId, parseLogicalPath, type PathKind } from '../shared/paths.ts'
+import type { VersionSourceLabel } from '../shared/contract.ts'
 
 export type ActorType = 'session' | 'agent' | 'user' | 'system' | 'migration' | 'external'
 
@@ -147,6 +148,8 @@ export interface VersionEntry {
   summary?: string
   undoable: boolean
   reason?: string
+  /** Provenance summary derived from transaction edit-round metadata (optional; old rows omit it). */
+  provenance?: { label: VersionSourceLabel; group?: string }
 }
 
 export interface HistoryPage {

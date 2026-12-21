@@ -11,6 +11,7 @@
  * writes SQL/fs and never keeps a second journal.
  */
 import { EvolutionError, isEvolutionError } from '../../shared/errors.ts'
+import { randomUUID } from 'node:crypto'
 import type { Actor, TxReceipt, TxPlan } from '../../kernel/plan.ts'
 import type { HomeReader } from '../../kernel/read.ts'
 import type { DomainHost } from '../policy/ports.ts'
@@ -38,7 +39,7 @@ function mergeRunIdOf(plan: TxPlan): string | undefined {
 function withMergeRunId(plan: TxPlan, runId: string | undefined): TxPlan {
   if (runId === undefined || runId === '') return plan
   const meta = plan.meta as { merge?: Record<string, unknown> } | undefined
-  return { ...plan, meta: { ...meta, merge: { ...(meta?.merge ?? {}), runId } } }
+  return { ...plan, meta: { ...meta, merge: { ...(meta?.merge ?? {}), runId }, editRound: { kind: 'run', source: 'merge', runId } } }
 }
 import { eligibilityOf, prescreenSkills, selectCandidates } from './prescreen.ts'
 import { createMergeStage, type MergeStageData } from './stage.ts'
@@ -305,7 +306,9 @@ export class MergeService implements MergeCommandContext {
     let runId = input.runId
     if (runId === undefined) {
       this.#seq += 1
-      runId = `run_merge_${rowId}${this.#seq === 1 ? '' : `_${this.#seq}`}`
+      // A persisted/random suffix keeps run ids unique across restarts (the old process-local
+      // sequence restarted at 1 and could merge two distinct authoring runs under one id).
+      runId = `run_merge_${rowId}_${this.#seq}_${randomUUID().replaceAll('-', '').slice(0, 12)}`
     }
     if (!/^run_[a-z0-9_]+$/.test(runId)) {
       return { ok: false, code: 'PLAN_INVALID', reason: 'run-id', message: 'runId must match /^run_[a-z0-9_]+$/' }
@@ -331,13 +334,14 @@ export class MergeService implements MergeCommandContext {
     }
     let runStatus: 'succeeded' | 'failed' = 'failed'
     try {
+    const claimedRunId = runId ?? input.runId
     const opened = this.openStage({
       actor: input.actor,
       origin: input.origin,
       pair: input.pair,
       target: input.decision.target,
       mode: input.decision.mode,
-      ...(input.runId === undefined ? {} : { runId: input.runId }),
+      ...(claimedRunId === undefined ? {} : { runId: claimedRunId }),
     })
     if (!opened.ok) return { ok: false, code: opened.code, message: opened.message, ...(opened.reason === undefined ? {} : { reason: opened.reason }) }
     const outcome: MergeAuthorOutcome = await this.#author.author({
@@ -431,10 +435,11 @@ export class MergeService implements MergeCommandContext {
   /** Auto-apply one merge plan (requiresApproval=false); the merge plan handler re-validates. */
   async apply(plan: TxPlan): Promise<TxReceipt> {
     const runId = mergeRunIdOf(plan)
-    const receipt = await this.#host.home.apply(plan, runId === undefined ? {} : { runId })
+    const stamped = withMergeRunId(plan, runId)
+    const receipt = await this.#host.home.apply(stamped, runId === undefined ? {} : { runId })
     if (isModelActor(plan.actor)) {
       try {
-        observeTxWrites(this.#host.home, plan.actor, receipt.txId, this.#host.now())
+        observeTxWrites(this.#host.home, stamped.actor, receipt.txId, this.#host.now())
       } catch {
         // write-observed evidence is advisory; the committed merge stands
       }
@@ -444,7 +449,7 @@ export class MergeService implements MergeCommandContext {
 
   /** Stage one merge plan as a pending Proposal for operator approval. */
   async propose(plan: TxPlan): Promise<{ proposalId: string; runId: string | null }> {
-    const proposal = await this.#host.home.propose(plan)
+    const proposal = await this.#host.home.propose(withMergeRunId(plan, mergeRunIdOf(plan)))
     return { proposalId: proposal.proposalId, runId: proposal.runId }
   }
 

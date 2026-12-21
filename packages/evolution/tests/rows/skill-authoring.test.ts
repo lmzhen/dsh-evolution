@@ -12,6 +12,7 @@ import test from 'node:test'
 import { sha256Hex } from '../../src/shared/content.ts'
 import { ProviderRowsReader } from '../../src/domain/skills/provider-rows.ts'
 import { apply } from '../../src/rows/skill-authoring.ts'
+import { runWithEditRound } from '../../src/domain/skills/edit-round.ts'
 import { registerJobChild, unregisterJobChild } from '../../src/jobs/active-children.ts'
 import { makeFixture, skillMd, type Fixture } from '../domain/write-fixture.ts'
 import type { RowContext, RuntimeHost } from '../../src/rows/row-kit.ts'
@@ -439,6 +440,112 @@ test('13 actions: update/patch/section/support/restructure/extract/pin/unpin/fee
       // feedback/delete etc. did not ask (confirm default auto)
       const list = await tool.execute({ action: 'list' }, { agent: AGENT })
       assert.deepEqual(list.skills, ['owner'])
+    })
+  } finally {
+    await f.close()
+  }
+})
+
+test('edit-round provenance: direct turn, PTC rootCallId, aux ALS priority, review prompt/notice facts, cleanup', async () => {
+  const f = await makeFixture()
+  try {
+    await withRow(f, {}, async (fc) => {
+      const tool = fc.tools[0]!
+      const emit = (session: unknown, event: unknown): void => { for (const listener of fc.listeners) listener(session, event) }
+      const session = { id: 'session-1' }
+      const patch = (from: string, to: string, summary: string, exec: Record<string, unknown> = {}) =>
+        tool.execute({ action: 'patch', name: 'alpha', old_string: from, new_string: to, summary }, { agent: AGENT, ...exec })
+      const latest = () => f.history.versions({ skillId: 'alpha', chain: 'content', limit: 20 })[0]!
+
+      // turn 1: native call + second native call + PTC nested call all share turn:session-1:1
+      emit(session, { type: 'turn/start', data: { turn: 1 } })
+      emit(session, { type: 'user/message', data: { id: 'm1', role: 'user', content: [{ type: 'text', text: 'edit alpha' }], source: { kind: 'user' } } })
+      emit(session, { type: 'tool/call', data: { turn: 1, step: 1, callId: 'call-0', name: 'skill_manage' } })
+      assert.equal((await tool.execute({ action: 'create', name: 'alpha', content: skillMd('alpha', 'body v1') }, { agent: AGENT, callId: 'call-0', rootCallId: 'call-0' })).ok, true)
+      emit(session, { type: 'tool/result', data: { turn: 1, step: 1, message: { role: 'tool', callId: 'call-0', content: [] } } })
+      emit(session, { type: 'tool/call', data: { turn: 1, step: 2, callId: 'call-1', name: 'skill_manage' } })
+      assert.equal((await patch('body v1', 'body v2', 'v2', { callId: 'call-1', rootCallId: 'call-1' })).ok, true)
+      emit(session, { type: 'tool/result', data: { turn: 1, step: 2, message: { role: 'tool', callId: 'call-1', content: [] } } })
+      emit(session, { type: 'tool/call', data: { turn: 1, step: 3, callId: 'call-2', name: 'run_code' } })
+      assert.equal((await patch('body v2', 'body v3', 'ptc v3', { callId: 'call-2:ptc:1', rootCallId: 'call-2' })).ok, true)
+      const direct = latest()
+      assert.deepEqual(direct.provenance, { label: 'this-turn', group: 'turn:session-1:1' })
+      const tx = f.home.read((reader) => reader.getTx(direct.txId))!
+      assert.deepEqual(tx.editRound, { kind: 'turn', source: 'agent-turn', sessionId: 'session-1', turn: 1 })
+      assert.equal(tx.runId, null)
+      assert.equal(tx.proposalId, null)
+      emit(session, { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } })
+
+      // turn 2: a live foreground call-0 exists, but the aux ALS run must win (and keep its runId identity).
+      emit(session, { type: 'turn/start', data: { turn: 2 } })
+      emit(session, { type: 'tool/call', data: { turn: 2, step: 1, callId: 'call-0', name: 'skill_manage' } })
+      const aux = await runWithEditRound({ kind: 'run', source: 'review-aux', runId: 'run_aux_test' }, () =>
+        patch('body v3', 'body v4', 'aux v4', { callId: 'call-0', rootCallId: 'call-0' }))
+      assert.equal(aux.ok, true)
+      const auxVersion = latest()
+      assert.deepEqual(auxVersion.provenance, { label: 'review-aux', group: 'run:run_aux_test' })
+      assert.equal(auxVersion.runId, 'run_aux_test')
+      const auxTx = f.home.read((reader) => reader.getTx(auxVersion.txId))!
+      assert.deepEqual(auxTx.editRound, { kind: 'run', source: 'review-aux' })
+      assert.equal(auxTx.runId, 'run_aux_test')
+
+      // Same live call-0 outside ALS resolves to the foreground turn 2 as usual.
+      emit(session, { type: 'tool/call', data: { turn: 2, step: 2, callId: 'call-1', name: 'skill_manage' } })
+      assert.equal((await patch('body v4', 'body v5', 'fg v5', { callId: 'call-1', rootCallId: 'call-1' })).ok, true)
+      assert.deepEqual(latest().provenance, { label: 'this-turn', group: 'turn:session-1:2' })
+      emit(session, { type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } })
+
+      // turn 3: injected review prompt only, then the same turn also claims a real user message.
+      emit(session, { type: 'turn/start', data: { turn: 3 } })
+      emit(session, { type: 'user/message', data: { id: 'p1', role: 'user', content: [{ type: 'text', text: 'review' }], source: { kind: 'evolution-review', form: 'notice', summary: 'auto-review:skill' } } })
+      emit(session, { type: 'tool/call', data: { turn: 3, step: 1, callId: 'r-0', name: 'skill_manage' } })
+      assert.equal((await patch('body v5', 'body v6', 'prompt v6', { callId: 'r-0', rootCallId: 'r-0' })).ok, true)
+      assert.deepEqual(latest().provenance, { label: 'review-prompt', group: 'turn:session-1:3' })
+      emit(session, { type: 'user/message', data: { id: 'u3', role: 'user', content: [{ type: 'text', text: 'also do this' }], source: { kind: 'user' } } })
+      emit(session, { type: 'tool/call', data: { turn: 3, step: 2, callId: 'r-1', name: 'skill_manage' } })
+      assert.equal((await patch('body v6', 'body v7', 'mixed v7', { callId: 'r-1', rootCallId: 'r-1' })).ok, true)
+      assert.deepEqual(latest().provenance, { label: 'this-turn-review', group: 'turn:session-1:3' })
+      emit(session, { type: 'turn/end', data: { turn: 3, reason: { kind: 'completed' } } })
+
+      // turn 4: aux result notice (followup/inject) is its own turn source.
+      emit(session, { type: 'turn/start', data: { turn: 4 } })
+      emit(session, { type: 'user/message', data: { id: 'n4', role: 'user', content: [{ type: 'text', text: 'review finished' }], source: { kind: 'evolution-review', form: 'notice', summary: 'self-improvement review' } } })
+      emit(session, { type: 'tool/call', data: { turn: 4, step: 1, callId: 'n-0', name: 'skill_manage' } })
+      assert.equal((await patch('body v7', 'body v8', 'notice v8', { callId: 'n-0', rootCallId: 'n-0' })).ok, true)
+      assert.deepEqual(latest().provenance, { label: 'review-notice', group: 'turn:session-1:4' })
+      emit(session, { type: 'turn/end', data: { turn: 4, reason: { kind: 'completed' } } })
+
+      // After turn end, the stale call id no longer resolves: the write succeeds but is ungrouped/unknown.
+      assert.equal((await patch('body v8', 'body v9', 'stale v9', { callId: 'n-0', rootCallId: 'n-0' })).ok, true)
+      assert.deepEqual(latest().provenance, { label: 'unknown' })
+    })
+  } finally {
+    await f.close()
+  }
+})
+
+test('edit-round provenance: proposal approval keeps original round as tag-only approved version', async () => {
+  const f = await makeFixture({ config: { 'evolution-approval.enabled': true, 'evolution-approval.stageForeground': true } })
+  try {
+    await withRow(f, { approval: { overrideOf: () => 'ask', config: { policy: 'ask' } } }, async (fc) => {
+      const tool = fc.tools[0]!
+      const emit = (session: unknown, event: unknown): void => { for (const listener of fc.listeners) listener(session, event) }
+      emit({ id: 'session-1' }, { type: 'turn/start', data: { turn: 7 } })
+      emit({ id: 'session-1' }, { type: 'tool/call', data: { turn: 7, step: 1, callId: 'call-0', name: 'skill_manage' } })
+      const staged = await tool.execute({ action: 'create', name: 'pending-one', content: skillMd('pending-one', 'body') }, { agent: AGENT, callId: 'call-0', rootCallId: 'call-0' })
+      assert.equal(staged.pending, true)
+      const proposalId = staged.proposal_id as string
+      const proposal = f.home.read((reader) => reader.getProposal(proposalId))!
+      assert.equal(proposal.status, 'pending')
+      assert.deepEqual((proposal.plan?.meta as { editRound?: unknown }).editRound, { kind: 'turn', source: 'agent-turn', sessionId: 'session-1', turn: 7 })
+      const decided = await f.home.decide(proposalId, 'approve', { type: 'user', id: 'operator' })
+      assert.equal(decided.status, 'applied')
+      const version = f.history.versions({ skillId: 'pending-one', chain: 'content', limit: 5 })[0]!
+      assert.deepEqual(version.provenance, { label: 'approved' })
+      const tx = f.home.read((reader) => reader.getTx(version.txId))!
+      assert.equal(tx.proposalId, proposalId)
+      assert.deepEqual(tx.editRound, { kind: 'turn', source: 'agent-turn', sessionId: 'session-1', turn: 7, appliedVia: 'approval' })
+      assert.equal(tx.runId, null)
     })
   } finally {
     await f.close()

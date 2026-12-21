@@ -71,6 +71,29 @@ function toE2Actor(actor: LegacyActor): E2Actor {
 
 function legacyActorKey(actor: LegacyActor): string { return actor.type + ':' + (actor.id ?? '') }
 
+/** Split transport runId from persisted provenance; malformed values are dropped. */
+function editRoundTxMeta(raw: unknown): { runId?: string; stored?: Record<string, unknown> } {
+  const r = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw as Record<string, unknown> : null
+  if (r === null || typeof r.source !== 'string' || (r.kind !== 'turn' && r.kind !== 'run')) return {}
+  const { runId, ...stored } = r
+  return { ...(typeof runId === 'string' && runId !== '' ? { runId } : {}), stored }
+}
+
+/** Each commit has one `legacy.tx.meta` payload; later writers merge into it (the vault upsert overwrites by commit). */
+function mergeLegacyTxMeta(events: Array<{ kind: string; payload: Record<string, unknown> }>, payload: Record<string, unknown>): void {
+  if (Object.keys(payload).length === 0) return
+  const index = events.findIndex((event) => event.kind === 'legacy.tx.meta')
+  if (index < 0) {
+    events.push({ kind: 'legacy.tx.meta', payload })
+    return
+  }
+  const first = events[index]!
+  events[index] = { kind: 'legacy.tx.meta', payload: { ...first.payload, ...payload } }
+  for (let i = events.length - 1; i > index; i -= 1) {
+    if (events[i]?.kind === 'legacy.tx.meta') events.splice(i, 1)
+  }
+}
+
 function legacyEvidenceResource(path: string): string | null {
   const parts = path.split('/')
   if (parts[0] === 'skills' && parts.length >= 3 && parts[1] !== undefined) {
@@ -422,8 +445,14 @@ export class VaultMemoryHome {
         : plan.kind === 'memory.write'
           ? memoryEventsFor(this.#vault, changeSet.base, changeSet.changes)
           : skillEventsFor(this.#vault, changeSet.base, changeSet.changes)
-      if ((plan.kind === 'undo' && typeof plan.meta?.undoOf === 'string') || opts.runId !== undefined) {
-        events.push({ kind: 'legacy.tx.meta', payload: { ...(plan.kind === 'undo' && typeof plan.meta?.undoOf === 'string' ? { undoOf: plan.meta.undoOf } : {}), ...(opts.runId === undefined ? {} : { runId: opts.runId }) } })
+      {
+        const round = editRoundTxMeta(plan.meta?.editRound)
+        const runId = opts.runId ?? round.runId
+        mergeLegacyTxMeta(events, {
+          ...(plan.kind === 'undo' && typeof plan.meta?.undoOf === 'string' ? { undoOf: plan.meta.undoOf } : {}),
+          ...(runId === undefined ? {} : { runId }),
+          ...(round.stored === undefined ? {} : { editRound: round.stored }),
+        })
       }
       const result = await this.#vault.commit(changeSet, { actor, origin, events })
       this.#notify(this.#vault.db.getCommitGlobalRev(result.commit.seq), result.commit.id, 'A', plan.kind)
@@ -536,9 +565,16 @@ export class VaultMemoryHome {
       ? legacyEventsToE2(meta.events)
       : record.intent === 'memory.write' ? memoryEventsFor(this.#vault, record.base, record.changes) : skillEventsFor(this.#vault, record.base, record.changes)
     const merge = (meta?.meta as { merge?: { runId?: unknown } } | undefined)?.merge
-    if (typeof merge?.runId === 'string' && merge.runId !== '' && !events.some((event) => event.kind === 'legacy.tx.meta' && event.payload.runId === merge.runId)) {
-      events.push({ kind: 'legacy.tx.meta', payload: { runId: merge.runId } })
-    }
+    const planMeta = meta?.meta as Record<string, unknown> | undefined
+    const round = editRoundTxMeta(planMeta?.editRound)
+    const mergeRunId = typeof merge?.runId === 'string' && merge.runId !== '' ? merge.runId : undefined
+    const runId = mergeRunId ?? round.runId
+    const appliedVia = record.intent === 'skill.extract' ? 'extract' : typeof planMeta?.restagedFrom === 'string' && planMeta.restagedFrom !== '' ? 'restage' : 'approval'
+    const stored = round.stored === undefined ? undefined : { ...round.stored, appliedVia }
+    mergeLegacyTxMeta(events, {
+      ...(runId === undefined ? {} : { runId }),
+      ...(stored === undefined ? {} : { editRound: stored }),
+    })
     return events
   }
 

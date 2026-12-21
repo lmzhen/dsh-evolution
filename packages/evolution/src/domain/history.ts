@@ -1,4 +1,5 @@
 import { contentRowBytesBase64 } from '../shared/content.ts'
+import { editRoundProvenance } from './edit-round.ts'
 import { EvolutionError } from '../shared/errors.ts'
 import { assertSkillId, parseLogicalPath, type HomePaths, type PathKind } from '../shared/paths.ts'
 import type {
@@ -128,6 +129,10 @@ function versionEntry(reader: HomeReader, tx: TxRecord, op: TxOpRecord, chain: '
     undoable,
     ...(reason ? { reason } : {}),
     ...(skillId ? { skillId } : {}),
+    provenance: editRoundProvenance({
+      action, editRound: tx.editRound, proposal: tx.proposalId !== null,
+      manual: tx.actor.type === 'user', runId: tx.runId,
+    }),
   }
 }
 

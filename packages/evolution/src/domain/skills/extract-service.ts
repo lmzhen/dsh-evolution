@@ -18,6 +18,7 @@
  */
 import { sha256Hex } from '../../shared/content.ts'
 import { EvolutionError } from '../../shared/errors.ts'
+import type { EditRoundContext } from '../../shared/contract.ts'
 import type { Actor, ContentOp, FileDiff, InputRef, ProposalView, TxPlan } from '../../kernel/plan.ts'
 import type { HomeReader } from '../../kernel/read.ts'
 import type { DomainHost } from '../policy/ports.ts'
@@ -55,6 +56,7 @@ export interface ExtractProposeInput {
   actor: Actor
   origin: WriteOrigin
   sessionPolicy?: 'never' | 'ask' | undefined
+  provenance?: EditRoundContext | undefined
   source: string
   items: readonly unknown[]
   outcome?: 'extract' | 'mixed' | undefined
@@ -340,7 +342,7 @@ export class ExtractService {
       requiresApproval,
       pendingOnly: true,
       reasons: ['extract-two-step'],
-      meta: { extract: snap.draft },
+      meta: { extract: snap.draft, ...(input.provenance === undefined ? {} : { editRound: input.provenance }) },
     })
     const proposal = await this.#host.home.propose(plan)
     return {

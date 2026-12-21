@@ -123,6 +123,12 @@ test('run: first auto pass only seeds the clock; ignoreGates archives the determ
     assert.equal(f.skill.read('old-archive'), null)
     assert.equal(archivedText(f, 'old-archive', 'SKILL.md'), skillMd('old-archive', 'Reusable decision body.'))
     assert.match(archivedText(f, 'old-archive', '.archive-reason') ?? '', /idle 100d >= 90d/)
+    // Curator run provenance: one run identity projected to tx.runId, version grouped by that run.
+    const archiveTx = f.home.read((reader) => reader.getTx(entry.txId!))!
+    assert.equal(archiveTx.runId, ran.runId)
+    assert.deepEqual(archiveTx.editRound, { kind: 'run', source: 'curator' })
+    const archivedVersion = f.history.versions({ skillId: 'old-archive', chain: 'content', limit: 5 })[0]!
+    assert.deepEqual(archivedVersion.provenance, { label: 'curator', group: `run:${ran.runId}` })
     // Quality pair written for every live-scanned skill; the feedback-owned pair is preserved byte-for-byte.
     const staleMeta = await usageMeta(f, 'stale-skill')
     assert.equal(typeof staleMeta?.quality_score, 'number')

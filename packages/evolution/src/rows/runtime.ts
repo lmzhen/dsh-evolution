@@ -107,7 +107,11 @@ export async function apply(ctx: RowContext): Promise<void> {
       health: { rows: () => health.rows(), assessHealth: () => health.assessHealth() },
       write: {
         execute: (request) => write.execute({ args: { ...request.args, action: request.action as SkillAction }, actor: request.actor as Actor, origin: request.origin as WriteOrigin }),
-        restage: (request) => write.restage({ args: { ...request.args, action: request.action as SkillAction }, actor: request.actor as Actor, origin: request.origin as WriteOrigin }),
+        restage: (request) => write.restage({
+          args: { ...request.args, action: request.action as SkillAction }, actor: request.actor as Actor, origin: request.origin as WriteOrigin,
+          ...(request.provenance === undefined ? {} : { provenance: request.provenance }),
+          ...(request.restagedFrom === undefined ? {} : { restagedFrom: request.restagedFrom }),
+        }),
         planRestructure: (input) => write.planRestructure({ actor: input.actor as Actor, origin: input.origin as WriteOrigin, name: input.name, moves: input.moves, ...(input.summary === undefined ? {} : { summary: input.summary }) }),
         archive: {
           planRestore: (input) => write.archive.planRestore({ skillId: input.skillId, actor: input.actor as Actor, origin: input.origin as WriteOrigin }),

@@ -160,10 +160,20 @@ test('runAuthoring with a wired live-parent author port: Job output builds the p
     assert.equal(seenRequest?.prompt.includes('Never deploy on Fridays'), true)
     assert.equal(run.plan.kind, 'merge')
     assert.equal(run.plan.policy.requiresApproval, false)
+    const round = (run.plan.meta as { editRound?: { kind?: string; source?: string; runId?: string } } | undefined)?.editRound
+    assert.equal(round?.kind, 'run')
+    assert.equal(round?.source, 'merge')
+    assert.match(round?.runId ?? '', /^run_/)
     // nothing written until submit; then the plan applies through the merge handler.
     assert.notEqual(f.skill.read('deploy-alpha'), null)
     const submitted = await f.merge.submit(run.plan)
     assert.equal(submitted.ok && !submitted.pending, true)
+    const txId = submitted.ok && !submitted.pending ? submitted.txId : ''
+    const tx = f.home.read((reader) => reader.getTx(txId))!
+    assert.equal(tx.runId, round?.runId)
+    assert.deepEqual(tx.editRound, { kind: 'run', source: 'merge' })
+    const mergedVersion = f.history.versions({ skillId: 'deploy-service', chain: 'content', limit: 5 })[0]!
+    assert.deepEqual(mergedVersion.provenance, { label: 'merge', group: `run:${round?.runId}` })
     assert.equal(f.skill.read('deploy-service'), mergedDeployMd())
     assert.equal(f.skill.read('deploy-alpha'), null)
     assert.equal(f.home.evidence.get(MODEL_READ, 'skill:deploy-service')?.hash, sha256Hex(mergedDeployMd()))

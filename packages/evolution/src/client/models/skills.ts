@@ -1,4 +1,4 @@
-import type { HistorySkillRow, VersionRow } from '../../shared/contract.ts'
+import type { HistorySkillRow, VersionRow, VersionSourceLabel } from '../../shared/contract.ts'
 import type { Translate } from '../i18n/index.ts'
 
 export interface SkillRow {
@@ -98,4 +98,67 @@ export function isCurrentVersion(v: VersionRow, versions: readonly VersionRow[])
 }
 export function sortVersions(versions: readonly VersionRow[]): VersionRow[] {
   return [...versions].sort((a, b) => b.v - a.v || b.at - a.at)
+}
+
+const VERSION_SOURCE_KEY: Readonly<Record<VersionSourceLabel, string>> = {
+  'this-turn': '本轮对话',
+  'this-turn-review': '本轮对话（含复核提示）',
+  'this-turn-notice': '本轮对话（含复核通知）',
+  'review-prompt': '复核提示生效',
+  'review-notice': '复核结果通知后',
+  'review-prompt-notice': '本轮含复核提示与通知',
+  'subagent': '子代理执行',
+  'review-aux': '后台复核',
+  'curator': '本次整理',
+  'merge': '本次合并',
+  'manual': '手动操作',
+  'external': '外部同步',
+  'migration': '迁移',
+  'approved': '批准后生效',
+  'restaged': '重新暂存后生效',
+  'extracted': '提取后生效',
+  'unknown': '来源未记录',
+}
+
+/** Localized per-version source tag; undefined when the server attached no provenance (support rows / old clients). */
+export function versionSourceText(t: Translate, label: VersionSourceLabel): string {
+  return t(VERSION_SOURCE_KEY[label])
+}
+
+export function versionSourceOf(t: Translate, v: VersionRow): string | undefined {
+  return v.provenance === undefined ? undefined : versionSourceText(t, v.provenance.label)
+}
+
+export interface VersionSegment {
+  readonly key: string
+  readonly rows: readonly VersionRow[]
+  /** Present only for a contiguous same-round run of at least two content versions. */
+  readonly provenance?: VersionRow['provenance']
+}
+
+/**
+ * Split the sorted (newest-first) content list into render segments.
+ * Only contiguous versions sharing one opaque groupKey and at least two rows form a
+ * visible same-round group; every other row renders standalone with its source tag.
+ */
+export function versionSegments(list: readonly VersionRow[]): VersionSegment[] {
+  const out: VersionSegment[] = []
+  let i = 0
+  while (i < list.length) {
+    const first = list[i]!
+    const groupKey = first.provenance?.groupKey
+    if (groupKey !== undefined && groupKey !== '') {
+      let j = i + 1
+      while (j < list.length && list[j]!.provenance?.groupKey === groupKey) j += 1
+      const rows = list.slice(i, j)
+      if (rows.length >= 2) {
+        out.push({ key: `group:${groupKey}`, rows, provenance: first.provenance })
+        i = j
+        continue
+      }
+    }
+    out.push({ key: `v:${first.v}`, rows: [first] })
+    i += 1
+  }
+  return out
 }

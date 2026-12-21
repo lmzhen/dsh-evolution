@@ -66,12 +66,13 @@ function withCuratorAction(plan: TxPlan, payload: Record<string, unknown>): TxPl
 
 type SettleOutcome = { kind: 'applied'; txId: string } | { kind: 'pending'; proposalId: string }
 
-async function settlePlan(host: DomainHost, plan: TxPlan): Promise<SettleOutcome> {
-  if (plan.policy.requiresApproval) {
-    const proposal = await host.home.propose(plan)
+async function settlePlan(host: DomainHost, plan: TxPlan, runId: string): Promise<SettleOutcome> {
+  const stamped: TxPlan = { ...plan, meta: { ...(plan.meta ?? {}), editRound: { kind: 'run', source: 'curator', runId } } }
+  if (stamped.policy.requiresApproval) {
+    const proposal = await host.home.propose(stamped)
     return { kind: 'pending', proposalId: proposal.proposalId }
   }
-  const receipt = await host.home.apply(plan)
+  const receipt = await host.home.apply(stamped, { runId })
   return { kind: 'applied', txId: receipt.txId }
 }
 
@@ -99,7 +100,7 @@ async function runArchivePhase(input: CuratorPassInput, archived: CuratorArchive
       const archiveDir = archiveDirOf(build.plan)
       const plan = withCuratorAction(build.plan, { action: 'archive', skillId: name, reason, ...(archiveDir === '' ? {} : { archiveDir }) })
       await input.assertLease?.()
-      const outcome = await settlePlan(host, plan)
+      const outcome = await settlePlan(host, plan, input.runId)
       if (outcome.kind === 'pending') pending.push({ name, reason, ...(archiveDir === '' ? {} : { archiveDir }), proposalId: outcome.proposalId })
       else archived.push({ name, reason, ...(archiveDir === '' ? {} : { archiveDir }), txId: outcome.txId })
     } catch (error) {
@@ -122,7 +123,7 @@ async function runConsolidatePhase(input: CuratorPassInput, consolidated: Curato
     }
     try {
       await input.assertLease?.()
-      const outcome = await settlePlan(host, built.plan)
+      const outcome = await settlePlan(host, built.plan, input.runId)
       if (outcome.kind === 'pending') {
         consolidated.push({ from, into, mode, proposalId: outcome.proposalId })
         pending.push({ name: from, reason: `consolidate into ${into}`, proposalId: outcome.proposalId })

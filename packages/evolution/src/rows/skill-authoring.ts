@@ -15,6 +15,7 @@
  * `UsageService`). Evidence stays in the kernel ledger; usage uses `home.state` B tx.
  */
 import { ProviderRowsReader } from '../domain/skills/provider-rows.ts'
+import { currentEditRound } from '../domain/skills/edit-round.ts'
 import {
   SKILL_ACTIONS, SKILL_ACTION_REQUIRED_FIELDS, SkillWriteService,
   type SkillAction, type SkillManageRequest, type SkillManageResult,
@@ -24,11 +25,13 @@ import { isJobChildSession } from '../jobs/active-children.ts'
 import type { Actor } from '../kernel/plan.ts'
 import type { ConfigPort } from '../domain/policy/ports.ts'
 import { EvolutionError } from '../shared/errors.ts'
+import type { EditRoundContext } from '../shared/contract.ts'
 import {
-  attachToolEvents, createSessionAuditedProbe, DEFAULT_SUPPORT_READ_TOOL_NAMES,
+  attachToolEvents, createSessionAuditedProbe, DEFAULT_SUPPORT_READ_TOOL_NAMES, normalizeSessionFeedEvent,
   type ToolEventContextLike,
 } from '../platform/tool-events.ts'
 import { createToolEvents } from '../platform/tool-evidence.ts'
+import { EditRoundTracker } from '../domain/skills/edit-round-tracker.ts'
 import { createPlatformConfirmPort, runWithConfirmCall, type UserQuestionsPort } from '../platform/confirm.ts'
 import { domainHost, registerToolSafely, reviewSessionProbe, runtimeOf, safeGet, type RowContext } from './row-kit.ts'
 
@@ -41,7 +44,7 @@ export { skillAuthoringConfig as Config } from '../platform/config-schema.ts'
 interface ToolSessionLike { readonly id?: unknown; readonly header?: { readonly origin?: unknown } }
 interface ToolAgentLike { readonly id?: unknown; readonly session?: ToolSessionLike }
 /** Structural `ToolRunContext` subset this tool reads. */
-export interface SkillToolExec { readonly agent?: ToolAgentLike; readonly signal?: AbortSignal }
+export interface SkillToolExec { readonly agent?: ToolAgentLike; readonly signal?: AbortSignal; readonly callId?: unknown; readonly rootCallId?: unknown }
 interface RegisteredToolLike {
   name: string; description: string; parameters: Record<string, unknown>
   output: { schema: Record<string, unknown>; render(args: unknown, value: SkillManageToolOutput): Array<{ type: 'text'; text: string }> }
@@ -160,6 +163,7 @@ export interface SkillManageToolOptions {
   readonly service: Pick<SkillWriteService, 'execute'>
   readonly get: (name: string) => unknown
   readonly isReviewSession: (sessionId: string) => boolean
+  readonly editRounds?: EditRoundTracker | undefined
   /** Write telemetry (view/support reads live in the tool-event bridge; this is the patch/create/archive side). */
   readonly usage?: Pick<UsageService, 'markCreated' | 'markArchived' | 'bumpPatch'>
   readonly diagnostics?: { record(area: string, event: { code: string; detail?: string }): void }
@@ -198,7 +202,7 @@ async function recordWriteUsage(
 
 /** Build the `skill_manage` tool definition (plain structural 0.3.0-rc.4 `ToolDefinition`). */
 export function createSkillManageTool(options: SkillManageToolOptions): RegisteredToolLike {
-  const { service, get, isReviewSession, usage, diagnostics } = options
+  const { service, get, isReviewSession, usage, diagnostics, editRounds } = options
   return {
     name: 'skill_manage',
     description: SKILL_MANAGE_DESCRIPTION,
@@ -215,11 +219,17 @@ export function createSkillManageTool(options: SkillManageToolOptions): Register
       if (sessionId !== undefined && isJobChildSession(sessionId)) throw new EvolutionError('PROTECTED', { reason: 'job-child-read-only' })
       const actor: Actor = sessionId === undefined ? { type: 'agent', id: 'tool' } : { type: 'session', id: sessionId }
       const origin = skillToolOrigin(agent, isReviewSession)
+      const callId = typeof exec?.callId === 'string' ? exec.callId : undefined
+      const rootCallId = typeof exec?.rootCallId === 'string' ? exec.rootCallId : undefined
+      // ALS is bound narrowly around the aux review tool loop; it wins over the platform
+      // call map so a reused model callId cannot pull an aux write into a foreground turn.
+      const round: EditRoundContext | undefined = currentEditRound() ?? editRounds?.resolve(sessionId, rootCallId, callId)
       const sessionPolicy = sessionPolicyOf(get, agent?.session)
       const request: SkillManageRequest = {
         args, actor, origin,
         ...(sessionPolicy === undefined ? {} : { sessionPolicy }),
         ...(exec?.signal === undefined ? {} : { signal: exec.signal }),
+        ...(round === undefined ? {} : { provenance: round }),
       }
       const call = { ...(agent === undefined ? {} : { agent }), ...(sessionId === undefined ? {} : { sessionId }), ...(exec?.signal === undefined ? {} : { signal: exec.signal }) }
       const result = await runWithConfirmCall(call, () => service.execute(request))
@@ -266,6 +276,7 @@ export function apply(ctx: RowContext): void {
   const domain = domainHost(host)
   const get = safeGet(ctx)
   const isReviewSession = reviewSessionProbe(get)
+  const editRounds = new EditRoundTracker()
 
   // Real confirmation port over userQuestions.ask; the call context rides runWithConfirmCall.
   const confirm = createPlatformConfirmPort({
@@ -293,11 +304,18 @@ export function apply(ctx: RowContext): void {
     },
   })
   const usage = new UsageService(domain, { sessionScoped, supportReadToolNames: [...supportToolNames], sessionAudited })
-  attachToolEvents(ctx as unknown as ToolEventContextLike, buildToolEvents(host, usage, isReviewSession, sessionAudited, supportToolNames))
+  const toolEvents = buildToolEvents(host, usage, isReviewSession, sessionAudited, supportToolNames)
+  attachToolEvents(ctx as unknown as ToolEventContextLike, {
+    handleEvent: (session, event) => {
+      const feed = normalizeSessionFeedEvent(event)
+      if (feed !== null) editRounds.handleFeed(session, feed)
+      toolEvents.handleEvent(session, event)
+    },
+  })
 
   ctx.inject?.(['tools'], (scope) => {
     const tools = scope.get('tools') as ToolRegistryLike | undefined
     if (tools === undefined || typeof tools.register !== 'function') return
-    registerToolSafely(scope, host.diagnostics, 'skill_manage', () => createSkillManageTool({ service, get, isReviewSession, usage, diagnostics: host.diagnostics }), (tool) => tools.register(tool))
+    registerToolSafely(scope, host.diagnostics, 'skill_manage', () => createSkillManageTool({ service, get, isReviewSession, usage, diagnostics: host.diagnostics, editRounds }), (tool) => tools.register(tool))
   })
 }

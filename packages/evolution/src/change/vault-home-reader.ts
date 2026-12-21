@@ -1,4 +1,5 @@
 import { utf8 } from '../shared/codec.ts'
+import type { StoredEditRound } from '../shared/contract.ts'
 import { isEventType } from '../shared/events.ts'
 import type { CommitRecord, Entry, EventRecord } from '../shared/model.ts'
 import type { Vault } from '../vault/vault.ts'
@@ -263,6 +264,7 @@ export class VaultHomeReader {
       baseRevision, rev,
       result: { title: commit.summary, summary: commit.summary, ...(commit.reason === undefined ? {} : { reason: commit.reason }) },
       proposalId, runId: typeof legacy?.runId === 'string' ? legacy.runId : null, undoOf: typeof legacy?.undoOf === 'string' ? legacy.undoOf : null, migrationRef: null,
+      ...(typeof legacy?.editRound === 'object' && legacy.editRound !== null && !Array.isArray(legacy.editRound) ? { editRound: legacy.editRound as StoredEditRound } : {}),
     }
   }
   getTx(txId: string): Record<string, unknown> | null {

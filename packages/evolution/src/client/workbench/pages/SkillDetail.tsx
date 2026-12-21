@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { HistoryVersionsData, SkillDetailData, VersionRow } from '../../../shared/contract.ts'
 import { formatDateTime, timeAgoText } from '../../core/format.ts'
 import { q } from '../../core/queries.ts'
 import { historyUndo, skillsArchive, skillsPin, skillsRestore, skillsUnpin } from '../../models/commands.ts'
-import { isCurrentVersion, sortVersions, versionActionLabel, versionSummary, type SkillRow } from '../../models/skills.ts'
+import { isCurrentVersion, sortVersions, versionActionLabel, versionSegments, versionSourceOf, versionSourceText, versionSummary, type SkillRow } from '../../models/skills.ts'
 import type { Translate } from '../../i18n/index.ts'
 import type { CommandsHandle } from '../../core/commands.ts'
 import { Button } from '../../ui/primitives/Button.tsx'
@@ -130,30 +130,41 @@ interface HistoryProps { readonly t: Translate; readonly name: string; readonly 
 function SkillHistory(props: HistoryProps): ReactNode {
   const { t, list, open } = props
   const previousOf = (v: VersionRow): number | undefined => { const lower = list.filter((x) => x.v < v.v); return lower.length === 0 ? undefined : lower[0]!.v }
+  const renderRow = (v: VersionRow): ReactNode => {
+    const current = isCurrentVersion(v, list); const previous = previousOf(v); const source = versionSourceOf(t, v)
+    return (
+      <div key={v.v} className="evo-version-row">
+        <div className="evo-version-head"><span className="evo-version-name">v{v.v}</span>{current ? <Pill tone="ok">{t('当前')}</Pill> : null}<span className="evo-version-meta">{versionActionLabel(t, v)} · {timeAgoText(t, v.at)}</span>{source === undefined ? null : <span className="evo-version-source">{source}</span>}</div>
+        <p className="evo-version-summary">{versionSummary(t, v)}</p>
+        <div className="evo-version-actions">
+          {previous !== undefined ? <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'diff' ? 'true' : 'false'} onClick={() => props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'diff' ? null : { v: v.v, mode: 'diff' } })}>{t('与上一版比较')}</Button> : null}
+          <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'body' ? 'true' : 'false'} onClick={() => props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'body' ? null : { v: v.v, mode: 'body' } })}>{t('查看这一版正文')}</Button>
+          {v.undoable && !current ? <Button type="button" size="sm" variant="ghost" loading={props.busy === 'history.undo:'} onClick={() => props.onUndo(v)}>{props.armedUndo === v.v ? t('确认回退') : t('回退')}</Button> : null}
+        </div>
+        {open?.v === v.v && open.mode === 'diff' && previous !== undefined ? <div><VersionDiff name={props.name} v={v.v} against={previous} /><div className="evo-version-actions"><Button type="button" size="sm" variant="ghost" onClick={() => props.patchSkills({ openVersion: null })}>{t('收起比较')}</Button></div></div> : null}
+        {open?.v === v.v && open.mode === 'body' ? <VersionBody name={props.name} v={v.v} onClose={() => props.patchSkills({ openVersion: null })} /> : null}
+      </div>
+    )
+  }
+  const segments = versionSegments(list)
   return (
     <div className="evo-detail-section">
       <h3>{t('历史版本')}</h3>
       <p className="evo-hint">{t('技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。')}</p>
+      <p className="evo-hint">{t('按实际执行轮次标注来源；不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。')}</p>
       {props.rows === undefined && props.versions.snapshot.status === 'loading' ? <LoadingBlock /> : null}
       {props.rows === undefined && props.versions.snapshot.status === 'failed' && props.versions.snapshot.failure !== undefined ? <FailureBlock failure={props.versions.snapshot.failure} onRetry={props.retryVersions} /> : null}
       {props.rows !== undefined ? (
         <div className="evo-version-list">
-          {list.map((v) => {
-            const current = isCurrentVersion(v, list); const previous = previousOf(v)
-            return (
-              <div key={v.v} className="evo-version-row">
-                <div className="evo-version-head"><span className="evo-version-name">v{v.v}</span>{current ? <Pill tone="ok">{t('当前')}</Pill> : null}<span className="evo-version-meta">{versionActionLabel(t, v)} · {timeAgoText(t, v.at)}</span></div>
-                <p className="evo-version-summary">{versionSummary(t, v)}</p>
-                <div className="evo-version-actions">
-                  {previous !== undefined ? <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'diff' ? 'true' : 'false'} onClick={() => props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'diff' ? null : { v: v.v, mode: 'diff' } })}>{t('与上一版比较')}</Button> : null}
-                  <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'body' ? 'true' : 'false'} onClick={() => props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'body' ? null : { v: v.v, mode: 'body' } })}>{t('查看这一版正文')}</Button>
-                  {v.undoable && !current ? <Button type="button" size="sm" variant="ghost" loading={props.busy === 'history.undo:'} onClick={() => props.onUndo(v)}>{props.armedUndo === v.v ? t('确认回退') : t('回退')}</Button> : null}
-                </div>
-                {open?.v === v.v && open.mode === 'diff' && previous !== undefined ? <div><VersionDiff name={props.name} v={v.v} against={previous} /><div className="evo-version-actions"><Button type="button" size="sm" variant="ghost" onClick={() => props.patchSkills({ openVersion: null })}>{t('收起比较')}</Button></div></div> : null}
-                {open?.v === v.v && open.mode === 'body' ? <VersionBody name={props.name} v={v.v} onClose={() => props.patchSkills({ openVersion: null })} /> : null}
-              </div>
-            )
-          })}
+          {segments.map((seg) => seg.rows.length >= 2 && seg.provenance !== undefined ? (
+            <div key={seg.key} className="evo-version-group" role="group" aria-labelledby={`evo-version-group-${props.name}-${seg.key}`}>
+              <h4 id={`evo-version-group-${props.name}-${seg.key}`} className="evo-version-group-head">
+                <span>{versionSourceText(t, seg.provenance.label)}</span>
+                <span className="evo-version-group-count">{t('可见 {n} 个正文版本', { n: seg.rows.length })}</span>
+              </h4>
+              {seg.rows.map(renderRow)}
+            </div>
+          ) : <Fragment key={seg.key}>{seg.rows.map(renderRow)}</Fragment>)}
           {props.supportList.length > 0 ? <div className="evo-version-row"><div className="evo-version-head"><span className="evo-version-name">{t('附带文件版本')}</span></div>{props.supportList.map((v) => <div key={'s' + v.v} className="evo-version-head"><span className="evo-version-name">v{v.v}</span><span className="evo-version-meta">{v.path} · {versionActionLabel(t, v)} · {timeAgoText(t, v.at)}</span></div>)}</div> : null}
         </div>
       ) : null}

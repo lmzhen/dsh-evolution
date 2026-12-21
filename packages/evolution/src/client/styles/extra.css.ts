@@ -54,6 +54,10 @@ export const extraCss = String.raw`
 .evo-version-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .evo-version-name { font-size: var(--evo-fs-13-5); font-weight: 650; color: var(--evo-ink); font-variant-numeric: tabular-nums; }
 .evo-version-meta { font-size: var(--evo-fs-12-5); color: var(--evo-ink-2); font-variant-numeric: tabular-nums; }
+.evo-version-source { margin-left: auto; padding: 1px 7px; border: .5px solid var(--evo-line-soft); border-radius: 999px; font-size: var(--evo-fs-12); color: var(--evo-ink-3); white-space: nowrap; }
+.evo-version-group { margin: 6px 0 2px; padding-left: 10px; border-left: 2px solid var(--evo-line); }
+.evo-version-group-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0; padding: 3px 0 0; font-size: var(--evo-fs-12-5); font-weight: 650; color: var(--evo-ink-2); }
+.evo-version-group-count { font-weight: 400; font-size: var(--evo-fs-12); color: var(--evo-ink-3); }
 .evo-version-summary { margin: 3px 0 6px; font-size: var(--evo-fs-12-5); color: var(--evo-ink-2); line-height: 1.6; }
 .evo-version-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 /* buttons / pills */

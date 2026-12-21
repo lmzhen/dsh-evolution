@@ -16,6 +16,7 @@
  * feedback (B state write through `home.state`).
  */
 import { EvolutionError, type ErrorCode } from '../../shared/errors.ts'
+import type { EditRoundContext } from '../../shared/contract.ts'
 import type { Actor, TxPlan } from '../../kernel/plan.ts'
 import type { DomainHost } from '../policy/ports.ts'
 import { resolveConfirm } from '../policy/confirm.ts'
@@ -78,10 +79,14 @@ export interface SkillWriteContext {
   origin: WriteOrigin
   sessionPolicy?: 'never' | 'ask' | undefined
   signal?: AbortSignal | undefined
+  /** Execution-round provenance resolved at the tool entry (or ambient aux context); optional for non-model/direct callers. */
+  provenance?: EditRoundContext | undefined
 }
 
 export interface SkillManageRequest extends SkillWriteContext {
   args: Record<string, unknown>
+  /** Proposal a restaged write originates from (set by the approval route). */
+  restagedFrom?: string | undefined
 }
 
 export interface SkillManageResult {
@@ -243,11 +248,12 @@ export class SkillWriteService {
       return { ok: true, action, message: JSON.stringify({ name, doc: { hash: doc.hash, content: doc.content }, supportFiles, supportListing: listing.kind }), skills: [name] }
     }
     if (action === 'feedback') return this.#feedback(args, ctx)
-    if (action === 'extract') return this.#extract(args, ctx)
+    if (action === 'extract') return this.#extract(args, ctx, request.provenance)
 
     const built = this.#build(action, args, ctx)
     if (built.noop === true) return { ok: true, action, message: built.message, skills: [], noop: true }
     const plan = built.plan
+    this.#attachProvenance(plan, request.provenance)
     const warnings = Array.isArray(built.extra?.warnings) ? (built.extra.warnings as string[]) : undefined
     this.#preflight(plan)
 
@@ -311,7 +317,11 @@ export class SkillWriteService {
     if (built.noop === true) throw new EvolutionError('PLAN_INVALID', { reason: 'restage-noop' })
     const plan = built.plan
     plan.policy = { ...plan.policy, requiresApproval: true, pendingOnly: false }
-    plan.meta = { ...(plan.meta ?? {}), restage: { action, args } }
+    plan.meta = {
+      ...(plan.meta ?? {}), restage: { action, args },
+      ...(request.provenance === undefined ? {} : { editRound: request.provenance }),
+      ...(request.restagedFrom === undefined ? {} : { restagedFrom: request.restagedFrom }),
+    }
     this.#preflight(plan)
     const proposal = await this.#host.home.propose(plan)
     return {
@@ -437,7 +447,7 @@ export class SkillWriteService {
     }
   }
 
-  async #extract(args: Record<string, unknown>, ctx: BuildCtx): Promise<SkillManageResult> {
+  async #extract(args: Record<string, unknown>, ctx: BuildCtx, provenance?: EditRoundContext): Promise<SkillManageResult> {
     if (ctx.origin === 'background_review') throw planInvalid('extract-not-in-background-review')
     const proposalRaw = optString(args, 'proposal_id')
     if (proposalRaw !== undefined && proposalRaw.trim() !== '') {
@@ -456,6 +466,7 @@ export class SkillWriteService {
       actor: ctx.actor,
       origin: ctx.origin,
       ...(ctx.sessionPolicy === undefined ? {} : { sessionPolicy: ctx.sessionPolicy }),
+      ...(provenance === undefined ? {} : { provenance }),
       source: name,
       items,
       ...(outcome === undefined ? {} : { outcome }),
@@ -482,5 +493,10 @@ export class SkillWriteService {
     const svc = new FeedbackService(this.#host.home, { config: this.#host.config, now: this.#host.now })
     const result = await svc.record({ skillId: name, problem: args.problem, ...(note === undefined ? {} : { note }), source: 'skill', actor: ctx.actor, rating: args.rating })
     return { ok: true, action: 'feedback', message: `已记录对「${name}」的报错反馈。`, skills: [], txId: result.txId, rev: result.rev, feedbackId: result.feedbackId }
+  }
+
+  #attachProvenance(plan: TxPlan, provenance: EditRoundContext | undefined): void {
+    if (provenance === undefined) return
+    plan.meta = { ...(plan.meta ?? {}), editRound: provenance }
   }
 }
