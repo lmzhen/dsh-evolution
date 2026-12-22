@@ -1,0 +1,532 @@
+{
+  "schemaVersion": 1,
+  "version": "0.75.0",
+  "tag": "v0.75.0",
+  "commit": "12da00e649a087c39053f04b6c7b8951dc59acb7",
+  "releasedAt": "2026-12-22T02:46:04Z",
+  "approval": {
+    "trigger": "user instruction 2026-12-22: upload to git and release new version via CI",
+    "npmPublishEnvironment": {
+      "id": 20016144300,
+      "name": "npm-publish",
+      "approvedBy": "lmzhen",
+      "deploymentId": 8745735209,
+      "approvedAt": "2026-12-22T02:39:45Z"
+    }
+  },
+  "ci": {
+    "provider": "GitHub Actions lmzhen/dsh-evolution .github/workflows/release.yml",
+    "runId": 50955438200,
+    "url": "https://github.com/lmzhen/dsh-evolution/actions/runs/50955438200",
+    "status": "completed",
+    "conclusion": "success",
+    "headSha": "12da00e649a087c39053f04b6c7b8951dc59acb7",
+    "createdAt": "2026-12-22T02:35:57Z",
+    "updatedAt": "2026-12-22T02:46:05Z",
+    "build": {
+      "jobId": 157304850358,
+      "startedAt": "2026-12-22T02:36:04Z",
+      "completedAt": "2026-12-22T02:39:45Z",
+      "conclusion": "success",
+      "unitTests": {
+        "tests": 606,
+        "pass": 604,
+        "fail": 0,
+        "skipped": 2,
+        "cancelled": 0,
+        "todo": 0,
+        "note": "2 skipped = optional platform-source lane without env, same as prior releases"
+      },
+      "gates": {
+        "rows": {
+          "G01": {
+            "status": "PASS",
+            "exit": 0,
+            "ms": 751
+          },
+          "G02": {
+            "status": "PASS",
+            "exit": 0,
+            "ms": 371
+          },
+          "G03": {
+            "status": "PASS",
+            "exit": 0,
+            "ms": 102
+          },
+          "G04": {
+            "status": "PASS",
+            "exit": 0,
+            "ms": 117
+          },
+          "G05": {
+            "status": "PASS",
+            "exit": 0,
+            "ms": 593
+          },
+          "G06": {
+            "status": "PASS",
+            "exit": 0,
+            "ms": 504
+          },
+          "G07": {
+            "status": "PASS",
+            "exit": 0,
+            "ms": 15718
+          },
+          "G08": {
+            "status": "PASS",
+            "exit": 0,
+            "ms": 85
+          }
+        },
+        "summary": {
+          "rowsSelected": 8,
+          "implementedTotal": 8,
+          "implementedPass": 8,
+          "pending": 0,
+          "fail": 0,
+          "cannotDecide": 0,
+          "contract": 0,
+          "skipped": 0,
+          "stepsPass": 0,
+          "stepsPending": 0,
+          "stepsFail": 0,
+          "stepsSkipped": 2
+        },
+        "verdict": "pass",
+        "g01": {
+          "buckets": {
+            "kernel": {
+              "files": 5,
+              "lines": 641
+            },
+            "shared": {
+              "files": 21,
+              "lines": 2707
+            },
+            "domain": {
+              "files": 78,
+              "lines": 17825
+            },
+            "platform": {
+              "files": 19,
+              "lines": 3990
+            },
+            "rows": {
+              "files": 12,
+              "lines": 1499
+            },
+            "client": {
+              "files": 77,
+              "lines": 7557
+            },
+            "migrate": {
+              "files": 9,
+              "lines": 1665
+            },
+            "vault": {
+              "files": 10,
+              "lines": 1996
+            },
+            "change": {
+              "files": 13,
+              "lines": 2466
+            },
+            "diagnosis": {
+              "files": 5,
+              "lines": 1026
+            },
+            "jobs": {
+              "files": 9,
+              "lines": 840
+            },
+            "root": {
+              "files": 2,
+              "lines": 22
+            },
+            "other": {
+              "files": 0,
+              "lines": 0
+            }
+          },
+          "functions": {
+            "scanner": "typescript-ast",
+            "total": 3797,
+            "ge80": 27,
+            "over100": 0,
+            "ge200": 0,
+            "applyRowMax": 160,
+            "max": 160
+          },
+          "tests": {
+            "specs": 133,
+            "lines": 22697,
+            "declared": 606,
+            "maxSpec": 922
+          },
+          "scripts": {
+            "files": 29,
+            "lines": 7393,
+            "root": "/home/runner/work/dsh-evolution/dsh-evolution/upstream/packages/evolution/scripts",
+            "fallback": false
+          },
+          "pending": [
+            "active docs not written yet (docs/**/*.md); docs budget (<=80 md / <=10,000 lines) cannot be evaluated"
+          ]
+        },
+        "g05": {
+          "anchors": {
+            "source": "platform-source",
+            "verifiedAgainstSource": true,
+            "checks": 11,
+            "expectedVersion": "0.3.0-rc.4"
+          },
+          "manifests": {
+            "familyVersion": "0.75.0",
+            "packages": 3
+          },
+          "rows": {
+            "all": 12,
+            "host": 8,
+            "capability": 10
+          },
+          "client": {
+            "envelope": true,
+            "inject": 5,
+            "files": 77
+          }
+        },
+        "g06": {
+          "requirements": 360,
+          "implemented": 260,
+          "equivalent": 6,
+          "deleted": 94,
+          "pending": 0,
+          "violations": 0,
+          "byGroup": {
+            "C1.commands": {
+              "implemented": 25,
+              "deleted": 4,
+              "pending": 0
+            },
+            "C1.topLevel": {
+              "implemented": 1,
+              "deleted": 1,
+              "pending": 0
+            },
+            "C1.tools": {
+              "implemented": 3,
+              "deleted": 2,
+              "pending": 0
+            },
+            "C1.actions": {
+              "implemented": 13,
+              "deleted": 0,
+              "pending": 0
+            },
+            "C1.routes": {
+              "implemented": 3,
+              "deleted": 0,
+              "pending": 0
+            },
+            "C1.routes.old": {
+              "implemented": 18,
+              "deleted": 2,
+              "pending": 0
+            },
+            "C1.rows.old": {
+              "implemented": 0,
+              "deleted": 32,
+              "pending": 0
+            },
+            "C2.namespaces": {
+              "implemented": 0,
+              "deleted": 12,
+              "pending": 0
+            },
+            "C1.rows.target": {
+              "implemented": 14,
+              "deleted": 0,
+              "pending": 0
+            },
+            "C2.switches": {
+              "implemented": 56,
+              "deleted": 5,
+              "pending": 0
+            },
+            "C2.params": {
+              "implemented": 89,
+              "deleted": 10,
+              "pending": 0
+            },
+            "C2.extras": {
+              "implemented": 10,
+              "deleted": 26,
+              "pending": 0
+            },
+            "C1.errors": {
+              "implemented": 2,
+              "deleted": 0,
+              "pending": 0
+            },
+            "C1.locale": {
+              "implemented": 26,
+              "deleted": 0,
+              "pending": 0
+            },
+            "C2.cards": {
+              "implemented": 1,
+              "deleted": 0,
+              "pending": 0
+            },
+            "C1.ui": {
+              "implemented": 5,
+              "deleted": 0,
+              "pending": 0
+            }
+          }
+        },
+        "g07": {
+          "anchors": 25,
+          "killed": 25,
+          "failed": 0,
+          "behaviour": 14,
+          "gate": 11,
+          "budget": 30,
+          "expected": 25,
+          "totalMs": 15587,
+          "tsArg": "/home/runner/work/dsh-evolution/dsh-evolution/upstream/node_modules/typescript"
+        },
+        "g08": {
+          "verdict": "PASS",
+          "release": "dist=/home/runner/work/dsh-evolution/dsh-evolution/upstream/packages/evolution/dist; 3/3 tarballs; files 313/13/13; rows all=12/host=8"
+        }
+      }
+    },
+    "publish": {
+      "jobId": 157306743929,
+      "startedAt": "2026-12-22T02:40:23Z",
+      "completedAt": "2026-12-22T02:46:04Z",
+      "conclusion": "success",
+      "method": "OIDC trusted publishing + SLSA provenance",
+      "order": [
+        "@lmzhen/dsh-evolution",
+        "@lmzhen/dsh-evolution-all",
+        "@lmzhen/dsh-evolution-host"
+      ]
+    }
+  },
+  "artifacts": {
+    "evolution-dist": {
+      "id": 17504910263,
+      "sizeInBytes": 807757,
+      "digest": "sha256:88f1c8a2f3b6a2eee4d0f3ddd27d46eecd4e6ac46548422a6bf4664a894df257",
+      "createdAt": "2026-12-22T02:39:31Z",
+      "expired": false
+    },
+    "evolution-gates": {
+      "id": 17503453720,
+      "sizeInBytes": 3571,
+      "digest": "sha256:5cfa6c6edbfd34990b4bde1fb2621233acd9de64602267510f366ba0c1e6715b",
+      "createdAt": "2026-12-22T02:39:33Z",
+      "expired": false
+    }
+  },
+  "tarballs": {
+    "@lmzhen/dsh-evolution": {
+      "file": "lmzhen-dsh-evolution-0.75.0.tgz",
+      "bytes": 796998,
+      "sha256": "c9c18eb5b384489a04a25c59c719d35e37a59c6441ed85ac3eaaaf09feb1e486",
+      "integrity": "sha512-Qtavk2JAa8e5EKWgRuCrccQEUAmGr8Awr8QNLCgNGWyKeTS0RZ2SkxPZ36/QyAYgLfcnc3p1G5HrBlpCtoQnhA==",
+      "integrityMatch": true,
+      "shasumMatch": true
+    },
+    "@lmzhen/dsh-evolution-all": {
+      "file": "lmzhen-dsh-evolution-all-0.75.0.tgz",
+      "bytes": 5284,
+      "sha256": "45e33d8719bf37bb7c2c1597873f8ee48d5f3831f5fb63d6a62a4b911931657f",
+      "integrity": "sha512-NmIEYEr0QoPRXFW/teMHVIDzeYaqj/GWp1HF0DqCMqXqC7+k7yVwKU9X8Zb+1CKfDWSXljdg/93kLauqbZc5uQ==",
+      "integrityMatch": true,
+      "shasumMatch": true
+    },
+    "@lmzhen/dsh-evolution-host": {
+      "file": "lmzhen-dsh-evolution-host-0.75.0.tgz",
+      "bytes": 4091,
+      "sha256": "f12012ea85a2a6398c82ae2f1654dafb1c0c50de26768dc77a0b83d9ff20bcbe",
+      "integrity": "sha512-Q8p/fHm5xdLOuG+ToQp++WHHg5JSv/1+KNUKoN3sw48k7yq7BRNF837RteETCYmbGN/mjXYNqFy1w9uSsdmfTA==",
+      "integrityMatch": true,
+      "shasumMatch": true
+    }
+  },
+  "registry": {
+    "fetchedAt": "2026-12-22T02:47:09.839Z",
+    "packages": {
+      "@lmzhen/dsh-evolution": {
+        "status": 200,
+        "latest": "0.75.0",
+        "versionPresent": true,
+        "integrity": "sha512-Qtavk2JAa8e5EKWgRuCrccQEUAmGr8Awr8QNLCgNGWyKeTS0RZ2SkxPZ36/QyAYgLfcnc3p1G5HrBlpCtoQnhA==",
+        "shasum": "e041a00b5e727e46a6b8433363a5dff4f63b8e75",
+        "sha256": "c9c18eb5b384489a04a25c59c719d35e37a59c6441ed85ac3eaaaf09feb1e486",
+        "integrityMatch": true,
+        "shasumMatch": true,
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.75.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.75.0.tgz"
+      },
+      "@lmzhen/dsh-evolution-all": {
+        "status": 200,
+        "latest": "0.75.0",
+        "versionPresent": true,
+        "integrity": "sha512-NmIEYEr0QoPRXFW/teMHVIDzeYaqj/GWp1HF0DqCMqXqC7+k7yVwKU9X8Zb+1CKfDWSXljdg/93kLauqbZc5uQ==",
+        "shasum": "a71bce636427ba7af74cc2aa5a501a9af02857cd",
+        "sha256": "45e33d8719bf37bb7c2c1597873f8ee48d5f3831f5fb63d6a62a4b911931657f",
+        "integrityMatch": true,
+        "shasumMatch": true,
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution-all@0.75.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution-all/-/dsh-evolution-all-0.75.0.tgz"
+      },
+      "@lmzhen/dsh-evolution-host": {
+        "status": 200,
+        "latest": "0.75.0",
+        "versionPresent": true,
+        "integrity": "sha512-Q8p/fHm5xdLOuG+ToQp++WHHg5JSv/1+KNUKoN3sw48k7yq7BRNF837RteETCYmbGN/mjXYNqFy1w9uSsdmfTA==",
+        "shasum": "327376ae5288e0179c133e05663cfa77c3d7f1f0",
+        "sha256": "f12012ea85a2a6398c82ae2f1654dafb1c0c50de26768dc77a0b83d9ff20bcbe",
+        "integrityMatch": true,
+        "shasumMatch": true,
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution-host@0.75.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution-host/-/dsh-evolution-host-0.75.0.tgz"
+      }
+    }
+  },
+  "freshInstall": {
+    "home": "D:/dsh/_lab/evolution-1.0/r96-rc4-build/home-public-075",
+    "cli": "D:/dsh/_lab/dsh-compat-rc4/inst4/node_modules/@deepseek-ai/dsh/lib/bin.js (DSH 0.3.0-rc.4)",
+    "command": "plugin --profile web add '@lmzhen/dsh-evolution-all@0.75.0' --save-exact --registry=https://registry.npmjs.org/",
+    "exitCode": 0,
+    "pnpm": {
+      "resolved": 9,
+      "reused": 7,
+      "downloaded": 2,
+      "added": 9
+    },
+    "profileDependencies": {
+      "@lmzhen/dsh-evolution-all": "0.75.0"
+    },
+    "installedVersions": {
+      "@lmzhen/dsh-evolution": "0.75.0",
+      "@lmzhen/dsh-evolution-all": "0.75.0"
+    },
+    "dumpConfig": {
+      "exitCode": 0,
+      "lines": 1504,
+      "log": "lab fresh-dump-075.log"
+    },
+    "installedClientSha256": "2c25d0b19c297b9ad086bc464c3b87b69e9b05a15b2ae32eb87c76acbe97fb0e",
+    "installedClientMatchesCiTarball": true,
+    "errorLog": "lab host-public-075c.err empty"
+  },
+  "hostSmoke": {
+    "port": 3119,
+    "host": "dsh-compat-rc4 inst4, profile web, public npm fresh home",
+    "log": "lab host-public-075c.log (only token URL)",
+    "browser": "headless Chrome (CDP 9283), 1440x900",
+    "nav": [
+      "总览",
+      "技能库",
+      "记忆",
+      "复核",
+      "待我确认",
+      "合并建议",
+      "自动整理",
+      "维护",
+      "健康检查",
+      "诊断与参数"
+    ],
+    "pages": {
+      "overview": {
+        "head": "总览",
+        "loading": 0
+      },
+      "skills": {
+        "head": "技能库",
+        "loading": 0
+      },
+      "memory": {
+        "head": "记忆",
+        "loading": 0
+      },
+      "review": {
+        "head": "复核",
+        "loading": 0
+      },
+      "approval": {
+        "head": "待我确认",
+        "loading": 0
+      },
+      "merge": {
+        "head": "合并建议",
+        "loading": 0
+      },
+      "curator": {
+        "head": "自动整理",
+        "loading": 0
+      },
+      "maintenance": {
+        "head": "维护",
+        "loading": 0
+      },
+      "health": {
+        "head": "健康检查",
+        "loading": 0
+      },
+      "diagnostics": {
+        "head": "诊断与参数",
+        "loading": 0
+      }
+    },
+    "runtimeExceptions": 0,
+    "consoleErrors": 0,
+    "apiResponses": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "allApi200": true,
+    "captureNote": "cold first pass had overview/skills still loading; warm rerun on the same host captured all 10 pages loading=0, no read-fail text, runtime exceptions 0, console errors 0, 12 API responses all 200",
+    "screenshotsDir": "audits/0.75.0/evidence/0.75.0-screens/public-fresh/",
+    "captureJson": "audits/0.75.0/evidence/0.75.0-screens/public-fresh/capture.json"
+  },
+  "notClaimed": [
+    "No CUA/real-host screenshot acceptance of the new skill-history provenance/grouping UI on seeded data; only public npm fresh empty-home host smoke plus client/API tests",
+    "No desktop installer real-host acceptance; web-only scope maintained",
+    "User current web/desktop hosts were not restarted or upgraded",
+    "No independent seven-axis review receipt claimed for 0.75.0; independent reviews were Round 1 backend/UI subagent code review and two blind prompt-order reviews"
+  ],
+  "hostProcessNote": "Host and headless Chrome were stopped after smoke; token redacted from committed evidence"
+}

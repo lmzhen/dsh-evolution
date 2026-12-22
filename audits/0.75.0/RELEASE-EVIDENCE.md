@@ -3,7 +3,7 @@
 - 日期：2026-12-22（Asia/Shanghai）
 - 仓库：`D:\dsh\dsh-evolution-1.0`，分支 `evolution-1.0`；上一发布 `v0.74.0`（`aa8f3042d`）
 - 平台线：DSH `0.3.0-rc.4`（未变；`platform-line.json` version/floor/cohort 不变）
-- 状态：**发布准备完成，待 tag/CI/registry 回填**；CI 发布结果见成功后追加的 §5。
+- 状态：**已发布并验收完成。** 0.75.0 由用户指令经 tag `v0.75.0` GitHub Actions 发布到公共 npm，并通过公共 registry fresh-install 与 rc.4 real-host smoke；详见 §5。
 
 ## 1. 本版内容（`v0.74.0..` 未发布提交）
 
@@ -42,6 +42,31 @@
 - 0.75.0 不声明独立七轴 review receipt；独立子智能体审查为 Round 1 后端/UI 两个新上下文只读复核 + 提示词两盲评，均在归档记录中。
 - `evidence/` 下 0.71–0.74 旧版 artifact 保留为历史，不改写。
 
-## 5. CI 发布与 registry 验收
+## 5. CI 发布与 registry 验收（2026-12-22）
 
-（待 tag `v0.75.0` 推送后回填：GitHub Actions run/job、npm-publish environment approval、三包 registry latest/integrity/provenance、CI artifact 哈希、公共 npm fresh install 结果。）
+- **发布身份**：发布提交 `12da00e649a087c39053f04b6c7b8951dc59acb7`（`evolution-1.0`）；annotated tag `v0.75.0` → tag object `e372a4a314c381407c2a773225434ca650698a1d`，绑定该提交；tag 自成功发布起不可移动。
+- **CI**：GitHub Actions [run 50955438200](https://github.com/lmzhen/dsh-evolution/actions/runs/50955438200) 整体 `success`（event push tag `v0.75.0`，created `2026-12-22T02:35:57Z`，updated `02:46:05Z`）。
+  - `build + verify release` job `157304850358`（`02:36:04Z–02:39:45Z`）：success。
+  - `publish to npm (OIDC trusted publishing)` job `157306743929`（`02:40:23Z–02:46:04Z`）：success；`npm-publish` environment id `20016144300`，deployment `8745735209`，由 `lmzhen` 按用户“上传到 git，并走 CI 发布新版本”的指令批准；OIDC trusted publishing + SLSA provenance。
+- **CI 单测**：**606 tests / 604 pass / 0 fail / 2 skipped / 0 cancelled**（2 skipped 为未设平台源码 env 的可选 lane，与历史发布一致）。
+- **CI 门禁 G01–G08**：**8/8 PASS**，`verdict=pass`、`exit=0`（`evidence/0.75.0-gates-ci.json`）：
+  - G01 budget：src total 42,234 / 50,000；shared 2,707 / 2,712；rows 1,499 / 1,500；client 7,557 / 10,000；scripts 7,393 / 8,000；tests 22,697 lines / 606 declared / 133 specs；over100 0；ge80 27 / 30；docs-budget 在 overlay 为既有 pending 信息项，不影响 PASS。
+  - G02 structure、G03 generated、G04 expiry：exit 0（G04 migrator 续至 0.76.0）。
+  - G05 platform-contract：11 live anchors @ `0.3.0-rc.4`，family 0.75.0 / packages 3，rows all=12 host=8 capability=10，client envelope true。
+  - G06 parity：360 requirements = 260 implemented / 6 equivalent / 94 deleted / 0 pending / 0 violations。
+  - G07 mutations：25/25 anchors killed（0 failed）。
+  - G08 release-artifacts：3/3 tarballs；files 313/13/13；rows all=12 / host=8；`rehearsal=false`。
+- **CI 工件**（GitHub artifact API）：
+  - `evolution-dist` id `17504910263`，zip `807,757 B`，digest `sha256:88f1c8a2f3b6a2eee4d0f3ddd27d46eecd4e6ac46548422a6bf4664a894df257`；解包三包：
+
+| 包 | 大小 | SHA-256 | registry `dist.integrity` |
+|---|---|---|---|
+| `@lmzhen/dsh-evolution@0.75.0` | 796,998 B | `c9c18eb5b384489a04a25c59c719d35e37a59c6441ed85ac3eaaaf09feb1e486` | `sha512-Qtavk2JAa8e5EKWgRuCrccQEUAmGr8Awr8QNLCgNGWyKeTS0RZ2SkxPZ36/QyAYgLfcnc3p1G5HrBlpCtoQnhA==` |
+| `@lmzhen/dsh-evolution-all@0.75.0` | 5,284 B | `45e33d8719bf37bb7c2c1597873f8ee48d5f3831f5fb63d6a62a4b911931657f` | `sha512-NmIEYEr0QoPRXFW/teMHVIDzeYaqj/GWp1HF0DqCMqXqC7+k7yVwKU9X8Zb+1CKfDWSXljdg/93kLauqbZc5uQ==` |
+| `@lmzhen/dsh-evolution-host@0.75.0` | 4,091 B | `f12012ea85a2a6398c82ae2f1654dafb1c0c50de26768dc77a0b83d9ff20bcbe` | `sha512-Q8p/fHm5xdLOuG+ToQp++WHHg5JSv/1+KNUKoN3sw48k7yq7BRNF837RteETCYmbGN/mjXYNqFy1w9uSsdmfTA==` |
+
+  - `evolution-gates` id `17503453720`，zip `3,571 B`，digest `sha256:5cfa6c6edbfd34990b4bde1fb2621233acd9de64602267510f366ba0c1e6715b`。
+- **公共 npm registry**（查询于 `2026-12-22T02:47:09.839Z`，`npm-registry-075.json`）：`@lmzhen/dsh-evolution`、`@lmzhen/dsh-evolution-all`、`@lmzhen/dsh-evolution-host` 均 `latest=0.75.0`、`versionPresent=true`、`dist.integrityMatch=true`、`dist.shasumMatch=true`，均带 SLSA provenance v1 attestation；三包 `dist.integrity` 与 CI 工件 tarball 的 sha512 逐字节一致。
+- **公共 npm fresh install（真实 rc.4 CLI）**：全新隔离 `DSH_HOME=D:\dsh\_lab\evolution-1.0\r96-rc4-build\home-public-075`；CLI `D:\dsh\_lab\dsh-compat-rc4\inst4\node_modules\@deepseek-ai\dsh\lib\bin.js`（DSH `0.3.0-rc.4`）；执行 `plugin --profile web add '@lmzhen/dsh-evolution-all@0.75.0' --save-exact --registry=https://registry.npmjs.org/` → exit 0（resolved 9 / reused 7 / downloaded 2 / added 9；`fresh-install-075.log`）；profile 依赖仅 `@lmzhen/dsh-evolution-all: 0.75.0`；安装 `@lmzhen/dsh-evolution@0.75.0` 与 all@0.75.0；`--profile web --dump-config` exit 0；安装的 `lib/client.js` sha256 `2c25d0b19c297b9ad086bc464c3b87b69e9b05a15b2ae32eb87c76acbe97fb0e` 与 CI tarball 内文件一致。
+- **fresh rc.4 real-host smoke**：隔离端口 3119，`DSH_HOME=home-public-075`；启动日志仅 token URL，stderr 为空；headless Chrome（CDP 9283，1440×900）冷启动首次采集时 `overview`/`skills` 仍在加载，同一 host warm 复拍 10 个页面 `总览/技能库/记忆/复核/待我确认/合并建议/自动整理/维护/健康检查/诊断与参数` 全部 `loading=0`、无“读取失败”文本、runtime exception 0、console error 0、`/api/evolution` 响应 12/12 为 200；截图与 `capture.json` 归档于 `evidence/0.75.0-screens/public-fresh/`；结构化摘要 `evidence/0.75.0-publish.json`。
+- **未声称/边界**：fresh 公共 npm 验收是空 home；未对真实种子数据中的新增 provenance/同轮分组 UI 做截图或 CUA 验收（此前 lab 宿主启动受阻；由单测/构建/API route 测试证明）；未做桌面安装器真机验收；未重启或升级用户当前宿主；本版不声明独立七轴 review receipt。
