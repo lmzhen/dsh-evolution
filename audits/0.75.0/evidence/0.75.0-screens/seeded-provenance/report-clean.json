@@ -1,0 +1,17 @@
+{
+  "dialogAfter": [],
+  "scrollY": 0,
+  "pageText": "prov-round-demo\n12 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\n技术详情\n附带文件\n\n没有附带文件。\n\n历史版本\n\n技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。\n\n按实际执行轮次标注来源；不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。\n\nv68\n当前\n定点修改 · 12 小时前\n手动操作\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\nv67\n定点修改 · 12 小时前\n复核结果通知后\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv66\n定点修改 · 12 小时前\n本轮对话（含复核提示）\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n后台复核\n可见 2 个正文版本\nv65\n定点修改 · 12 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv64\n定点修改 · 12 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv63\n定点修改 · 12 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n本轮对话\n可见 2 个正文版本\nv62\n定点修改 · 12 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv61\n创建 · 12 小时前\n本轮对话\n\ncreated prov-round-demo\n\n查看这一版正文\n回退",
+  "historyHeads": [
+    {
+      "id": "evo-version-group-prov-round-demo-group:65",
+      "text": "后台复核\n可见 2 个正文版本",
+      "ariaLabelledby": "evo-version-group-prov-round-demo-group:65"
+    },
+    {
+      "id": "evo-version-group-prov-round-demo-group:62",
+      "text": "本轮对话\n可见 2 个正文版本",
+      "ariaLabelledby": "evo-version-group-prov-round-demo-group:62"
+    }
+  ]
+}

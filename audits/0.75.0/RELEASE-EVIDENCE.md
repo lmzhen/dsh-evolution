@@ -3,7 +3,7 @@
 - 日期：2026-12-22（Asia/Shanghai）
 - 仓库：`D:\dsh\dsh-evolution-1.0`，分支 `evolution-1.0`；上一发布 `v0.74.0`（`aa8f3042d`）
 - 平台线：DSH `0.3.0-rc.4`（未变；`platform-line.json` version/floor/cohort 不变）
-- 状态：**已发布并验收完成。** 0.75.0 由用户指令经 tag `v0.75.0` GitHub Actions 发布到公共 npm，并通过公共 registry fresh-install 与 rc.4 real-host smoke；详见 §5。
+- 状态：**已发布并验收完成。** 0.75.0 由用户指令经 tag `v0.75.0` GitHub Actions 发布到公共 npm，并通过公共 registry fresh-install 与 rc.4 real-host smoke；发布后另以公共 npm 0.75.0 在 seeded home 上补做真实宿主 provenance/同轮分组 UI 截图验收（§6；tag 未移动）。
 
 ## 1. 本版内容（`v0.74.0..` 未发布提交）
 
@@ -37,7 +37,7 @@
 
 ## 4. 发布前边界/未声称
 
-- 真实宿主中对新增 Skill 历史 provenance / 同轮分组 UI 的截图与 CUA 真机验收未完成（此前 lab 宿主启动受阻；本版以单测/构建/API route 级测试证明，未宣称真机界面截图验收）；发布后只做公共 npm 新装/启动/API smoke，不补称真机视觉验收。
+- 真实宿主中对新增 Skill 历史 provenance / 同轮分组 UI 的验收：**发布后已用公共 npm 0.75.0 在 seeded home 上补做截图验收（§6）**；此前发布准备阶段仅有单测/构建/API route 级测试，没有 seeded 界面截图。仍未做交互式 CUA 真机验收。
 - 桌面端安装器真机验收沿用 web-only 口径；未重启或升级用户当前 Web/桌面宿主。
 - 0.75.0 不声明独立七轴 review receipt；独立子智能体审查为 Round 1 后端/UI 两个新上下文只读复核 + 提示词两盲评，均在归档记录中。
 - `evidence/` 下 0.71–0.74 旧版 artifact 保留为历史，不改写。
@@ -69,4 +69,19 @@
 - **公共 npm registry**（查询于 `2026-12-22T02:47:09.839Z`，`npm-registry-075.json`）：`@lmzhen/dsh-evolution`、`@lmzhen/dsh-evolution-all`、`@lmzhen/dsh-evolution-host` 均 `latest=0.75.0`、`versionPresent=true`、`dist.integrityMatch=true`、`dist.shasumMatch=true`，均带 SLSA provenance v1 attestation；三包 `dist.integrity` 与 CI 工件 tarball 的 sha512 逐字节一致。
 - **公共 npm fresh install（真实 rc.4 CLI）**：全新隔离 `DSH_HOME=D:\dsh\_lab\evolution-1.0\r96-rc4-build\home-public-075`；CLI `D:\dsh\_lab\dsh-compat-rc4\inst4\node_modules\@deepseek-ai\dsh\lib\bin.js`（DSH `0.3.0-rc.4`）；执行 `plugin --profile web add '@lmzhen/dsh-evolution-all@0.75.0' --save-exact --registry=https://registry.npmjs.org/` → exit 0（resolved 9 / reused 7 / downloaded 2 / added 9；`fresh-install-075.log`）；profile 依赖仅 `@lmzhen/dsh-evolution-all: 0.75.0`；安装 `@lmzhen/dsh-evolution@0.75.0` 与 all@0.75.0；`--profile web --dump-config` exit 0；安装的 `lib/client.js` sha256 `2c25d0b19c297b9ad086bc464c3b87b69e9b05a15b2ae32eb87c76acbe97fb0e` 与 CI tarball 内文件一致。
 - **fresh rc.4 real-host smoke**：隔离端口 3119，`DSH_HOME=home-public-075`；启动日志仅 token URL，stderr 为空；headless Chrome（CDP 9283，1440×900）冷启动首次采集时 `overview`/`skills` 仍在加载，同一 host warm 复拍 10 个页面 `总览/技能库/记忆/复核/待我确认/合并建议/自动整理/维护/健康检查/诊断与参数` 全部 `loading=0`、无“读取失败”文本、runtime exception 0、console error 0、`/api/evolution` 响应 12/12 为 200；截图与 `capture.json` 归档于 `evidence/0.75.0-screens/public-fresh/`；结构化摘要 `evidence/0.75.0-publish.json`。
-- **未声称/边界**：fresh 公共 npm 验收是空 home；未对真实种子数据中的新增 provenance/同轮分组 UI 做截图或 CUA 验收（此前 lab 宿主启动受阻；由单测/构建/API route 测试证明）；未做桌面安装器真机验收；未重启或升级用户当前宿主；本版不声明独立七轴 review receipt。
+- **未声称/边界（§5 发布时点）**：fresh 公共 npm 验收是空 home；真实种子数据中的新增 provenance/同轮分组 UI 截图验收已在发布后补做（§6）；未做交互式 CUA 真机验收；未做桌面安装器真机验收；未重启或升级用户当前宿主；本版不声明独立七轴 review receipt。
+
+## 6. 发布后补验：公共 npm 0.75.0 seeded home 真实宿主 UI 截图验收（2026-12-22）
+
+- **为什么空 home 不是 `dsh web` 的真实技能库**：默认 `dsh web` home 为 `D:\dsh-homes\desktop`；其 `evolution\skills` 当前有 **59 个技能**，`profiles\web` 安装的是旧 `0.69.0`（global `dsh` 0.3.0-rc.2）。公共 npm 0.75.0 面向 DSH `0.3.0-rc.4` 与 1.0 home；§5 的 `home-public-075` 是隔离全新 home，因此技能库为空是构造结果，不代表默认 `dsh web` 为空。未改动/重启默认 home 与运行中的 3080 host。
+- **seeded 验收环境**：复制 lab 里由 `seed-provenance-ui.ts` 播种的 `home-provenance-01` 到 `home-provenance-075`（2 个技能：`prov-round-demo` 8 个版本、`r20-demo` 3 个版本）；在副本 profile 中删除旧 `node_modules` 后用真实 rc.4 CLI 安装公共 npm 包：
+  `plugin --profile web add '@lmzhen/dsh-evolution-all@0.75.0' --save-exact --registry=https://registry.npmjs.org/` → exit 0；安装 `@lmzhen/dsh-evolution@0.75.0` + all@0.75.0（pnpm 复用本地 store 缓存，downloaded 0）。
+- **真实宿主**：rc.4 CLI + `DSH_HOME=home-provenance-075`，隔离端口 3121；`host-provenance-075.log` 仅 token URL，`host-provenance-075.err` 为空。
+- **真实 Chrome（headless，CDP 9285）实测**（关闭平台「开始使用」弹层后的干净截图）：
+  - 技能库列出 2 个技能：`prov-round-demo`（历史 8 条）、`r20-demo`（历史 3 条）；
+  - 打开 `prov-round-demo` 详情：v68 当前 / 手动操作、v67 复核结果通知后、v66 本轮对话（含复核提示）；
+  - 分组头「**后台复核 · 可见 2 个正文版本**」包住 v65、v64；`h4 id = evo-version-group-prov-round-demo-group:65`，`aria-labelledby` 同值；
+  - v63 单独显示「本轮对话」标签；分组头「**本轮对话 · 可见 2 个正文版本**」包住 v62、v61；`h4 id = evo-version-group-prov-round-demo-group:62`，`aria-labelledby` 同值；
+  - 6 次 `/api/evolution/v1/query` 全部 200；runtime exception 0、console error 0、failed request 0；`dialogAfterCleanup=[]`。
+- **归档**：`evidence/0.75.0-screens/seeded-provenance/`（`02-skill-detail.png`、`03-skill-history-top.png`、`04-skill-history-scroll.png`、`report.json`、`report-clean.json`）；`evidence/0.75.0-publish.json` 的 `postReleaseSeededUiAcceptance` 已记录完整发现。
+- **边界**：这是公共 npm 0.75.0 包 + 真实 rc.4 host + 真实 Chrome 在**lab seeded fixture 副本**上的截图验收，不是对默认 `dsh web` home（旧 0.69/rc.2、59 技能）的升级或现场访问；未做交互式 CUA 操作；未改 tag `v0.75.0`，本记录由发布后文档提交归档。

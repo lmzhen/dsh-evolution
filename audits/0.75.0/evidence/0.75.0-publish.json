@@ -523,10 +523,109 @@
     "captureJson": "audits/0.75.0/evidence/0.75.0-screens/public-fresh/capture.json"
   },
   "notClaimed": [
-    "No CUA/real-host screenshot acceptance of the new skill-history provenance/grouping UI on seeded data; only public npm fresh empty-home host smoke plus client/API tests",
-    "No desktop installer real-host acceptance; web-only scope maintained",
+    "No interactive CUA run or desktop installer real-host acceptance; seeded provenance acceptance used a copied lab fixture home (2 skills, public npm 0.75.0 installed in its web profile) rather than the live default dsh web home, which remains on old 0.69.0/DSH rc.2 and was not modified or restarted",
     "User current web/desktop hosts were not restarted or upgraded",
     "No independent seven-axis review receipt claimed for 0.75.0; independent reviews were Round 1 backend/UI subagent code review and two blind prompt-order reviews"
   ],
-  "hostProcessNote": "Host and headless Chrome were stopped after smoke; token redacted from committed evidence"
+  "hostProcessNote": "Fresh-home, seeded provenance host and headless Chrome instances were stopped after smoke/capture; tokens redacted from committed evidence",
+  "postReleaseSeededUiAcceptance": {
+    "date": "2026-12-22",
+    "note": "Post-release real-host seeded UI screenshot acceptance using the public npm 0.75.0 package; tag v0.75.0 unchanged; archived by the post-release docs commit.",
+    "whyFreshHomeWasEmpty": "Default dsh web home (D:/dsh-homes/desktop) has 59 skills in evolution/skills and its profiles/web currently installs 0.69.0 under global DSH 0.3.0-rc.2; public npm 0.75.0 targets DSH 0.3.0-rc.4 and 1.0 home data, so the isolated fresh home home-public-075 is empty by construction. Seeded acceptance therefore used a copy of the lab 0.75 provenance fixture home with its web profile upgraded to public npm 0.75.0 via the rc.4 CLI.",
+    "home": "D:/dsh/_lab/evolution-1.0/r96-rc4-build/home-provenance-075 (copy of home-provenance-01; seeded skills prov-round-demo 8 versions + r20-demo 3 versions)",
+    "install": {
+      "cli": "D:/dsh/_lab/dsh-compat-rc4/inst4/node_modules/@deepseek-ai/dsh/lib/bin.js (DSH 0.3.0-rc.4)",
+      "command": "plugin --profile web add '@lmzhen/dsh-evolution-all@0.75.0' --save-exact --registry=https://registry.npmjs.org/",
+      "exitCode": 0,
+      "installedVersions": {
+        "@lmzhen/dsh-evolution": "0.75.0",
+        "@lmzhen/dsh-evolution-all": "0.75.0"
+      },
+      "note": "copied profile upgraded from 0.74.0 to public npm 0.75.0; pnpm reused local store cache (downloaded 0), installed manifests 0.75.0"
+    },
+    "host": {
+      "port": 3121,
+      "log": "host-provenance-075.log (only token URL); host-provenance-075.err empty",
+      "browser": "headless Chrome, CDP 9285"
+    },
+    "ui": {
+      "nav": [
+        "总览",
+        "技能库",
+        "记忆",
+        "复核",
+        "待我确认",
+        "合并建议",
+        "自动整理",
+        "维护",
+        "健康检查",
+        "诊断与参数"
+      ],
+      "skills": [
+        {
+          "name": "prov-round-demo",
+          "versions": 8
+        },
+        {
+          "name": "r20-demo",
+          "versions": 3
+        }
+      ],
+      "groups": [
+        {
+          "id": "evo-version-group-prov-round-demo-group:65",
+          "head": "后台复核\n可见 2 个正文版本",
+          "rows": 2
+        },
+        {
+          "id": "evo-version-group-prov-round-demo-group:62",
+          "head": "本轮对话\n可见 2 个正文版本",
+          "rows": 2
+        }
+      ],
+      "standaloneRows": [
+        "v68 手动操作",
+        "v67 复核结果通知后",
+        "v66 本轮对话（含复核提示）",
+        "v63 本轮对话"
+      ],
+      "historyHeads": [
+        {
+          "id": "evo-version-group-prov-round-demo-group:65",
+          "text": "后台复核\n可见 2 个正文版本",
+          "ariaLabelledby": "evo-version-group-prov-round-demo-group:65"
+        },
+        {
+          "id": "evo-version-group-prov-round-demo-group:62",
+          "text": "本轮对话\n可见 2 个正文版本",
+          "ariaLabelledby": "evo-version-group-prov-round-demo-group:62"
+        }
+      ],
+      "dialogAfterCleanup": [],
+      "runtimeExceptions": 0,
+      "consoleErrors": 0,
+      "failedRequests": 0,
+      "apiResponses": [
+        "200 http://127.0.0.1:3121/api/evolution/v1/query",
+        "200 http://127.0.0.1:3121/api/evolution/v1/query",
+        "200 http://127.0.0.1:3121/api/evolution/v1/query",
+        "200 http://127.0.0.1:3121/api/evolution/v1/query",
+        "200 http://127.0.0.1:3121/api/evolution/v1/query",
+        "200 http://127.0.0.1:3121/api/evolution/v1/query"
+      ]
+    },
+    "screenshotsDir": "audits/0.75.0/evidence/0.75.0-screens/seeded-provenance/",
+    "files": [
+      "02-skill-detail.png",
+      "03-skill-history-top.png",
+      "04-skill-history-scroll.png",
+      "report.json",
+      "report-clean.json"
+    ],
+    "screenshots": {
+      "02-skill-detail.png": "skill detail top: prov-round-demo 8 versions; labels 手动操作 / 复核结果通知后 / 本轮对话（含复核提示）",
+      "03-skill-history-top.png": "history: 后台复核 可见 2 个正文版本 (v65/v64), 本轮对话 可见 2 个正文版本 (v62/v61)",
+      "04-skill-history-scroll.png": "history scrolled: both group headers and v61-v66 rows"
+    }
+  }
 }
