@@ -699,3 +699,46 @@ test('version rows: opaque same-round groupKey, label enum, tag-only manual rows
     assert.ok(!body.includes('turn:session-provenance'), 'raw turn group key must not leak into version rows')
   } finally { await teardown(ctx, dir) }
 })
+
+test('approval restage of a skill write keeps its original round as a tag-only restaged version', async () => {
+  const entries = baseEntries()
+  const approval = entries.find((entry) => entry.options.id === 'evolution-approval')!
+  approval.options.config = { enabled: false }
+  const { ctx, host, dir } = await boot(entries)
+  try {
+    const mk = (body: string) => `---\nname: demo\ndescription: restage demo\n---\n\n# Demo\n\n${body}\n`
+    const seeded = await new SkillWriteService(domainHost(host)).execute({
+      args: { action: 'create', name: 'demo', content: mk('body v1') },
+      actor: { type: 'session', id: 'session-restage' }, origin: 'foreground',
+      provenance: { kind: 'turn', source: 'agent-turn', sessionId: 'session-restage', turn: 4 },
+    })
+    assert.equal(seeded.ok, true)
+    approval.options.config = { enabled: true, stageForeground: true }
+    // Stage a model update (turn 5) while approval is on.
+    const staged = await new SkillWriteService(domainHost(host)).execute({
+      args: { action: 'update', name: 'demo', content: mk('body v2') },
+      actor: { type: 'session', id: 'session-restage' }, origin: 'foreground',
+      provenance: { kind: 'turn', source: 'agent-turn', sessionId: 'session-restage', turn: 5 },
+    })
+    assert.equal(staged.pending, true)
+    assert.equal(typeof staged.proposalId, 'string')
+    // Content moves on while the proposal waits, making it stale; operator restages and approves it.
+    approval.options.config = { enabled: false }
+    await seed(host, 'update', mk('body v3'))
+    approval.options.config = { enabled: true, stageForeground: true }
+    assert.equal(errorOf(await command(ctx, 'approval.approve', { id: staged.proposalId })).code, 'PROPOSAL_STALE')
+    const restaged = dataOf<{ status: string; proposalId?: string; restagedFrom?: string }>(await command(ctx, 'approval.restage', { id: staged.proposalId }))
+    assert.equal(restaged.status, 'pending')
+    assert.equal(restaged.restagedFrom, staged.proposalId)
+    assert.equal(typeof restaged.proposalId, 'string')
+    const approved = dataOf<{ status: string; proposalId?: string }>(await command(ctx, 'approval.approve', { id: restaged.proposalId }))
+    assert.equal(approved.status, 'applied')
+    const rows = dataOf<{ content: Array<{ txId: string; provenance?: { label: string; groupKey?: string } }> }>(await query(ctx, 'history.versions', { name: 'demo' })).content
+    const row = rows.find((entry) => entry.provenance?.label === 'restaged')
+    assert.ok(row !== undefined, 'restaged version is present with its tag')
+    assert.equal(row.provenance?.groupKey, undefined, 'proposal-mediated version never groups')
+    const tx = host.home.read((reader) => reader.getTx(row.txId)) as Record<string, unknown> | null
+    assert.equal(tx?.proposalId, restaged.proposalId)
+    assert.deepEqual(tx?.editRound, { kind: 'turn', source: 'agent-turn', sessionId: 'session-restage', turn: 5, appliedVia: 'restage' })
+  } finally { await teardown(ctx, dir) }
+})

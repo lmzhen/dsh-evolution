@@ -64,7 +64,7 @@ export const targetRows = {
   '手动操作': r('手动操作', 'Manual action', '手動操作', 'Acción manual', 'Action manuelle', 'Manuelle Aktion', 'Ручное действие', 'Ação manual'),
   '外部同步': r('外部同步', 'External sync', '外部同期', 'Sincronización externa', 'Synchronisation externe', 'Externe Synchronisierung', 'Внешняя синхронизация', 'Sincronização externa'),
   '迁移': r('迁移', 'Migration', '移行', 'Migración', 'Migration', 'Migration', 'Миграция', 'Migração'),
-  '批准后生效': r('批准后生效', 'Approved later', '承認後に反映', 'Aplicado tras aprobación', 'Appliqué après approbation', 'Nach Genehmigung wirksam', 'Применено после одобрения', 'Aplicado após aprovação'),
+  '批准后生效': r('批准后生效', 'Applied after approval', '承認後に反映', 'Aplicado tras aprobación', 'Appliqué après approbation', 'Nach Genehmigung wirksam', 'Применено после одобрения', 'Aplicado após aprovação'),
   '重新暂存后生效': r('重新暂存后生效', 'Effective after restage', '再ステージ後に反映', 'Aplicado tras reenviar', 'Appliqué après reprise', 'Nach erneutem Einstellen wirksam', 'Применено после повторной подготовки', 'Aplicado após reenviar'),
   '提取后生效': r('提取后生效', 'Effective after extraction', '抽出後に反映', 'Aplicado tras extracción', 'Appliqué après extraction', 'Nach Extraktion wirksam', 'Применено после извлечения', 'Aplicado após extração'),
   '来源未记录': r('来源未记录', 'Source not recorded', '出典未記録', 'Origen no registrado', 'Origine non enregistrée', 'Quelle nicht erfasst', 'Источник не записан', 'Origem não registrada'),

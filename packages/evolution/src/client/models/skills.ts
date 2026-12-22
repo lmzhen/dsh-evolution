@@ -1,5 +1,6 @@
 import type { HistorySkillRow, VersionRow, VersionSourceLabel } from '../../shared/contract.ts'
 import type { Translate } from '../i18n/index.ts'
+import { hasMessage } from '../i18n/index.ts'
 
 export interface SkillRow {
   readonly name: string
@@ -121,8 +122,13 @@ const VERSION_SOURCE_KEY: Readonly<Record<VersionSourceLabel, string>> = {
 }
 
 /** Localized per-version source tag; undefined when the server attached no provenance (support rows / old clients). */
+export function versionSourceKey(label: VersionSourceLabel): string | undefined {
+  return (VERSION_SOURCE_KEY as Readonly<Record<string, string>>)[label]
+}
+
 export function versionSourceText(t: Translate, label: VersionSourceLabel): string {
-  return t(VERSION_SOURCE_KEY[label])
+  const key = versionSourceKey(label)
+  return key !== undefined && hasMessage(key) ? t(key) : t('来源未记录')
 }
 
 export function versionSourceOf(t: Translate, v: VersionRow): string | undefined {
@@ -147,12 +153,15 @@ export function versionSegments(list: readonly VersionRow[]): VersionSegment[] {
   while (i < list.length) {
     const first = list[i]!
     const groupKey = first.provenance?.groupKey
-    if (groupKey !== undefined && groupKey !== '') {
+    const label = first.provenance?.label
+    if (groupKey !== undefined && groupKey !== '' && label !== undefined) {
       let j = i + 1
-      while (j < list.length && list[j]!.provenance?.groupKey === groupKey) j += 1
+      while (j < list.length && list[j]!.provenance?.groupKey === groupKey && list[j]!.provenance?.label === label) j += 1
       const rows = list.slice(i, j)
       if (rows.length >= 2) {
-        out.push({ key: `group:${groupKey}`, rows, provenance: first.provenance })
+        // First row's version is unique and stable across response refreshes, so split runs of
+        // one group get distinct React keys/DOM ids and a new round cannot rename existing groups.
+        out.push({ key: `group:${first.v}`, rows, provenance: first.provenance })
         i = j
         continue
       }

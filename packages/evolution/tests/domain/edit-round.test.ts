@@ -39,8 +39,12 @@ test('EditRoundTracker: turn facts, PTC rootCallId, session isolation, cleanup',
   tracker.handleFeed({ id: 's1' }, { kind: 'user-message', data: userMessage() })
   tracker.handleFeed({ id: 's1' }, { kind: 'tool-call', data: { turn: 2, step: 1, callId: 'call-0', name: 'run_code' } })
   assert.deepEqual(tracker.resolve('s1', undefined, 'call-0'), { kind: 'turn', source: 'agent-turn', sessionId: 's1', turn: 2 })
+  assert.deepEqual(tracker.resolve('s1', 'unknown-root', 'call-0'), { kind: 'turn', source: 'agent-turn', sessionId: 's1', turn: 2 }, 'falls back to callId when rootCallId is not the logged root')
   // PTC nested call inherits the root call id; its own prefixed callId is not indexed.
   assert.deepEqual(tracker.resolve('s1', 'call-0', 'call-0:ptc:1'), { kind: 'turn', source: 'agent-turn', sessionId: 's1', turn: 2 })
+  tracker.handleFeed({ id: 's1' }, { kind: 'tool-result', data: { turn: 2, step: 1, message: { role: 'tool', toolCallId: 'call-0', content: [] } } })
+  assert.equal(tracker.resolve('s1', 'call-0', 'call-0:ptc:1'), undefined, 'real toolCallId result clears the live call mapping before turn end')
+  tracker.handleFeed({ id: 's1' }, { kind: 'tool-call', data: { turn: 2, step: 1, callId: 'call-0', name: 'run_code' } })
   // Same callId in another session must not resolve through s1.
   assert.equal(tracker.resolve('s2', undefined, 'call-0'), undefined)
 

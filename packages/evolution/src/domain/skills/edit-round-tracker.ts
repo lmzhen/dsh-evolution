@@ -37,6 +37,8 @@ function emptyFacts(): TurnFacts {
 
 const REVIEW_KINDS = new Set(['evolution-review', 'plugin:dsh-evolution-review'])
 const RESULT_NOTICE_SUMMARY = 'self-improvement review'
+/** Bound sessions that never emit `turn/end` (abandoned/host-lost); normal sessions are removed at turn end. */
+const MAX_TRACKED_SESSIONS = 4096
 
 export class EditRoundTracker {
   readonly #sessions = new Map<string, SessionRoundState>()
@@ -85,7 +87,10 @@ export class EditRoundTracker {
       }
       if (kind === 'tool-result') {
         const message = recordOf(data.message)
-        const callId = typeof message?.callId === 'string' ? message.callId : typeof data.callId === 'string' ? data.callId : ''
+        // Platform ToolResultMessage carries `toolCallId`; older synthetic frames used `callId`.
+        const callId = typeof message?.toolCallId === 'string' ? message.toolCallId
+          : typeof message?.callId === 'string' ? message.callId
+            : typeof data.callId === 'string' ? data.callId : ''
         if (callId !== '') state.calls.delete(callId)
         return
       }
@@ -95,6 +100,7 @@ export class EditRoundTracker {
         for (const [callId, call] of state.calls) if (call.turn === turn) state.calls.delete(callId)
         state.facts.delete(turn)
         if (state.turn === turn) state.turn = undefined
+        if (state.turn === undefined && state.calls.size === 0 && state.facts.size === 0) this.#sessions.delete(sessionId)
       }
     } catch {
       // Advisory tracker: never let a malformed event break the tool/event feed.
@@ -110,9 +116,9 @@ export class EditRoundTracker {
     if (sessionId === undefined || sessionId === '') return undefined
     const state = this.#sessions.get(sessionId)
     if (state === undefined) return undefined
-    const id = typeof rootCallId === 'string' && rootCallId !== '' ? rootCallId : typeof callId === 'string' && callId !== '' ? callId : undefined
-    if (id === undefined) return undefined
-    const call = state.calls.get(id)
+    const root = typeof rootCallId === 'string' && rootCallId !== '' ? rootCallId : undefined
+    const own = typeof callId === 'string' && callId !== '' ? callId : undefined
+    const call = (root === undefined ? undefined : state.calls.get(root)) ?? (own === undefined ? undefined : state.calls.get(own))
     if (call === undefined) return undefined
     const facts = state.facts.get(call.turn) ?? emptyFacts()
     return {
@@ -137,6 +143,10 @@ export class EditRoundTracker {
       const origin = header?.origin === 'subagent' || sessionRecord?.origin === 'subagent' ? 'subagent' : undefined
       state = { origin, turn: undefined, facts: new Map(), calls: new Map() }
       this.#sessions.set(sessionId, state)
+      if (this.#sessions.size > MAX_TRACKED_SESSIONS) {
+        const oldest = this.#sessions.keys().next().value
+        if (oldest !== undefined) this.#sessions.delete(oldest)
+      }
     } else {
       // `turn/start` can arrive before any other event; keep origin fresh in case header is attached late.
       const header = recordOf(recordOf(session)?.header)
