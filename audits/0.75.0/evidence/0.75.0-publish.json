@@ -523,11 +523,12 @@
     "captureJson": "audits/0.75.0/evidence/0.75.0-screens/public-fresh/capture.json"
   },
   "notClaimed": [
-    "No interactive CUA run or desktop installer real-host acceptance; seeded provenance acceptance used a copied lab fixture home (2 skills, public npm 0.75.0 installed in its web profile) rather than the live default dsh web home, which remains on old 0.69.0/DSH rc.2 and was not modified or restarted",
-    "User current web/desktop hosts were not restarted or upgraded",
-    "No independent seven-axis review receipt claimed for 0.75.0; independent reviews were Round 1 backend/UI subagent code review and two blind prompt-order reviews"
+    "Default desktop web home (0.69.0/DSH rc.2, 59 skills) was not upgraded/migrated or restarted; 0.75.0 no longer migrates old 0.69 homes per docs/migration.md. Seeded 0.75 acceptance used a copied lab 1.0 provenance home with public npm 0.75.0 installed.",
+    "No desktop-installer real-host acceptance (web-only family; desktop installer waived/not applicable to this release).",
+    "Real UI visual walkthrough covered zh and en only; other 6 locales are covered by 8-language i18n unit tests, not screenshots.",
+    "No formal post-release seven-axis review receipt; independent reviews were Round 1 backend/UI code review and two blind prompt-order reviews, plus this acceptance evidence."
   ],
-  "hostProcessNote": "Fresh-home, seeded provenance host and headless Chrome instances were stopped after smoke/capture; tokens redacted from committed evidence",
+  "hostProcessNote": "All fresh-home, seeded provenance and remaining-acceptance hosts, headless Chrome instances and the isolated CUA Edge window were stopped after tests; tokens redacted from committed evidence",
   "postReleaseSeededUiAcceptance": {
     "date": "2026-12-22",
     "note": "Post-release real-host seeded UI screenshot acceptance using the public npm 0.75.0 package; tag v0.75.0 unchanged; archived by the post-release docs commit.",
@@ -627,5 +628,219 @@
       "03-skill-history-top.png": "history: 后台复核 可见 2 个正文版本 (v65/v64), 本轮对话 可见 2 个正文版本 (v62/v61)",
       "04-skill-history-scroll.png": "history scrolled: both group headers and v61-v66 rows"
     }
+  },
+  "postReleaseRemainingAcceptance": {
+    "date": "2026-12-22",
+    "status": "passed for executed checks; see nonApplicableOrUnclaimed",
+    "package": "public npm @lmzhen/dsh-evolution-all@0.75.0",
+    "host": "rc.4 CLI, copied seeded provenance home, port 3122",
+    "archive": "audits/0.75.0/evidence/0.75.0-screens/acceptance-075/remaining-acceptance.json",
+    "screenshotsDir": "audits/0.75.0/evidence/0.75.0-screens/acceptance-075/",
+    "defaultDshWebCheck": {
+      "home": "D:/dsh-homes/desktop",
+      "skillsDir": "evolution/skills",
+      "skillCount": 59,
+      "profile": "profiles/web",
+      "installedEvolution": "0.69.0",
+      "globalDsh": "0.3.0-rc.2",
+      "note": "Default dsh web home is non-empty (59 skills) but runs old 0.69.0/rc.2; 0.75.0 targets rc.4/1.0 home and docs/migration.md states 0.69 old homes are no longer migrated by this version. Not modified/restarted; seeded lab copy used for 0.75 acceptance."
+    },
+    "multiStateHeadlessCDP": {
+      "port": 9290,
+      "locales": {
+        "zh": {
+          "mode": "zh",
+          "summary": {
+            "errors": 0,
+            "consoleErrors": 0,
+            "responses": 11,
+            "non200": 0,
+            "failed": 4
+          },
+          "groups": [
+            {
+              "id": "evo-version-group-prov-round-demo-group:65",
+              "aria": "evo-version-group-prov-round-demo-group:65",
+              "head": "后台复核\n可见 2 个正文版本",
+              "rows": 2
+            },
+            {
+              "id": "evo-version-group-prov-round-demo-group:62",
+              "aria": "evo-version-group-prov-round-demo-group:62",
+              "head": "本轮对话\n可见 2 个正文版本",
+              "rows": 2
+            }
+          ],
+          "narrow": {
+            "innerWidth": 390,
+            "docScrollWidth": 390,
+            "labelOverflow": []
+          },
+          "dark": {
+            "bg": "rgb(21, 21, 23)",
+            "color": "rgb(249, 250, 251)"
+          },
+          "errorText": "刷新失败，仍显示上次读取的内容。\nprov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改",
+          "recoveryText": "prov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮",
+          "failed": [
+            {
+              "phase": "init",
+              "error": "net::ERR_ABORTED",
+              "blocked": ""
+            },
+            {
+              "phase": "blocked",
+              "error": "",
+              "blocked": "inspector"
+            },
+            {
+              "phase": "blocked",
+              "error": "",
+              "blocked": "inspector"
+            },
+            {
+              "phase": "blocked",
+              "error": "",
+              "blocked": "inspector"
+            }
+          ],
+          "responseStatuses": [
+            200,
+            200,
+            200,
+            200,
+            200,
+            200,
+            200,
+            200,
+            200,
+            200,
+            200
+          ]
+        },
+        "en": {
+          "mode": "en",
+          "summary": {
+            "errors": 0,
+            "consoleErrors": 0,
+            "responses": 11,
+            "non200": 0,
+            "failed": 3
+          },
+          "groups": [
+            {
+              "id": "evo-version-group-prov-round-demo-group:65",
+              "aria": "evo-version-group-prov-round-demo-group:65",
+              "head": "Background review\n2 body versions visible",
+              "rows": 2
+            },
+            {
+              "id": "evo-version-group-prov-round-demo-group:62",
+              "aria": "evo-version-group-prov-round-demo-group:62",
+              "head": "This turn\n2 body versions visible",
+              "rows": 2
+            }
+          ],
+          "narrow": {
+            "innerWidth": 390,
+            "docScrollWidth": 390,
+            "labelOverflow": []
+          },
+          "dark": {
+            "bg": "rgb(21, 21, 23)",
+            "color": "rgb(249, 250, 251)"
+          },
+          "errorText": "Refresh failed; showing the last loaded content.\nprov-round-demo\nUpdated 15 hour",
+          "recoveryText": "prov-round-demo\nUpdated 15 hours ago\n\n同轮来源展示演示\n\nNot managed by this plugin\nPin\nA",
+          "failed": [
+            {
+              "phase": "blocked",
+              "error": "",
+              "blocked": "inspector"
+            },
+            {
+              "phase": "blocked",
+              "error": "",
+              "blocked": "inspector"
+            },
+            {
+              "phase": "blocked",
+              "error": "",
+              "blocked": "inspector"
+            }
+          ],
+          "responseStatuses": [
+            200,
+            200,
+            200,
+            200,
+            200,
+            200,
+            200,
+            200,
+            200,
+            200,
+            200
+          ]
+        }
+      },
+      "zhInteractions": {
+        "diffClick": "clicked: 与上一版比较",
+        "diffIdle": true,
+        "diff": "v68 与 v67 比较：+1 / −1 行",
+        "diffRemoved": true,
+        "diffAdded": true,
+        "diffCollapse": "clicked: 收起比较",
+        "bodyClick": "clicked: 查看这一版正文",
+        "bodyIdle": true,
+        "body67": true,
+        "filterSet": "r20",
+        "filteredOnlyR20": true,
+        "filterNote": "left list shows only r20-demo; right pane keeps the previously selected prov-round-demo detail; footer retains total library count 2; filteredText is truncated at 800 chars so both names appear in the captured string",
+        "filterRestored": true,
+        "errors": 0,
+        "consoleErrors": 0,
+        "responses": 0,
+        "non200": 0
+      }
+    },
+    "cuaInteractive": {
+      "browser": "Microsoft Edge (visible, isolated profile edge-cua-075)",
+      "windowTitle": "DeepSeek Harness - 用户配置 1 - Microsoft​ Edge",
+      "locale": "en",
+      "steps": [
+        "launch isolated Edge to host 3122",
+        "CUA invoke Capability evolution",
+        "CUA invoke Close on Get started dialog",
+        "CUA invoke Skills",
+        "CUA perform ExpandCollapse.Expand on v68 Compare with previous",
+        "tree shows v68 vs v67: +1 / −1 lines, 第七版：复核结果通知后的调整。 / 第八版：手动操作修改。",
+        "CUA invoke Hide comparison",
+        "CUA perform ExpandCollapse.Expand on second View this version’s body (v67)",
+        "tree shows 第七版：复核结果通知后的调整。 and Hide body",
+        "CUA invoke Hide body"
+      ],
+      "screenshots": [
+        "cua/cua-01-skills.webp",
+        "cua/cua-02-diff.webp",
+        "cua/cua-03-version-body.webp"
+      ],
+      "a11yConfirmed": {
+        "groups": [
+          "Background review 2 body versions visible (evo-version-group-prov-round-demo-group:65)",
+          "This turn 2 body versions visible (evo-version-group-prov-round-demo-group:62)"
+        ],
+        "diff": "v68 vs v67: +1 / −1 lines",
+        "body67": "第七版：复核结果通知后的调整。"
+      }
+    },
+    "intentionalErrorInjection": "Network.setBlockedURLs [*api/evolution/v1/*] then Refresh; errors/console 0; UI kept last content and showed refresh-failed notice; unblock + Retry recovered. Failed network entries during blocked phase and one navigation ERR_ABORTED are test-injected/navigation noise, not product errors.",
+    "nonApplicableOrUnclaimed": [
+      "Default desktop web home (0.69.0 under DSH 0.3.0-rc.2, 59 skills) was not upgraded/migrated or restarted: 0.75.0 no longer migrates old 0.69 homes per docs/migration.md, and the live home/host belongs to the user; 0.75.0 acceptance used a copied seeded 1.0 fixture home.",
+      "No desktop-installer real-host acceptance (web-only family; desktop installer remains waived/not applicable to this release).",
+      "Real UI visual walkthrough covered zh and en only; the other 6 locales are covered by i18n unit tests (17 labels × 8 languages), not screenshot-reviewed.",
+      "No formal post-release seven-axis review receipt was produced; existing independent code review Round 1 + two prompt blind reviews + this acceptance evidence stand.",
+      "CI skipped 2 optional platform-source-lane tests; local full run passed 606/606 with 0 skipped, covering that lane."
+    ]
   }
 }

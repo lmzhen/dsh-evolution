@@ -1,0 +1,199 @@
+{
+  "mode": "en",
+  "errs": [],
+  "console": [],
+  "responses": [
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "recovered",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "recovered",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "recovered",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    }
+  ],
+  "failed": [
+    {
+      "phase": "blocked",
+      "error": "",
+      "blocked": "inspector"
+    },
+    {
+      "phase": "blocked",
+      "error": "",
+      "blocked": "inspector"
+    },
+    {
+      "phase": "blocked",
+      "error": "",
+      "blocked": "inspector"
+    }
+  ],
+  "states": {
+    "list": {
+      "text": "New Session\nCtrl\n+\nAlt\n+\nN\nPlugins\nAutomation tasks\nCapability evolution\nMore\nWorkspaces\nDefault workspace\nMore\n\nEveryday\n\nOverview\nSkills\nMemory\n\nChanges and quality\n\nReview\nApproval\n1\nMerge\nAuto tidy-up\n\nRuntime and diagnostics\n\nMaintenance\nHealth\nDiagnostics & params\nAbout this workbench\nSkills\n\nEvery skill with its body, support files and version history; check here after a skill is written or changed.\n\nRefresh\nAll\n2\nNeeds attention\n0\nPinned\n0\nArchived\n0\nprov-round-demo\n\n同轮来源展示演示\n\nBody 26 chars · Support files 0 · 8 versions · 15 hours ago\nr20-demo\n\n把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备补丁版本与冻结账本，打正式标签并观察持续集成。发布完成后还要从公共注册表重新安装到隔离环境，在真实浏览器里查看总览、设置和长文本详情，确认安装字节与发布工件一致后才算结束。每一步都保留可复查的证据，不跳过失败项，也不覆盖已经发布的历史版本。\n\nBody 43 chars · Support files 0 · 3 versions · 2 days ago\nSkills total: 2 · that’s all\nprov-round-demo\nUpdated 15 hours ago\n\n同轮来源展示演示\n\nNot managed by this plugin\nPin\nArchived\nBody\n\nThis is a read-only preview. To change the body or support files, ask the model in chat to update this skill.\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\nTechnical details\nSupport files\n\nNo support files.\n\nPast versions\n\nEvery write to a skill leaves a content version. Reverting changes only th"
+    },
+    "detail": {
+      "opened": "DIV.evo-version-row",
+      "text": "prov-round-demo\nUpdated 15 hours ago\n\n同轮来源展示演示\n\nNot managed by this plugin\nPin\nArchived\nBody\n\nThis is a read-only preview. To change the body or support files, ask the model in chat to update this skill.\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\nTechnical details\nSupport files\n\nNo support files.\n\nPast versions\n\nEvery write to a skill leaves a content version. Reverting changes only the body; skill flags, use counts, and tidy-up state stay as they are. Versions with identical content are all marked current.\n\nSource tags follow the actual execution round; edits continued in later rounds, after a notice, or by a subagent are not merged. Earlier versions have no recorded source.\n\nv68\nCurrent\nTargeted edit · 15 hours ago\nManual action\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nv67\nTargeted edit · 15 hours ago\nAfter review result notice\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nv66\nTargeted edit · 15 hours ago\nThis turn (with review prompt)\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nBackground review\n2 body versions visible\nv65\nTargeted edit · 15 hours ago\nBackground review\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nv64\nTargeted edit · 15 hours ago\nBackground review\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nv63\nTargeted edit · 15 hours ago\nThis turn\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nThis turn\n2 body versions visible\nv62\nTargeted edit · 15 hours ago\nThis turn\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nv61\nCreated · 15 hours ago\nThis turn\n\ncreated prov-round-demo\n\nView this version’s body\nRevert"
+    },
+    "groups": [
+      {
+        "id": "evo-version-group-prov-round-demo-group:65",
+        "aria": "evo-version-group-prov-round-demo-group:65",
+        "head": "Background review\n2 body versions visible",
+        "rows": 2
+      },
+      {
+        "id": "evo-version-group-prov-round-demo-group:62",
+        "aria": "evo-version-group-prov-round-demo-group:62",
+        "head": "This turn\n2 body versions visible",
+        "rows": 2
+      }
+    ],
+    "diffClick": "ok",
+    "diff": {
+      "text": "prov-round-demo\nUpdated 15 hours ago\n\n同轮来源展示演示\n\nNot managed by this plugin\nPin\nArchived\nBody\n\nThis is a read-only preview. To change the body or support files, ask the model in chat to update this skill.\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\nTechnical details\nSupport files\n\nNo support files.\n\nPast versions\n\nEvery write to a skill leaves a content version. Reverting changes only the body; skill flags, use counts, and tidy-up state stay as they are. Versions with identical content are all marked current.\n\nSource tags follow the actual execution round; edits continued in later rounds, after a notice, or by a subagent are not merged. Earlier versions have no recorded source.\n\nv68\nCurrent\nTargeted edit · 15 hours ago\nManual action\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nLoading…\nHide comparison\nv67\nTargeted edit · 15 hours ago\nAfter review result notice\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nv66\nTargeted edit · 15 hours ago\nThis turn (with review prompt)\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nBackground review\n2 body versions visible\nv65\nTargeted edit · 15 hours ago\nBackground review\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nv64\nTargeted edit · 15 hours ago\nBackground review\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nv63\nTargeted edit · 15 hours ago\nThis turn\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nThis turn\n2 body versions visible\nv62\nTargeted edit · 15 hours ago\n"
+    },
+    "bodyClick": "ok",
+    "versionBody": {
+      "text": "prov-round-demo\nUpdated 15 hours ago\n\n同轮来源展示演示\n\nNot managed by this plugin\nPin\nArchived\nBody\n\nThis is a read-only preview. To change the body or support files, ask the model in chat to update this skill.\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\nTechnical details\nSupport files\n\nNo support files.\n\nPast versions\n\nEvery write to a skill leaves a content version. Reverting changes only the body; skill flags, use counts, and tidy-up state stay as they are. Versions with identical content are all marked current.\n\nSource tags follow the actual execution round; edits continued in later rounds, after a notice, or by a subagent are not merged. Earlier versions have no recorded source.\n\nv68\nCurrent\nTargeted edit · 15 hours ago\nManual action\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nv67\nTargeted edit · 15 hours ago\nAfter review result notice\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\n# 本轮修改来源演示\n\n第七版：复核结果通知后的调整。\n\nHide body\nv66\nTargeted edit · 15 hours ago\nThis turn (with review prompt)\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nBackground review\n2 body versions visible\nv65\nTargeted edit · 15 hours ago\nBackground review\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nv64\nTargeted edit · 15 hours ago\nBackground review\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nv63\nTargeted edit · 15 hours ago\nThis turn\n\nupdated prov-round-demo\n\nCompare"
+    },
+    "filterSet": "ok",
+    "filtered": {
+      "text": "New Session\nCtrl\n+\nAlt\n+\nN\nPlugins\nAutomation tasks\nCapability evolution\nMore\nWorkspaces\nNo matching sessions\nMore\n\nEveryday\n\nOverview\nSkills\nMemory\n\nChanges and quality\n\nReview\nApproval\n1\nMerge\nAuto tidy-up\n\nRuntime and diagnostics\n\nMaintenance\nHealth\nDiagnostics & params\nAbout this workbench\nSkills\n\nEvery skill with its body, support files and version history; check here after a skill is written or changed.\n\nRefresh\nAll\n2\nNeeds attention\n0\nPinned\n0\nArchived\n0\nprov-round-demo\n\n同轮来源展示演示\n\nBody 26 chars · Support files 0 · 8 versions · 15 hours ago\nr20-demo\n\n把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备补丁版本与冻结账本，打正式标签并观察持续集成。发布完成后还要从公共注册表重新安装到隔离环境，在真实浏览器里查看总览、设置和长文本详情，确认安装字节与发布工件一致后才算结束。每一步都保留可复查的证据，不跳过失败项，也不覆盖已经发布的历史版本。\n\nBody 43 chars · Support files 0 · 3 versions · 2 days ago\nSkills total: 2 · that’s all\nprov-round-demo\nUpdated 15 hours ago\n\n同轮来源展示演示\n\nNot managed by this "
+    },
+    "narrow": {
+      "opened": "ok",
+      "innerWidth": 390,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "labels": [
+        {
+          "t": "Manual action",
+          "sw": 89,
+          "cw": 89,
+          "rect": 91.21875
+        },
+        {
+          "t": "After review result notice",
+          "sw": 146,
+          "cw": 146,
+          "rect": 147.84375
+        },
+        {
+          "t": "This turn (with review prompt)",
+          "sw": 174,
+          "cw": 174,
+          "rect": 175.5
+        },
+        {
+          "t": "Background review",
+          "sw": 115,
+          "cw": 115,
+          "rect": 116.75
+        },
+        {
+          "t": "Background review",
+          "sw": 115,
+          "cw": 115,
+          "rect": 116.75
+        },
+        {
+          "t": "This turn",
+          "sw": 60,
+          "cw": 60,
+          "rect": 62.1875
+        },
+        {
+          "t": "This turn",
+          "sw": 60,
+          "cw": 60,
+          "rect": 62.1875
+        },
+        {
+          "t": "This turn",
+          "sw": 60,
+          "cw": 60,
+          "rect": 62.1875
+        }
+      ],
+      "groups": [
+        {
+          "id": "evo-version-group-prov-round-demo-group:65",
+          "head": "Background review\n2 body versions visible"
+        },
+        {
+          "id": "evo-version-group-prov-round-demo-group:62",
+          "head": "This turn\n2 body versions visible"
+        }
+      ]
+    },
+    "dark": {
+      "bg": "rgb(21, 21, 23)",
+      "color": "rgb(249, 250, 251)"
+    },
+    "error": {
+      "refreshClick": "ok",
+      "text": "Refresh failed; showing the last loaded content.\nprov-round-demo\nUpdated 15 hours ago\n\n同轮来源展示演示\n\nNot managed by this plugin\nPin\nArchived\nBody\n\nThis is a read-only preview. To change the body or support files, ask the model in chat to update this skill.\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\nTechnical details\nSupport files\n\nNo support files.\n\nPast versions\n\nEvery write to a skill leaves a content version. Reverting changes only the body; skill flags, use counts, and tidy-up state stay as they are. Versions with identical content are all marked current.\n\nSource tags follow the actual execution round; edits continued in later rounds, after a notice, or by a subagent are not merged. Earlier versions have no recorded source.\n\nv68\nCurrent\nTargeted edit · 15 hours ago\nManual action\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nv67\nTargeted edit · 15 hours ago\nAfter review result notice\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nv66\nTargeted edit · 15 hours ago\nThis turn (with review prompt)\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nBackground review\n2 body versions visible\nv65\nTargeted edit · 15 hours"
+    },
+    "recovery": {
+      "retryClick": "ok",
+      "text": "prov-round-demo\nUpdated 15 hours ago\n\n同轮来源展示演示\n\nNot managed by this plugin\nPin\nArchived\nBody\n\nThis is a read-only preview. To change the body or support files, ask the model in chat to update this skill.\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\nTechnical details\nSupport files\n\nNo support files.\n\nPast versions\n\nEvery write to a skill leaves a content version. Reverting changes only the body; skill flags, use counts, and tidy-up state stay as they are. Versions with identical content are all marked current.\n\nSource tags follow the actual execution round; edits continued in later rounds, after a notice, or by a subagent are not merged. Earlier versions have no recorded source.\n\nv68\nCurrent\nTargeted edit · 15 hours ago\nManual action\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nv67\nTargeted edit · 15 hours ago\nAfter review result notice\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nv66\nTargeted edit · 15 hours ago\nThis turn (with review prompt)\n\nupdated prov-round-demo\n\nCompare with previous\nView this version’s body\nRevert\nBackground review\n2 body versions visible\nv65\nTargeted edit · 15 hours ago\nBackground review\n\nupdated prov-round-demo\n\n"
+    }
+  },
+  "summary": {
+    "errors": 0,
+    "consoleErrors": 0,
+    "responses": 11,
+    "non200": 0,
+    "failed": 3
+  }
+}

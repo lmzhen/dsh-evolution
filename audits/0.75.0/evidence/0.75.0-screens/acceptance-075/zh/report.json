@@ -1,0 +1,204 @@
+{
+  "mode": "zh",
+  "errs": [],
+  "console": [],
+  "responses": [
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "init",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "blocked",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "blocked",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "recovered",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "recovered",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    },
+    {
+      "phase": "recovered",
+      "status": 200,
+      "url": "http://127.0.0.1:3122/api/evolution/v1/query"
+    }
+  ],
+  "failed": [
+    {
+      "phase": "init",
+      "error": "net::ERR_ABORTED",
+      "blocked": ""
+    },
+    {
+      "phase": "blocked",
+      "error": "",
+      "blocked": "inspector"
+    },
+    {
+      "phase": "blocked",
+      "error": "",
+      "blocked": "inspector"
+    },
+    {
+      "phase": "blocked",
+      "error": "",
+      "blocked": "inspector"
+    }
+  ],
+  "states": {
+    "list": {
+      "text": "新会话\nCtrl\n+\nAlt\n+\nN\n插件\n自动化任务\n能力进化\n更多\n工作区\n默认工作区\n更多\n\n日常\n\n总览\n技能库\n记忆\n\n变更与质量\n\n复核\n待我确认\n1\n合并建议\n自动整理\n\n运行与诊断\n\n维护\n健康检查\n诊断与参数\n工作台说明\n技能库\n\n收录的技能、正文、附带文件与历史版本；写入或调整技能后在这里查看。\n\n刷新\n全部\n2\n需留意\n0\n已固定\n0\n已归档\n0\nprov-round-demo\n\n同轮来源展示演示\n\n正文 26 字 · 附件 0 · 历史 8 条 · 15 小时前\nr20-demo\n\n把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备补丁版本与冻结账本，打正式标签并观察持续集成。发布完成后还要从公共注册表重新安装到隔离环境，在真实浏览器里查看总览、设置和长文本详情，确认安装字节与发布工件一致后才算结束。每一步都保留可复查的证据，不跳过失败项，也不覆盖已经发布的历史版本。\n\n正文 43 字 · 附件 0 · 历史 3 条 · 2 天前\n共 2 个技能 · 没有更多了\nprov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\n技术详情\n附带文件\n\n没有附带文件。\n\n历史版本\n\n技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。\n\n按实际执行轮次标注来源；不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。\n\nv68\n当前\n定点修改 · 15 小时前\n手动操作\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\nv67\n定点修改 · 15 小时前\n复核结果通知后\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv66\n定点修改 · 15 小时前\n本轮对话（含复核提示）\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n后台复核\n可见 2 个正文版本\nv65\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv64\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv63\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n本轮对话\n可见 2 个正文版本\nv62\n定点修改 · 15 小时前\n本轮对话\n\nupdat"
+    },
+    "detail": {
+      "opened": "DIV.evo-version-row",
+      "text": "prov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\n技术详情\n附带文件\n\n没有附带文件。\n\n历史版本\n\n技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。\n\n按实际执行轮次标注来源；不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。\n\nv68\n当前\n定点修改 · 15 小时前\n手动操作\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\nv67\n定点修改 · 15 小时前\n复核结果通知后\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv66\n定点修改 · 15 小时前\n本轮对话（含复核提示）\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n后台复核\n可见 2 个正文版本\nv65\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv64\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv63\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n本轮对话\n可见 2 个正文版本\nv62\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv61\n创建 · 15 小时前\n本轮对话\n\ncreated prov-round-demo\n\n查看这一版正文\n回退"
+    },
+    "groups": [
+      {
+        "id": "evo-version-group-prov-round-demo-group:65",
+        "aria": "evo-version-group-prov-round-demo-group:65",
+        "head": "后台复核\n可见 2 个正文版本",
+        "rows": 2
+      },
+      {
+        "id": "evo-version-group-prov-round-demo-group:62",
+        "aria": "evo-version-group-prov-round-demo-group:62",
+        "head": "本轮对话\n可见 2 个正文版本",
+        "rows": 2
+      }
+    ],
+    "diffClick": "ok",
+    "diff": {
+      "text": "prov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\n技术详情\n附带文件\n\n没有附带文件。\n\n历史版本\n\n技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。\n\n按实际执行轮次标注来源；不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。\n\nv68\n当前\n定点修改 · 15 小时前\n手动操作\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n加载中…\n收起比较\nv67\n定点修改 · 15 小时前\n复核结果通知后\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv66\n定点修改 · 15 小时前\n本轮对话（含复核提示）\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n后台复核\n可见 2 个正文版本\nv65\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv64\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv63\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n本轮对话\n可见 2 个正文版本\nv62\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv61\n创建 · 15 小时前\n本轮对话\n\ncreated prov-round-demo\n\n查看这一版正文\n回退"
+    },
+    "bodyClick": "ok",
+    "versionBody": {
+      "text": "prov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\n技术详情\n附带文件\n\n没有附带文件。\n\n历史版本\n\n技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。\n\n按实际执行轮次标注来源；不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。\n\nv68\n当前\n定点修改 · 15 小时前\n手动操作\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\nv67\n定点修改 · 15 小时前\n复核结果通知后\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n加载中…\nv66\n定点修改 · 15 小时前\n本轮对话（含复核提示）\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n后台复核\n可见 2 个正文版本\nv65\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv64\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv63\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n本轮对话\n可见 2 个正文版本\nv62\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv61\n创建 · 15 小时前\n本轮对话\n\ncreated prov-round-demo\n\n查看这一版正文\n回退"
+    },
+    "filterSet": "ok",
+    "filtered": {
+      "text": "新会话\nCtrl\n+\nAlt\n+\nN\n插件\n自动化任务\n能力进化\n更多\n工作区\n更多\n\n日常\n\n总览\n技能库\n记忆\n\n变更与质量\n\n复核\n待我确认\n1\n合并建议\n自动整理\n\n运行与诊断\n\n维护\n健康检查\n诊断与参数\n工作台说明\n技能库\n\n收录的技能、正文、附带文件与历史版本；写入或调整技能后在这里查看。\n\n刷新\n全部\n2\n需留意\n0\n已固定\n0\n已归档\n0\nprov-round-demo\n\n同轮来源展示演示\n\n正文 26 字 · 附件 0 · 历史 8 条 · 15 小时前\nr20-demo\n\n把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备补丁版本与冻结账本，打正式标签并观察持续集成。发布完成后还要从公共注册表重新安装到隔离环境，在真实浏览器里查看总览、设置和长文本详情，确认安装字节与发布工件一致后才算结束。每一步都保留可复查的证据，不跳过失败项，也不覆盖已经发布的历史版本。\n\n正文 43 字 · 附件 0 · 历史 3 条 · 2 天前\n共 2 个技能 · 没有更多了\nprov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\n技术详情\n附带文件\n\n没有附带文件。\n\n历史版本\n\n技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。\n\n按实际执行轮次标注来源；不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。\n\nv68\n当前\n定点修改 · 15 小时前\n手动操作\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\nv67\n定点修改 · 15 小时前\n复核结果通知后\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n加载中…\nv66\n定点修改 · 15 小时前\n本轮对话（含复核提示）\n\nupdate"
+    },
+    "narrow": {
+      "opened": "ok",
+      "innerWidth": 390,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "labels": [
+        {
+          "t": "手动操作",
+          "sw": 62,
+          "cw": 62,
+          "rect": 64
+        },
+        {
+          "t": "复核结果通知后",
+          "sw": 98,
+          "cw": 98,
+          "rect": 100
+        },
+        {
+          "t": "本轮对话（含复核提示）",
+          "sw": 146,
+          "cw": 146,
+          "rect": 148
+        },
+        {
+          "t": "后台复核",
+          "sw": 62,
+          "cw": 62,
+          "rect": 64
+        },
+        {
+          "t": "后台复核",
+          "sw": 62,
+          "cw": 62,
+          "rect": 64
+        },
+        {
+          "t": "本轮对话",
+          "sw": 62,
+          "cw": 62,
+          "rect": 64
+        },
+        {
+          "t": "本轮对话",
+          "sw": 62,
+          "cw": 62,
+          "rect": 64
+        },
+        {
+          "t": "本轮对话",
+          "sw": 62,
+          "cw": 62,
+          "rect": 64
+        }
+      ],
+      "groups": [
+        {
+          "id": "evo-version-group-prov-round-demo-group:65",
+          "head": "后台复核\n可见 2 个正文版本"
+        },
+        {
+          "id": "evo-version-group-prov-round-demo-group:62",
+          "head": "本轮对话\n可见 2 个正文版本"
+        }
+      ]
+    },
+    "dark": {
+      "bg": "rgb(21, 21, 23)",
+      "color": "rgb(249, 250, 251)"
+    },
+    "error": {
+      "refreshClick": "ok",
+      "text": "刷新失败，仍显示上次读取的内容。\nprov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\n技术详情\n附带文件\n\n没有附带文件。\n\n历史版本\n\n技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。\n\n按实际执行轮次标注来源；不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。\n\nv68\n当前\n定点修改 · 15 小时前\n手动操作\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\nv67\n定点修改 · 15 小时前\n复核结果通知后\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv66\n定点修改 · 15 小时前\n本轮对话（含复核提示）\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n后台复核\n可见 2 个正文版本\nv65\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv64\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv63\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n本轮对话\n可见 2 个正文版本\nv62\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv61\n创建 · 15 小时前\n本轮对话\n\ncreated prov-round-demo\n\n查看这一版正文\n回退"
+    },
+    "recovery": {
+      "retryClick": "ok",
+      "text": "prov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\n技术详情\n附带文件\n\n没有附带文件。\n\n历史版本\n\n技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。\n\n按实际执行轮次标注来源；不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。\n\nv68\n当前\n定点修改 · 15 小时前\n手动操作\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\nv67\n定点修改 · 15 小时前\n复核结果通知后\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv66\n定点修改 · 15 小时前\n本轮对话（含复核提示）\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n后台复核\n可见 2 个正文版本\nv65\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv64\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv63\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n本轮对话\n可见 2 个正文版本\nv62\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv61\n创建 · 15 小时前\n本轮对话\n\ncreated prov-round-demo\n\n查看这一版正文\n回退"
+    }
+  },
+  "summary": {
+    "errors": 0,
+    "consoleErrors": 0,
+    "responses": 11,
+    "non200": 0,
+    "failed": 4
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "diffClick": "clicked: 与上一版比较",
+  "diff": {
+    "idle": true,
+    "text": "prov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\n技术详情\n附带文件\n\n没有附带文件。\n\n历史版本\n\n技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。\n\n按实际执行轮次标注来源；不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。\n\nv68\n当前\n定点修改 · 15 小时前\n手动操作\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n\nv68 与 v67 比较：+1 / −1 行\n\n- 第七版：复核结果通知后的调整。\n+ 第八版：手动操作修改。\n\n收起比较\nv67\n定点修改 · 15 小时前\n复核结果通知后\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv66\n定点修改 · 15 小时前\n本轮对话（含复核提示）\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n后台复核\n可见 2 个正文版本\nv65\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv64\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv63\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n本轮对话\n可见 2 个正文版本\nv62\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv61\n创建 · 15 小时前\n本轮对话\n\ncreated prov-round-demo\n\n查看这一版正文\n回退",
+    "diffEls": 1
+  },
+  "diffCollapse": "clicked: 收起比较",
+  "bodyClick": "clicked: 查看这一版正文",
+  "versionBody": {
+    "idle": true,
+    "text": "prov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\n技术详情\n附带文件\n\n没有附带文件。\n\n历史版本\n\n技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。\n\n按实际执行轮次标注来源；不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。\n\nv68\n当前\n定点修改 · 15 小时前\n手动操作\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\nv67\n定点修改 · 15 小时前\n复核结果通知后\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n# 本轮修改来源演示\n\n第七版：复核结果通知后的调整。\n\n收起正文\nv66\n定点修改 · 15 小时前\n本轮对话（含复核提示）\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n后台复核\n可见 2 个正文版本\nv65\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv64\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv63\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n本轮对话\n可见 2 个正文版本\nv62\n定点修改 · 15 小时前\n本轮对话\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv61\n创建 · 15 小时前\n本轮对话\n\ncreated prov-round-demo\n\n查看这一版正文\n回退"
+  },
+  "back": "nf",
+  "listView": true,
+  "inputs": [
+    {
+      "placeholder": "搜索会话名称",
+      "cls": "bhn1Oq_searchInput",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "placeholder": "按名字或描述筛选",
+      "cls": "evo-skills-search",
+      "type": "search",
+      "value": ""
+    }
+  ],
+  "filterSet": "r20",
+  "filteredText": "全部\n2\n需留意\n0\n已固定\n0\n已归档\n0\nr20-demo\n\n把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备补丁版本与冻结账本，打正式标签并观察持续集成。发布完成后还要从公共注册表重新安装到隔离环境，在真实浏览器里查看总览、设置和长文本详情，确认安装字节与发布工件一致后才算结束。每一步都保留可复查的证据，不跳过失败项，也不覆盖已经发布的历史版本。\n\n正文 43 字 · 附件 0 · 历史 3 条 · 2 天前\n共 2 个技能 · 没有更多了\nprov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\n技术详情\n附带文件\n\n没有附带文件。\n\n历史版本\n\n技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。\n\n按实际执行轮次标注来源；不合并跨轮继续、通知后或子代理的修改。较早版本没有来源记录。\n\nv68\n当前\n定点修改 · 15 小时前\n手动操作\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\nv67\n定点修改 · 15 小时前\n复核结果通知后\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv66\n定点修改 · 15 小时前\n本轮对话（含复核提示）\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\n后台复核\n可见 2 个正文版本\nv65\n定点修改 · 15 小时前\n后台复核\n\nupdated prov-round-demo\n\n与上一版比较\n查看这一版正文\n回退\nv6",
+  "filterClear": "",
+  "clearedText": "全部\n2\n需留意\n0\n已固定\n0\n已归档\n0\nprov-round-demo\n\n同轮来源展示演示\n\n正文 26 字 · 附件 0 · 历史 8 条 · 15 小时前\nr20-demo\n\n把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备补丁版本与冻结账本，打正式标签并观察持续集成。发布完成后还要从公共注册表重新安装到隔离环境，在真实浏览器里查看总览、设置和长文本详情，确认安装字节与发布工件一致后才算结束。每一步都保留可复查的证据，不跳过失败项，也不覆盖已经发布的历史版本。\n\n正文 43 字 · 附件 0 · 历史 3 条 · 2 天前\n共 2 个技能 · 没有更多了\nprov-round-demo\n15 小时前更新\n\n同轮来源展示演示\n\n不受插件管理\n固定\n归档\n正文\n\n这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。\n\n# 本轮修改来源演示\n\n第八版：手动操作修改。\n\n技术详情\n附带文件\n\n没有附带文件。\n\n历史版本\n\n技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都",
+  "summary": {
+    "errors": 0,
+    "consoleErrors": 0,
+    "responses": 0,
+    "non200": 0
+  }
+}
