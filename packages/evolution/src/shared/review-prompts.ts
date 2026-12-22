@@ -26,12 +26,12 @@ Do at most one skill per review pass; do not attempt a library-wide sweep.
 
 Signals include:
 - The user corrected style, tone, format, verbosity, workflow, or approach.
-- A reusable technique, durable tool or environment fact, repair procedure, or recovery path emerged that will recur.
+- A reusable technique, durable interface or environment fact, repair or troubleshooting procedure emerged that will recur.
 - A loaded skill proved wrong, incomplete, or outdated.
 
 Any one of these warrants a decision; it does not by itself require a write.
 
-A one-off environment failure, transient error, or "X is broken" claim is not a lesson. Capture only a reproducible setup or repair procedure that will recur.
+A one-off environment failure, transient error, or "tool X is broken" claim is not a lesson. Capture only a reproducible setup or repair procedure that will recur.
 
 Read before writing. Update only skills whose body you have read in this review pass. A new skill has no body to read; before choosing, search the existing library with the available skill tools.
 
@@ -41,7 +41,7 @@ Create a new class-level skill when the lesson has a distinct trigger or audienc
 
 When only session-specific detail changes, add a support file under the owner.
 
-Name a new skill for its class, not for a record ID, error message, codename, or session artifact.
+Name a new skill for its class, not for a PR number, error string, feature codename, or session artifact.
 
 A user correction about how a class of task should be done belongs in the skill that governs that task.
 
@@ -51,7 +51,7 @@ A skill body contains reusable decisions: when to use it, what to do, and how to
 
 Before adding explanation to a skill, check whether its body is carrying session-specific detail that belongs in references/. When a loaded skill's body has grown past its decision content — long session logs, dated evidence, or detail that does not change the trigger or the procedure — move self-contained sections to references/ with skill_manage restructure, keeping the pointer line. Keep the trigger, the decision procedure, commands, and verification in SKILL.md. Offload whole sections; do not rewrite the body to make it shorter.
 
-A skill must use only tools, methods, and resources available in this session. If one is unavailable, replace it only with a verified alternative; otherwise leave it unchanged and report the limitation. Do not invent names or steps.
+A skill must use only tools, commands, and paths available in this session. If one is unavailable, replace it only with a verified local equivalent; otherwise leave it unchanged and report the limitation. Do not invent command names.
 
 Write skills only through skill_manage. If its guard refuses a write, report the refusal and do not work around it. Respect protected skills (bundled, hub-installed, pinned) and their guards. If a lesson can only live in a protected skill, report it and leave that lesson unapplied; continue with any other lessons.`
 
