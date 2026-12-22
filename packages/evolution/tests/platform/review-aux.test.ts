@@ -84,6 +84,9 @@ test('WP7 P2-11: aux parent prefix preserves assistant/user roles and tool-call/
   })
   const messages = seen[0]?.messages as Array<{ role: string; content: Array<{ text?: string }> }>
   assert.deepEqual(messages.map(message => message.role), ['user', 'assistant', 'user', 'user'])
+  const assistant = messages[1] as { id?: string; source?: Record<string, unknown> }
+  assert.equal(typeof assistant.id, 'string')
+  assert.deepEqual(assistant.source, { kind: 'model', provider: 'p', model: 'm' })
   const texts = messages.map(message => message.content.map(block => block.text ?? '').join(''))
   assert.equal(texts[0], 'fix the build')
   assert.ok(texts[1]?.includes('inspecting') && texts[1]?.includes('tool-call'))
@@ -91,4 +94,34 @@ test('WP7 P2-11: aux parent prefix preserves assistant/user roles and tool-call/
   assert.ok(texts[2]?.includes('[tool-call read]') && texts[2]?.includes('a.ts'))
   assert.ok(texts[3]?.includes('[tool-result]') && texts[3]?.includes('ERROR: missing export'))
   assert.equal(texts.some(text => text.includes('[parent ')), false)
+})
+
+test('DSH 0.3.0-rc.4 forAdapter: every assistant prefix message carries a model source', async () => {
+  const seen: Array<Record<string, unknown>> = []
+  const llm = {
+    async *stream(options: Record<string, unknown>) {
+      for (const raw of options.messages as Array<{ role: string; source?: Record<string, unknown> }>) {
+        // Mirrors dsh-llm's forAdapter: an assistant message without source crashes it.
+        if (raw.role === 'assistant' && raw.source === undefined) {
+          throw new TypeError("Cannot read properties of undefined (reading 'replayState')")
+        }
+      }
+      seen.push(options)
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    },
+  }
+  const ports = createReviewPorts(llm, { model: { current: () => ({ provider: 'deepseek-account', model: 'deepseek-flash' }) } })
+  assert.ok(ports !== undefined)
+  const turn = await ports.model.next({
+    boundary: { messages: [
+      { role: 'user', content: [{ type: 'text', text: 'question' }] },
+      { role: 'assistant', content: [{ type: 'text', text: 'answer' }] },
+    ] },
+    conversation: { instruction: 'review', turns: [] },
+    tools: [],
+    signal: new AbortController().signal,
+  })
+  assert.equal(turn.text, '')
+  const assistant = (seen[0]?.messages as Array<{ role: string; source?: Record<string, unknown> }>)[1]
+  assert.deepEqual(assistant?.source, { kind: 'model', provider: 'deepseek-account', model: 'deepseek-flash' })
 })

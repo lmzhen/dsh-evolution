@@ -1,5 +1,6 @@
 /** Structural platform model/tool ports for the in-process aux review (no domain imports). */
 
+import { randomUUID } from 'node:crypto'
 import { assertStreamSuccess, streamOf } from './llm-stream.ts'
 
 interface AgentModelLike { current?(): { provider?: string; model?: string } | undefined }
@@ -22,7 +23,9 @@ function contentText(content: unknown): string {
   return parts.join('')
 }
 
-function messageOf(role: 'user' | 'assistant', text: string): Record<string, unknown> { return { role, content: [{ type: 'text', text }] } }
+function messageOf(role: 'user' | 'assistant', text: string): Record<string, unknown> {
+  return { id: randomUUID(), role, content: [{ type: 'text', text }] }
+}
 
 function parentText(message: unknown): string {
   if (typeof message === 'string') return message
@@ -62,7 +65,12 @@ export function createReviewPorts(llm: unknown, agent: unknown, toolsService?: u
           const text = parentText(raw)
           if (text === '') continue
           const role = typeof raw === 'object' && raw !== null && ((raw as { role?: unknown }).role === 'assistant' || (raw as { message?: { role?: unknown } }).message?.role === 'assistant') ? 'assistant' : 'user'
-          messages.push(messageOf(role, text))
+          const message = messageOf(role, text)
+          // DSH's LLM layer reads message.source.replayState on every assistant message
+          // (dsh-llm forAdapter). These prefix copies are plain text, not replayable
+          // assistant turns, so tag them with the current model and no replay state.
+          if (role === 'assistant') message.source = { kind: 'model', provider, model }
+          messages.push(message)
         }
         const history: string[] = []
         for (const turn of input.conversation.turns) {
