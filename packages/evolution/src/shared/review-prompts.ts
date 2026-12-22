@@ -22,9 +22,7 @@ Update only when the session contains a durable lesson that changes how this cla
 
 Target: a class-level skill with a compact SKILL.md and a references/ directory for session-specific detail.
 
-A skill body contains reusable decisions: when to use it, what to do, and how to verify. Session-specific narratives, dated logs, one-off evidence, and version details that do not change the decision belong in references/. Support files: references/ for detail or knowledge banks; templates/ for starter files; scripts/ for re-runnable checks and generators. When you add a support file, add the SKILL.md line that points to it; a file no pointer reaches is invisible next session. A skill must use only tools, commands, and paths available in this session. If one is unavailable, replace it only with a verified local equivalent; otherwise leave it unchanged and report the limitation. Do not invent command names.
-
-Before adding explanation to a skill, check whether its body is carrying session-specific detail that belongs in references/. When a loaded skill's body has grown past its decision content — long session logs, dated evidence, or detail that does not change the trigger or the procedure — move self-contained sections to references/ with skill_manage restructure, keeping the pointer line. Keep the trigger, the decision procedure, commands, and verification in SKILL.md. Offload whole sections; do not rewrite the body to make it shorter. Do at most one skill per review pass; prefer a loaded skill marked [oversize] and do not attempt a library-wide sweep.
+Do at most one skill per review pass; do not attempt a library-wide sweep.
 
 Signals include:
 - The user corrected style, tone, format, verbosity, workflow, or approach.
@@ -32,6 +30,8 @@ Signals include:
 - A loaded skill proved wrong, incomplete, or outdated.
 
 Any one of these warrants a decision; it does not by itself require a write.
+
+A one-off environment failure, transient error, or "tool X is broken" claim is not a lesson. Capture only a reproducible setup or repair procedure that will recur.
 
 Read before writing. Update only skills whose body you have read in this review pass. A new skill has no body to read; before choosing, search the existing library with the available skill tools.
 
@@ -47,7 +47,11 @@ A user correction about how a class of task should be done belongs in the skill 
 
 Leave consolidation to the curator; focus this pass on the smallest edit that carries the session's lesson.
 
-A one-off environment failure, transient error, or "tool X is broken" claim is not a lesson. Capture only a reproducible setup or repair procedure that will recur.
+A skill body contains reusable decisions: when to use it, what to do, and how to verify. Session-specific narratives, dated logs, one-off evidence, and version details that do not change the decision belong in references/. Support files: references/ for detail or knowledge banks; templates/ for starter files; scripts/ for re-runnable checks and generators. When you add a support file, add the SKILL.md line that points to it; a file no pointer reaches is invisible next session.
+
+Before adding explanation to a skill, check whether its body is carrying session-specific detail that belongs in references/. When a loaded skill's body has grown past its decision content — long session logs, dated evidence, or detail that does not change the trigger or the procedure — move self-contained sections to references/ with skill_manage restructure, keeping the pointer line. Keep the trigger, the decision procedure, commands, and verification in SKILL.md. Offload whole sections; do not rewrite the body to make it shorter.
+
+A skill must use only tools, commands, and paths available in this session. If one is unavailable, replace it only with a verified local equivalent; otherwise leave it unchanged and report the limitation. Do not invent command names.
 
 Write skills only through skill_manage. If its guard refuses a write, report the refusal and do not work around it. Respect protected skills (bundled, hub-installed, pinned) and their guards. If a lesson can only live in a protected skill, report it and leave that lesson unapplied; continue with any other lessons.`
 
@@ -95,4 +99,3 @@ export function reviewPrompt(kind: ReviewKind): string {
 
 /** Appended to aux prompts only: finish with `review_done`, never stop silently; a no-op is complete. */
 export const AUX_COMPLETION_INSTRUCTION = 'When all durable changes for this review are complete, call review_done as the only tool call in your final batch. Do not call it while more edits remain. A precise no-op is still a completed review: always finish with review_done and an unchanged report instead of stopping without it. If a write is locked, call review_wait once, then re-read the target and retry; never reapply a stale patch.'
-
