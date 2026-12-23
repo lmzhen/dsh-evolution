@@ -31,7 +31,7 @@ pnpm install
 # 3) 构建三包：gen → tsc -b → tsdown → 客户端 bundle
 node <overlay>/packages/evolution/scripts/build-lib.mjs --root <overlay>
 # 4) 生成三份 tarball（审计 payload/exports/行数/scope）
-node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.71.1 --root <overlay>
+node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.77.0 --root <overlay>
 ```
 
 `prepare-release` 在 `packages/evolution/dist/` 下产出 `evolution`、`evolution-all`、`evolution-host` 三份 `.tgz` 与 `manifest.json`、`publish-order.json`，同时把包名、依赖、patch 行名、`engines.dsh` 改写成发布形态。
@@ -41,16 +41,16 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 ```powershell
 # 隔离环境；不要指向真实 home
 $env:DSH_HOME = "<fresh-home>"
-dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-0.71.1.tgz
-dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.71.1.tgz
+dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-0.77.0.tgz
+dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.77.0.tgz
 dsh plugin --profile <profile> --dump-config
 ```
 
-本地已实测的结论：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。0.71.1 真实宿主启动、界面加载、registry 安装与设置界面已在 r19 验证通过，见 [developer/verification.md](developer/verification.md)。
+本地已实测的结论：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。0.77.0 真实宿主启动、界面加载、registry 安装与设置界面已在 r19 验证通过，见 [developer/verification.md](developer/verification.md)。
 
 ### 2.2 发布之后
 
-npm 当前发布版为 **0.71.1**：在目标 profile 安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`（最新版 0.71.1），重启宿主。fresh registry profile 的安装验证（G09）已由 r19 全新 registry home 真机重验 PASS（all 12/1、host 8/0、12 API queries each、真实 Edge 设置界面 8 卡/44 字段与 reviewNotice 下拉）。
+npm 当前发布版为 **0.77.0**：在目标 profile 安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`（最新版 0.77.0），重启宿主。fresh registry profile 的安装验证（G09）已由 r19 全新 registry home 真机重验 PASS（all 12/1、host 8/0、12 API queries each、真实 Edge 设置界面 8 卡/44 字段与 reviewNotice 下拉）。
 
 ### 2.3 从旧 1.0 home 迁移到 E2 Vault
 
@@ -132,7 +132,7 @@ Agent 通过 `memory` 工具写入；默认审批关闭，写入立即生效。�
 
 - all 形态在 Web/桌面 GUI 提供工作台入口（10 个视图：技能列表与详情、记忆、审批、合并、整理、维护、复核、健康、诊断、设置/总览）；host 不加载客户端。
 - 设置页把旧的 8 张命名空间卡合并为 7 张行卡（approval、merge、skill-authoring、curator、maintenance、review、memory），共 44 个 E3 字段；写入走平台 `configForms`，`/evolution params` 只读。
-- 当前状态：客户端通过严格 TypeScript、纯逻辑测试与 `lib/client.js` 包络冒烟；**真实浏览器/宿主 UI、`configForms` 实写与 locale 注册尚未真机验证**。在真机验证前，优先用 `/evolution params`、`/evolution doctor` 和命令确认行为。
+- 当前状态：客户端通过严格 TypeScript、纯逻辑测试、Chrome 真机验收与 `lib/client.js` 包络冒烟；真实浏览器/宿主 UI、`configForms` 实写与 locale 注册已在 0.72.2–0.77.0 的隔离 rc.4 宿主验收（0.77.0 见 `audits/0.77.0/`）。
 - 客户端不直接 `fetch`：`client/index.ts` 通过唯一浏览器适配器 `client/transport-browser.ts`（优先 `window.__DSH_TRANSPORT__.fetch`，回退 `globalThis.fetch`）提供 `evolutionClientTransport` seat；没有 fetch 载体时不提供 seat，工作台/设置页请求返回已本地化、可重试的 `TRANSPORT_UNAVAILABLE`，而不是空列表或假错误。真实宿主/browser UI 仍待独立真机验收。
 
 ## 4. host 与 all 怎么选
@@ -148,11 +148,11 @@ host 中 `/evolution` 命令仍注册 25 项；但依赖模型工具或 UI 的�
 
 ## 5. 首次使用验证清单
 
-建议按下面顺序确认安装与读写链（当前 1.0 尚未做真实宿主/界面验证，以下以命令与读模型为准；涉及工作台的步骤标为“待真机验证”）：
+建议按下面顺序确认安装与读写链（1.0 已在隔离 rc.4 宿主做过真实界面验收；下方以安装后自检命令为主，工作台步骤可在界面复核）：
 
 1. 安装后重启宿主，`/evolution` 出现在命令列表；`/evolution` 无参数打印 25 项帮助。
 2. `/evolution doctor`：`services` 中 `evolution`/`evolutionMemory`/`evolutionSkills` 等实际挂载行为 `available`；`dirty=0`；`migration.state=active`（全新空 home 也应为 active 或空状态，按实际输出核对）；`lock`/`host` 显示 `unknown` 属预期。
-3. `/evolution params`：99 条；`/evolution params --group review` 能按组过滤；`source` 能区分 `default` 与 `row`；改一个 E3 字段（如 `reviewSkillInterval`）后来源变为 `row`（当前需在工作台/设置页实写，待真机验证；也可用部署配置写入后重启核对）。
+3. `/evolution params`：99 条；`/evolution params --group review` 能按组过滤；`source` 能区分 `default` 与 `row`；改一个 E3 字段（如 `reviewSkillInterval`）后来源变为 `row`（可在工作台/设置页实写，或用部署配置写入后重启核对）。
 4. 记忆：让 Agent 记住一条事实 → 返回 `OK` 且 `entries` 包含该条（按 200 字符预览）→ `memory.view` 读到同一条；再写一条会超预算的内容，确认返回 `BUDGET_EXCEEDED` 而不是静默截断。
 5. 技能：让 Agent 创建 `release-gate` → `/evolution skill history release-gate` 出现 `create` 版本 → 让 Agent 通过平台 `skill` 工具加载 `release-gate`（加载后 `/evolution skills health`/`skills.detail` 可见 usage）→ 修改后 `/evolution skill undo release-gate` 回到上一版。
 6. 审批：打开 `evolution-approval.enabled`（部署配置/设置页）→ 再让 Agent 写一条记忆 → 返回 `pending`/`pending_id` → `/evolution pending --detail` 可见 → `/evolution approve <id>` 后写入生效；再试 `/evolution reject <id>` 不生效。

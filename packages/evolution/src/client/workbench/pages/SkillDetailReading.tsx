@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import type { BodyView, HistoryBodyData } from '../../../shared/contract.ts'
-import type { QuerySnapshot } from '../../core/query.ts'
+import type { BodyView } from '../../../shared/contract.ts'
 import type { Failure } from '../../core/errors.ts'
 import { q } from '../../core/queries.ts'
 import { useT } from '../runtime.tsx'
@@ -29,7 +28,14 @@ export function BodyReader(props: { readonly body: BodyView; readonly variant?: 
   const [mode, setMode] = useState<BodyMode>(DEFAULT_BODY_MODE)
   const labels = useMemo(() => buildMarkdownLabels(t), [t])
   const kind = classifyDisplayBody(props.body.display)
-  if (kind === 'empty') return <p className="evo-hint">{t('reader.noBody')}</p>
+  if (kind === 'empty') {
+    return (
+      <div className="evo-body-reader">
+        {props.onClose === undefined ? null : <div className="evo-reading-bar"><Button type="button" size="sm" variant="ghost" onClick={props.onClose}>{props.closeLabel ?? ''}</Button></div>}
+        <p className="evo-hint">{t('reader.noBody')}</p>
+      </div>
+    )
+  }
   const options = [{ value: 'source' as const, label: t('reader.source') }, { value: 'preview' as const, label: t('reader.preview') }]
   return (
     <div className="evo-body-reader">
@@ -59,7 +65,7 @@ function PreviewSide(props: { readonly title: string; readonly body: BodyView; r
   )
 }
 
-function SideOrState(props: { readonly title: string; readonly body: BodyView | undefined; readonly snapshot: QuerySnapshot<HistoryBodyData>; readonly retry: () => void; readonly labels: ReturnType<typeof buildMarkdownLabels>; readonly fallbackNotice: string; readonly failure: Failure | undefined }): ReactNode {
+function SideOrState(props: { readonly title: string; readonly body: BodyView | undefined; readonly retry: () => void; readonly labels: ReturnType<typeof buildMarkdownLabels>; readonly fallbackNotice: string; readonly failure: Failure | undefined }): ReactNode {
   const t = useT()
   if (props.body !== undefined) return <PreviewSide title={props.title} body={props.body} labels={props.labels} fallbackNotice={props.fallbackNotice} />
   return (
@@ -96,7 +102,7 @@ function PreviewPair(props: { readonly name: string; readonly v: number; readonl
   const oldTitle = t('reader.previousVersion', { against: props.against })
   const newTitle = t('reader.thisVersion', { v: props.v })
   if (oldBody === undefined || newBody === undefined) {
-    return <ScrollRegion label={t('reader.compare')}><SideOrState title={oldTitle} body={oldBody} snapshot={oldQ.snapshot} retry={oldQ.retry} labels={labels} fallbackNotice={t('reader.renderFallback')} failure={oldQ.snapshot.failure} /><SideOrState title={newTitle} body={newBody} snapshot={newQ.snapshot} retry={newQ.retry} labels={labels} fallbackNotice={t('reader.renderFallback')} failure={newQ.snapshot.failure} /></ScrollRegion>
+    return <ScrollRegion label={t('reader.compare')}><SideOrState title={oldTitle} body={oldBody} retry={oldQ.retry} labels={labels} fallbackNotice={t('reader.renderFallback')} failure={oldQ.snapshot.failure} /><SideOrState title={newTitle} body={newBody} retry={newQ.retry} labels={labels} fallbackNotice={t('reader.renderFallback')} failure={newQ.snapshot.failure} /></ScrollRegion>
   }
   const kind = classifyPreviewPair(oldBody, newBody)
   if (kind === 'same-static') return <ScrollRegion label={t('reader.compare')}><p className="evo-hint" role="status">{t('reader.previewSame')}</p></ScrollRegion>

@@ -45,12 +45,14 @@ function similarity(a: { norm: string; grams: Set<string> }, b: { norm: string; 
   return (2 * common) / (a.grams.size + b.grams.size)
 }
 interface SimInfo { readonly norm: string; readonly grams: Set<string> }
-interface AlignItem { readonly oldIndex?: number; readonly newIndex?: number; readonly sim?: number }
 function alignGap(oldIdx: readonly number[], newIdx: readonly number[], singlePair: boolean, olds: readonly SimInfo[], news: readonly SimInfo[]): DiffEvent[] {
   const a = oldIdx.length; const b = newIdx.length
   if (a === 0) return newIdx.map((newIndex) => ({ kind: 'added' as const, newIndex }))
   if (b === 0) return oldIdx.map((oldIndex) => ({ kind: 'removed' as const, oldIndex }))
   const allow = a * b <= MAX_PAIR_CELLS
+  if (!allow && !singlePair) {
+    return [...oldIdx.map((oldIndex) => ({ kind: 'removed' as const, oldIndex })), ...newIdx.map((newIndex) => ({ kind: 'added' as const, newIndex }))]
+  }
   const dp: number[][] = Array.from({ length: a + 1 }, () => new Array<number>(b + 1).fill(0))
   for (let i = a - 1; i >= 0; i -= 1) {
     for (let j = b - 1; j >= 0; j -= 1) {
@@ -125,4 +127,3 @@ export function diffSegments(oldSegments: readonly string[], newSegments: readon
   }
   return { events, reordered }
 }
-export type { AlignItem }

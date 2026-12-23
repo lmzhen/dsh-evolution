@@ -79,7 +79,8 @@ function makeChange(event: DiffEvent, oldSegs: readonly string[], newSegs: reado
   if (big) {
     const focus: ChangeFocus | undefined = modified && !whitespaceOnly && oldText !== undefined && newText !== undefined ? buildFocus(oldText, newText) : undefined
     const excerpt = event.kind === 'added' && newText !== undefined ? excerptOf(newText) : event.kind === 'removed' && oldText !== undefined ? excerptOf(oldText) : undefined
-    return { change: { ...base, mode: 'omitted', reason: 'large', ...(excerpt === undefined ? {} : { excerpt }), ...(focus === undefined ? {} : { focus }) }, cost: cpLen(excerpt ?? '') }
+    const cost = cpLen(oldText ?? '') + cpLen(newText ?? '') + cpLen(excerpt ?? '')
+    return { change: { ...base, mode: 'omitted', reason: 'large', ...(excerpt === undefined ? {} : { excerpt }), ...(focus === undefined ? {} : { focus }) }, cost }
   }
   const refs = (oldText !== undefined && refsFlag(oldText)) || (newText !== undefined && refsFlag(newText))
   const focus = modified && !whitespaceOnly && oldText !== undefined && newText !== undefined ? buildFocus(oldText, newText) : undefined

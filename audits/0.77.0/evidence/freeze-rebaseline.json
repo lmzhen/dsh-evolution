@@ -1,0 +1,29 @@
+{
+  "changed": [
+    {
+      "path": "packages/evolution/src/client/i18n/catalog/changes.ts",
+      "category": "ui-i18n",
+      "before": "077badc8c17116f430c7725ccbece8d10c8c6046717ff5943498437bc445f5d4",
+      "after": "2fdb0e0b4ad31bfa0dcc681c3c863fd85f434e42bed2fa5701704c43ed753fcc"
+    },
+    {
+      "path": "packages/evolution/src/client/workbench/pages/SkillDetailChanges.tsx",
+      "category": "ui-i18n",
+      "before": "3a304c27d80043894d80ecbc111b210cb6299fe48e0671a057d02ca23946fdc5",
+      "after": "66ee610d9f5b22c8b29d4c5f3360b840478e41c3ff6702c1c04b7f43788d3ca5"
+    },
+    {
+      "path": "packages/evolution/src/client/workbench/pages/SkillDetailReading.tsx",
+      "category": "ui-i18n",
+      "before": "163e14ba3f01a6cc1a179e16e86c96b6fba3903e6c872b687b309c7f6ae8c86e",
+      "after": "191078221dfa64b39ecd08dcaddaa691d16b594c4b1dcd4e597cada595a9d887"
+    },
+    {
+      "path": "packages/evolution/src/client/workbench/settings/install-scope.ts",
+      "category": "ui-i18n",
+      "before": "a0a3e7ef84a8a5f1b96da2628c52c1ba1b1d9defefc977926f5653f3a348b4ea",
+      "after": "c2c302f1a389e71e7a56afe4b1b3e112f43500b3d3c1ac8d3bd86146f3546d5c"
+    }
+  ],
+  "total": 130
+}

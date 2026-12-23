@@ -33,6 +33,10 @@ test('scan: hasList/list-fence/footnote/math/fence edge cases from the design', 
   assert.equal(badInfo.length, 2); assert.ok(badInfo[1]!.startsWith('```'))
   assert.equal(scanSegments('  ').length, 0)
   assert.equal(scanSegments('1.\n\n  1. 乙').length, 1)
+  // B6/B7: math inside a footnote and HTML type-6 blocks stay one segment; a tab-led fence is indented code, not a fence.
+  assert.equal(scanSegments('[^1]: first\n$$\nx = 1\n$$').length, 1)
+  assert.equal(scanSegments('<div>\n[^1]: note\n$$\nx = 1\n$$').length, 1)
+  assert.deepEqual(scanSegments('\t```\n\tcode\n\n## 安装\n\n正文内容'), ['\t```\n\tcode', '## 安装', '正文内容'])
 })
 
 test('positions: HTML/setext/heading-run/start/heading-only/C#/path leaf', () => {
@@ -69,7 +73,32 @@ test('positions: HTML/setext/heading-run/start/heading-only/C#/path leaf', () =>
   const sec = longPath[longPath.length - 1]?.section ?? ''
   assert.ok(sec.includes('…'))
   assert.ok(sec.includes('标题'.repeat(10)))
-  assert.ok(!sec.startsWith('… › ' + '标题'.repeat(30) + '0 › ' + '标题'.repeat(30) + '1 › ' + '标题'.repeat(30) + '2') || sec.length <= 240)
+  assert.ok([...sec].length <= 240)
+  assert.ok(sec.endsWith('标题'.repeat(30) + '5'))
+  assert.ok(sec.startsWith('… › '))
+  // Q-04: a paragraph followed by a list/quote and `---` is not a setext heading; the first paragraph is still "开头".
+  assert.equal(positionsFor(scanSegments('a\n> q\n---'))[0]?.start, true)
+  assert.equal(positionsFor(scanSegments('a\n- b\n---'))[0]?.start, true)
+  assert.equal(positionsFor(scanSegments('a\n[r]: /url\n---'))[0]?.start, undefined)
+  // B3/B4/B5: type-7 inline HTML in a paragraph does not swallow the next heading; quoted `>` attributes are tags; `</pre >` does not close raw HTML.
+  const type7Para = positionsFor(scanSegments('para\n<b>\n## 安装\n\n正文'))
+  assert.equal(type7Para[0]?.start, true); assert.equal(type7Para[1]?.section, '安装')
+  assert.equal(positionsFor(scanSegments('text\n<b>\n---\n\nbody'))[0]?.start, undefined)
+  assert.equal(positionsFor(scanSegments('<pre>\n</pre >\n\n## 安装\n\n正文')).length, 1)
+  assert.equal(positionsFor(scanSegments('<a title="x>y">\n## 安装\n\n正文'))[1]?.section, undefined)
+  // Tab-led fence is indented code; the following heading is real.
+  assert.equal(positionsFor(scanSegments('\t```\n\tcode\n\n## 安装\n\n正文内容'))[2]?.section, '安装')
+  // B9: empty heading text never produces ` › B`, `A ›  › B` or a lone `… › `.
+  assert.equal(positionsFor(scanSegments('# \n## B\ntext'))[0]?.section, 'B')
+  assert.equal(positionsFor(scanSegments('## A\n## \ntext'))[0]?.section, 'A')
+  assert.equal(positionsFor(scanSegments('## A\n### \n#### B\ntext'))[0]?.section, 'A › B')
+  const longHeading = positionsFor(scanSegments('## ' + '长'.repeat(130) + '\n\n内容'))[1]?.section ?? ''
+  assert.ok([...longHeading].length <= 120 && longHeading.endsWith('…'))
+  // Q-03 rejected as a platform mismatch: rc.4 parses `## Fake heading` after a footnote definition as a REAL heading
+  // (footnote | heading | paragraph), so the following paragraph correctly belongs to that heading.
+  assert.equal(positionsFor(scanSegments('[^1]: note\n## Fake heading\n\nReal text here'))[1]?.section, 'Fake heading')
+  assert.equal(positionsFor(scanSegments('[x]:\n---'))[0]?.start, undefined)
+  assert.equal(positionsFor(scanSegments('[^1]: note\nb\n---\n\nbody'))[0]?.start, true)
 })
 
 test('diff: reorder cancellation, single-pair, similarity and DP order', () => {
@@ -104,6 +133,23 @@ test('focus: zero-side, single-line two changes, table header, clipped and white
   const longNew = '第一段。第二段。' + '新内容'.repeat(120)
   const long = buildFocus(longOld, longNew)
   assert.equal(long?.clipped, true); assert.ok([...(long?.old ?? '')].length <= 240 && [...(long?.new ?? '')].length <= 240)
+  // B1/B2/Q-05: a long common suffix is truncated with a trailing `…` and clipped=true; natural `…` in the text is not clipping.
+  const b1 = buildFocus('X' + 'a'.repeat(100), 'Y' + 'a'.repeat(100))
+  assert.equal(b1?.clipped, true); assert.ok(b1?.old.endsWith('…') && b1?.new.endsWith('…'))
+  const midSuffix = buildFocus('x'.repeat(10) + 'OLD' + 'b'.repeat(25), 'x'.repeat(10) + 'NEW' + 'b'.repeat(25))
+  assert.equal(midSuffix?.clipped, true); assert.ok(midSuffix?.old.endsWith('…'))
+  const longSuffix = buildFocus('AAAAAOLDB' + '尾巴'.repeat(20), 'AAAA5NEWB' + '尾巴'.repeat(20))
+  assert.equal(longSuffix?.clipped, true); assert.ok(longSuffix?.old.endsWith('…'))
+  const tailShort = buildFocus('P'.repeat(100) + ' old', 'P'.repeat(100) + ' new')
+  assert.equal(tailShort?.clipped, true); assert.ok(tailShort?.old.startsWith('…') && !tailShort?.old.endsWith('…'))
+  const natural = buildFocus('前面一样，改这里…', '前面一样，改那里…')
+  assert.equal(natural?.clipped, false); assert.equal(natural?.old, '前面一样，改这里…'); assert.equal(natural?.new, '前面一样，改那里…')
+  const sentenceClips = buildFocus('第一句很长很长很长很长很长很长很长很长很长很长。第二句修改前。第三句也很长很长很长很长很长很长很长很长很长很长很长很长很长。', '第一句很长很长很长很长很长很长很长很长很长很长。第二句修改后。第三句也很长很长很长很长很长很长很长很长很长很长很长很长很长。')
+  assert.equal(sentenceClips?.clipped, true); assert.ok(sentenceClips?.old.includes('…'))
+  const singleTable = buildFocus('| 名称 |\n| --- |\n| 发布 |', '| 名称 |\n| --- |\n| 发布改 |')
+  assert.ok(singleTable?.old.startsWith('| 名称 |\n…\n| 发布 |'))
+  const oldTable = buildFocus('| 名称 | 状态 |\n| --- | --- |\n| 共享 | 行 |\n| keep | x |', '| 共享 | 行 |\nchanged')
+  assert.ok(oldTable?.old.startsWith('| 名称 | 状态 |')); assert.ok(!oldTable?.new.startsWith('| 共享 | 行 |\n…'))
   assert.equal(isWhitespaceOnly('- a\n- b', '- a\n\n- b'), true)
   assert.equal(isWhitespaceOnly('x = 1', 'x = 1 '), true)
   assert.equal(isWhitespaceOnly('x = 1', 'x = 2'), false)
@@ -156,6 +202,12 @@ test('build: refs/plain, inline links, HTML, large, excerpt, whitespaceOnly and 
   assert.ok(indented.changes.every((c) => c.mode === 'markdown'))
   assert.equal(refsFlag('\\[ a = x[x] \\]'), false)
   assert.equal(refsFlag('$$ a = x[x] $$'), false)
+  // B8: angle-bracket destinations are valid inline links; whitespace/empty destinations stay plain.
+  assert.equal(refsFlag('See [site](<https://example.com>) here.'), false)
+  assert.equal(refsFlag('[site](<a b>)'), true)
+  assert.equal(refsFlag('[site](<>)'), true)
+  const angleLink = ready(buildHistoryChanges(raw('See [site](<https://example.com>) here.\n'), raw('See [site](<https://example.com>) changed.\n')))
+  assert.equal(angleLink.changes[0]?.mode, 'markdown')
   const math = ready(buildHistoryChanges(raw('$$\na = x[x]\n$$'), raw('$$\na = x[y]\n$$')))
   assert.equal(math.changes[0]?.mode, 'markdown')
   assert.equal(htmlFlag('<details>\n<summary>x</summary>\n</details>'), true)
@@ -163,6 +215,7 @@ test('build: refs/plain, inline links, HTML, large, excerpt, whitespaceOnly and 
   assert.equal(htmlFlag('Promise<P>'), false)
   assert.equal(htmlFlag('<string> text'), false)
   assert.equal(htmlFlag('<!-- c -->'), false)
+  assert.equal(htmlFlag('说明 <!-- <div> -->'), false)
   assert.equal(htmlFlag('<https://x>'), false)
   const html = ready(buildHistoryChanges(raw('<details>\n<summary>x</summary>\n</details>\n'), raw('<details>\n<summary>y</summary>\n</details>\n')))
   assert.equal(html.changes[0]?.mode, 'markdown'); assert.equal(html.changes[0]?.html, true)
@@ -184,10 +237,48 @@ test('build: refs/plain, inline links, HTML, large, excerpt, whitespaceOnly and 
   const bigNew = Array.from({ length: 3 }, (_, i) => '旧'.repeat(7000) + i + '改').join('\n\n')
   const big = ready(buildHistoryChanges(raw(bigChanges + '\n'), raw(bigNew + '\n')))
   assert.ok(big.changes.every((c) => c.mode === 'omitted'))
-  assert.equal(big.changes.length, 3)
+  // Cost counts the raw old/new fragments even when omitted: each large modified card costs ~14003 cp,
+  // so only the first enters the 24k budget and the rest are reported as truncated.
+  assert.equal(big.totalChanges, 3); assert.equal(big.changes.length, 1); assert.equal(big.truncated, true)
+  const costBody = (tag: string): string => Array.from({ length: 5 }, (_, i) => `${tag} 第${i}段 ` + '甲'.repeat(2500)).join('\n\n')
+  const costOld = costBody('旧'); const costNew = costBody('新')
+  const cost = ready(buildHistoryChanges(raw(costOld + '\n'), raw(costNew + '\n')))
+  assert.equal(cost.totalChanges, 5); assert.ok(cost.changes.length >= 1 && cost.changes.length < 5); assert.equal(cost.truncated, true)
   const longDesc = 'A'.repeat(2000)
   const hidden = ready(buildHistoryChanges(`---\nname: demo\ndescription: "${longDesc}"\n---\n\nsame\n`, `---\nname: demo\ndescription: "${longDesc}B"\n---\n\nsame\n`))
   assert.equal(hidden.metaTruncated, true); assert.equal(hidden.metaDiffHidden, true); assert.equal(hidden.metaChanges[0]?.hidden, true)
+  // Non-hidden truncation: the visible prefix differs (A1500 -> A1500+B...), so the value is cut but not hidden.
+  const longA = 'A'.repeat(1500); const longAB = 'A'.repeat(1500) + 'B'.repeat(1000)
+  const truncatedMeta = ready(buildHistoryChanges(`---\nname: demo\ndescription: "${longA}"\n---\n\nsame\n`, `---\nname: demo\ndescription: "${longAB}"\n---\n\nsame\n`))
+  assert.equal(truncatedMeta.metaTruncated, true); assert.equal(truncatedMeta.metaDiffHidden, false); assert.equal(truncatedMeta.metaChanges[0]?.hidden, undefined)
+  assert.ok(truncatedMeta.metaChanges[0]?.new.endsWith('…')); assert.equal([...(truncatedMeta.metaChanges[0]?.new ?? '')].length, 2001)
+  // Platform string fields with a non-string YAML value make metadata unavailable, without hiding body changes.
+  const split = ready(buildHistoryChanges(raw('正文一\n', 'description-is-not-a-key: x\n'), raw('正文二\n')))
+  assert.equal(split.metaUnavailable, false)
+  const splitMeta = ready(buildHistoryChanges('---\nname: demo\ndescription: [a]\n---\n\n正文一\n', '---\nname: demo\ndescription: [b]\n---\n\n正文二\n'))
+  assert.equal(splitMeta.metaUnavailable, true); assert.equal(splitMeta.changes.length, 1)
+  // Raw guard thresholds: >200k code points or >8000 lines are too-large; exactly the limits are still parsed.
+  assert.deepEqual(buildHistoryChanges(raw('a\n'), raw('x'.repeat(200_001) + '\n')), { status: 'fallback', reason: 'too-large' })
+  assert.deepEqual(buildHistoryChanges(raw('a\n'), raw(Array.from({ length: 8000 }, (_, i) => `l${i}`).join('\n') + '\n')), { status: 'fallback', reason: 'too-large' })
+})
+
+test('performance: disallowed 1000-segment gaps and 8000-line unclosed math stay linear-ish', () => {
+  const oldSegs = Array.from({ length: 1000 }, (_, i) => `旧段落 ${i} ` + '甲'.repeat(40))
+  const newSegs = Array.from({ length: 1000 }, (_, i) => `新段落 ${i} ` + '乙'.repeat(40))
+  diffSegments(oldSegs.slice(0, 100), newSegs.slice(0, 100))
+  let start = performance.now()
+  const result = diffSegments(oldSegs, newSegs)
+  const gapMs = performance.now() - start
+  assert.equal(result.events.length, 2000)
+  assert.equal(result.events[0]?.kind, 'removed'); assert.equal(result.events[1000]?.kind, 'added')
+  assert.ok(gapMs < 1500, `1000x1000 disallowed gap took ${Math.round(gapMs)}ms`)
+  const unclosed = Array.from({ length: 7990 }, (_, i) => `$$ x${i}`).join('\n')
+  start = performance.now()
+  const segs = scanSegments(unclosed)
+  positionsFor(segs)
+  const mathMs = performance.now() - start
+  assert.equal(segs.length, 1)
+  assert.ok(mathMs < 800, `8000-line unclosed math took ${Math.round(mathMs)}ms`)
 })
 
 test('build: positions/heading flags/start and location side selection', () => {

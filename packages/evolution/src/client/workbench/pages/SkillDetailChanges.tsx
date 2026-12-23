@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import type { ChangeKind, HistoryChange, HistoryMetaChange } from '../../../shared/contract.ts'
+import type { HistoryChange, HistoryMetaChange } from '../../../shared/contract.ts'
 import { useT } from '../runtime.tsx'
 import { MarkdownDocument } from '../../ui/markdown/MarkdownDocument.tsx'
 import { buildMarkdownLabels } from '../../ui/markdown/reading.ts'
@@ -111,7 +111,7 @@ function ChangeCard(props: { readonly c: HistoryChange; readonly labels: Labels;
   return (
     <article className="evo-change-card">
       <header className="evo-change-head">
-        <span className={'evo-change-tag is-' + c.kind}>{t(KIND_KEYS[c.kind as ChangeKind])}</span>
+        <span className={'evo-change-tag is-' + c.kind}>{t(KIND_KEYS[c.kind])}</span>
         {sec === undefined ? (start === true ? <span className="evo-change-where">{t('changes.place', { path: t('changes.start') })}</span> : null) : <span className="evo-change-where">{t('changes.place', { path: sec })}</span>}
       </header>
       {c.whitespaceOnly === true ? <p className="evo-change-hint">{t('changes.whitespaceOnly')}</p> : null}

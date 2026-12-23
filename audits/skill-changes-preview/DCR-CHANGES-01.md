@@ -1,7 +1,7 @@
 # DCR-CHANGES-01 — 版本差异「改动预览」冻结面变更
 
 - 日期：2026-12-23（Asia/Shanghai）
-- 状态：已实施（未发布 0.77.0；版本锁/expiry/gen-registry/tag 均未动；`scope.version` 保持 0.76.0）
+- 状态：已实施并随 **0.77.0** 发布（2026-12-23）；发布前清理重基线见 §5；版本/门禁/发布证据见 `audits/0.77.0/RELEASE-EVIDENCE.md`。发布前在 0.76.0 树上实施时未改版本锁/expiry/tag；0.77.0 发布准备另行按 0.76→0.77 规则升版并续期 expiry（见 RELEASE-EVIDENCE）。
 - 依据：`CHANGES-PREVIEW-DESIGN.md` **v3.3**（Round 1–3 全轮 + Round 3 delta + v3.2 delta 回帖，两位回帖均 `sound with fixes` 并明确按给定最小修正落回后放行、无需再开轮；见 `REVIEW-ROUND-1/2/3.md`、`REVIEW-CLOSURE.md`）
 - 范围：`allowedPaths = { dcr: 'DCR-CHANGES-01', paths: [] }`；除下表 14 项外不改其它冻结文件。`shared/skilldoc.ts` 不在账本（本轮加 `strictRoot`，未入账）；`domain/history-changes/*` 为新增非冻结域文件；`domain/history.ts`、`shared/frontmatter-block.ts` 等见下表或说明。
 
@@ -36,12 +36,27 @@
 
 ## 3. 预算与门禁（最终树）
 
-- G01 budget：shared 2659/2712、platform 3891/4000、domain 18846/30000、client 8186/10000、total 44206/50000、rows 0 改动、`fn.ge80 29/30`、`fn.over100 0/0`、`src.maxFile 598/600`、`tests.maxSpec 922/1000`、`tests.specs 136/450`。
-- G05（`DSH_EVOLUTION_PLATFORM=upstream rc.4 packages`）：platform anchors live（12 live checks；最终 G05 重跑见 `evidence/gates-G05-live.json`）；G06 parity `259 implemented, 95 deleted, 0 pending`；G07 mutations `25/25` killed。
-- 全量 `node --test`：624 tests（623 pass / 1 skipped / 0 fail；较旧 614 增加 10：domain 新增 7 个用例 + client `changes.test.ts` 3 个；routes 新断言并入现有 `routes.test.ts`）。
+- G01 budget（清理后 0.77.0 最终树）：shared 2659/2712、platform 3891/4000、domain 18928/30000、client 8192/10000、total 44288/50000、rows 0 改动、`fn.ge80 29/30`、`fn.over100 0/0`、`src.maxFile 598/600`、`tests.maxSpec 922/1000`、`tests.specs 136/450`、`tests.lines 23398/55000`（新增 2 个 test 与多组断言并入现有 spec；完整数值见 `audits/0.77.0/evidence/budget-G01.txt`）。
+- G05（`DSH_EVOLUTION_PLATFORM=upstream rc.4 packages`）：platform anchors live（12 live checks）；G06 parity `259 implemented, 95 deleted, 0 pending`；G07 mutations `25/25` killed；G08 release-artifacts `3/3 tarballs`。最终 0.77.0 树 G01–G08 一次跑全 PASS（`audits/0.77.0/evidence/gates-G01-G08.log`）。
+- 全量 `node --test`（0.77.0 最终树）：**626 tests（625 pass / 1 skipped / 0 fail）**；较 0.76.0 的 614 增加 12：domain 8 个用例（含性能）、client `changes.test.ts` 3 个、routes 新增 1 个 stub fallback/校验顺序用例；其余新断言并入现有 spec（`audits/0.77.0/evidence/full-tests.log`）。
 
 ## 4. 发布与回滚边界
 
 - **不发布 0.77.0**：`package.json` 版本仍 0.76.0；未触碰版本锁/expiry/gen-registry/tag；未跑 G08–G12。
 - 3080 保持原 PID 232160、0.76.0，未重启/未改其 home；隔离验收宿主 3127 已停（`Get-NetTCPConnection -State Listen -LocalPort 3127` 为空）。
 - 回滚：默认 flip 为独立 commit **`e7c7e59c9`**（实现提交 `562fae32c`，含 v3.3 设计、证据与文档），`git revert e7c7e59c9` 即回旧默认（正常差异与首版默认“原文”；改动预览 tab 仍在，作为可选入口），服务端可选 `changes` 字段可保留（旧客户端不发送 `includeChanges` 时响应与旧版逐字段一致）；整功能回滚 revert 实现提交 `562fae32c`（`SkillDetail.tsx`/`SkillDetailReading.tsx`/新增客户端文件/样式/i18n 及 `reading.ts` 读取模型恢复；服务端 DTO/domain 可独立保留或一并 revert，不影响旧调用）。回滚后需重跑 G01–G07/全量测试并重打本地包；发布需后续明确批准（npm 2FA 指纹）。
+
+## 5. 0.77.0 发布前清理重基线（追加，2026-12-23）
+
+独立审查（`audits/release-0.77.0/`）后修复与清理改动了 4 个冻结文件；`scope.version` 升为 `0.77.0`，账本仍 130 条，`check-freeze`/`check-assets` 绿：
+
+| 文件（`packages/evolution/` 下） | 类别 | 清理内容 | 当前 sha256 前缀 |
+|---|---|---|---|
+| `src/client/i18n/catalog/changes.ts` | ui-i18n | 法语 `n’a ajouté` 拼写修正 | `2fdb0e0b4ad31bfa…` |
+| `src/client/workbench/pages/SkillDetailChanges.tsx` | ui-i18n | 删除冗余 `ChangeKind` 断言/导入 | `66ee610d9f5b22c8…` |
+| `src/client/workbench/pages/SkillDetailReading.tsx` | ui-i18n | 删除死参 `snapshot`；空正文保留“收起正文”工具栏 | `191078221dfa64b3…` |
+| `src/client/workbench/settings/install-scope.ts` | ui-i18n | `FAMILY_VERSION` → `0.77.0` | `c2c302f1a389e71e…` |
+
+- `shared/skilldoc.ts` 仍不入账；`domain/history-changes/*` 非冻结；其余冻结文件未在清理中改动。
+- 完整 64 位哈希见 `packages/scripts/freeze/ledgers.json`；重基线记录见 `audits/0.77.0/evidence/freeze-rebaseline.json`。
+- 上述 hash 在发布准备/默认 flip 时点之后重算；本文件 §2 的 14 项表仍是 0.76 基线到 `562fae32c` 的首次入账记录（数值 hash 以当时账本为准），当前值以本节与账本为准。

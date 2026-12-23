@@ -1,6 +1,6 @@
 # 功能指南
 
-dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。1.0 正在从“服务已实现”过渡到“平台端口已接线”，两类状态要分开看：
+dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。1.0 已在 DSH 0.3.0-rc.4 上发布（当前 0.77.0）；本文以当前源码树为准，两类状态要分开看：
 
 - **运行时可用的路径**：由 row 装配并由命令/工具/路由/查询直接触发的行为。本文标为“可用”。
 - **受端口/配置约束或未接的边界**：缺少宿主事件、模型、子代理或会话端口时返回明确的 typed 错误或空结果，不会伪造成功。汇总见[能力边界与明确结果](#能力边界与明确结果)。
@@ -26,7 +26,7 @@ dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，
 | 审批 | `evolution-approval.enabled`、`pending/approve/reject`、`pending/view/preview`、工作台待批、restage 重暂存 | `release` 已按 DCR-12 退役；旧 lease 已删 |
 | 学习图 | `/graph`、`detail`、`edit`、`delete` | 图数据无持久化（每次读 DB） |
 | 诊断 | `/evolution doctor`、`params`、`diagnostics.view` | `lock`/`host` 事实为 `unknown` |
-| 工作台/设置 | 客户端代码、构建产物、纯逻辑测试 | 真实浏览器/宿主渲染、`configForms` 实写、locale 注册 |
+| 工作台/设置 | 工作台 10 页、技能库正文/历史 Markdown 预览、版本差异“改动预览 | 两版正文 | 原文”、设置页 7 张 configForms 行卡、8 语 | 审批预览/合并正文仍纯文本；工作台仅 Web 端真机验收（桌面端未验收）；部分运行面依赖外部模型/子会话/搜索 provider，缺失时返回 typed 错误或空结果 |
 
 Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` 时，其 `skill_manage`/`memory` 工具写调用返回 `[PROTECTED] {reason:"job-child-read-only"}`（E2 授权层同义 `JOB_READ_ONLY`）；读工具仍可读取技能/记忆。
 
@@ -62,7 +62,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 
 **provider 语义与限制**：`list` 返回 `{candidates, complete}`；同步忙、读失败、存在 issue/skipped、不可读行或同步 >200 项（`maxItemsPerSync=200`）时 `complete:false`，平台不会缓存该观察；`get` 只对通过过滤的技能返回正文，缺失/不可发布/不可读返回 `undefined`。provider 是全局注册，不能按会话裁剪；`includeSkillNames`/`excludeSkillNames`/`modelInvocable`/`userInvocable` 是行级配置，`skill_search` 另有家族侧筛选。平台缓存由 `contentRevision` 变化触发 `invalidate`，跨进程另有 `RevisionWatcher` 轮询（约 1s）。
 
-**历史与恢复**：每次提交的 `create/update/patch/restructure/extract/delete/merge/consolidate/undo...` 在 `tx`/`tx_op` 与内容版本中留痕；版本号是 `tx.rev`。`skill undo` 默认恢复上一版本正文；`--to v<N>` 指定版本（恢复查找不受可见历史 500 窗口限制，可解析更早的既有事务）；`--unit <id>` 按事务单元恢复正文与支撑文件；`--to` 与 `--unit` 互斥。`skill restore` 从归档恢复且不要求审批（`skill.restoreFromArchive` 是免审批 kind）；归档技能由 `skill_manage delete`（带 `absorbed_into` 时豁免裸删确认）或 curator 归档产生。普通 undo 只回退正文；历史记录是 best-effort 吗——1.0 通过事务内 `tx_op`/`content` 记录，写入失败不会留下“已写但无历史”的成功回执；旧 GC/版本保留裁剪已删除，当前不会自动裁剪版本；内容缺失仍 `UNDO_UNAVAILABLE`。
+**历史与恢复**：每次提交的 `create/update/patch/restructure/extract/delete/merge/consolidate/undo...` 在 `tx`/`tx_op` 与内容版本中留痕；版本号是 `tx.rev`。`skill undo` 默认恢复上一版本正文；`--to v<N>` 指定版本（恢复查找不受可见历史 500 窗口限制，可解析更早的既有事务）；`--unit <id>` 按事务单元恢复正文与支撑文件；`--to` 与 `--unit` 互斥。`skill restore` 从归档恢复且不要求审批（`skill.restoreFromArchive` 是免审批 kind）；归档技能由 `skill_manage delete`（带 `absorbed_into` 时豁免裸删确认）或 curator 归档产生。普通 undo 只回退正文；历史记录不是 best-effort：1.0 通过事务内 `tx_op`/`content` 记录，写入失败不会留下“已写但无历史”的成功回执；旧 GC/版本保留裁剪已删除，当前不会自动裁剪版本；内容缺失仍 `UNDO_UNAVAILABLE`。
 
 **错误**：`SKILL_NOT_FOUND`、`SKILL_ALREADY_EXISTS`、`SKILL_NAME_MISMATCH`、`SKILL_EDIT_NOT_FOUND`、`SKILL_AMBIGUOUS_EDIT`、`SKILL_INVALID`、`BUDGET_EXCEEDED`、`READ_REQUIRED`、`STALE`、`PROTECTED`、`THREAT_BLOCKED`、`SKILL_CONFIRM_DECLINED` / `SKILL_CONFIRM_TIMED_OUT`、`SUPPORT_CHANGED`、`TARGET_*`（合并目标策略）。
 
@@ -287,7 +287,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 - 工作台为“技能整理”入口，视图覆盖技能、数据/记忆、待我确认、合并、整理、维护、复核、健康、诊断与设置；旧 5 个 tab → 1.0 10 个视图按“等价”记录，不逐字对齐旧 tab 名。
 - 技能阅读：当前正文与“查看这一版正文”默认用平台 `MarkdownText`（`body` 排版）预览，可切“原文”；预览只读服务端 `display`（正常正文已去 frontmatter、限 20,000 字素，截断提示置于预览上方，写明“后面的内容这里看不到”）；空正文、frontmatter-only、未截断未闭合/前导空白的疑似 YAML 不进渲染器，显示“没有可预览的正文；请查看原文”等提示；HTML 按字面显示不执行；`原文` 是现有 `display` 纯文本（截断时同样只到上限），不是 raw `SKILL.md`。
 - 版本差异：**正常版本默认“改动预览”**（`history.diff` 带 `includeChanges: true`，返回 `changes`；旧调用/旧响应不变）：服务端按空行/受保护块切成自包含 Markdown 片段，做 LCS 锚定 + 全局位置移动抵消 + 相似度配对，客户端默认显示 `改动预览 | 两版正文 | 原文`。每张卡有 `新增/修改/删除`、`位置：章节 › 子节` 或 `位置：开头`、`改动处` 纯文本摘录（最多 3 段、每侧 240 码点、溢出处注明只摘录了一部分）；`改前/改后` 片段交给平台 `MarkdownText` 渲染；长修改卡（>800 码点或 >15 行）默认只展开改后全文，改前收进“查看改前全文”。摘要列出正文项数与分类计数、涉及章节（跳过标题）、技能信息更新、其他设置、只换顺序、只改空行/格式等；正文 25 处时显示前 20 项并提示其余看原文/两版正文。含引用/脚注/方括号写法或无法安全判定的项退为 `plain` 原样显示（提示看“两版正文”的排版、“原文”的原始写法）；代码/数学/HTML 标签等按保守规则掩码；<details> 等 HTML 卡出“按原样显示”提示但仍给出改前/改后片段。单侧 >6000 码点、原文 >20 万字符、>8000 行、>1000 片段时退 `omitted`/fallback（默认原文或两版正文，不自动切），提示语如实说明长文可能只显示前一部分；`missing`（上一版内容缺失）仅“原文”并按整篇新增显示。首版：有可渲染正文时默认“整篇新增”（单侧 `PreviewSingle`，1 diff+1 body），frontmatter-only/空等不可渲染时默认“原文”，可手动切；空 raw 无 tabs。“两版正文”仍用 `history.body` 上下堆叠两版（每版至多 20,000 字素，不标改动行，`same-static`/`same-partial` 只提示不重复渲染）；“原文”仍逐行 `+`/`−`（单段最多 40 行/20,000 字符，纯增删不输出空侧行）。改动预览区限高 `min(70vh,720px)` 内滚；工具条常驻顶部；打开后滚动到可见、关闭后焦点回触发按钮；请求：正常默认 1 diff + 0 body，切两版正文才 +2 body（缓存后 0），切回/原文 0。旧版两版正文/旧标签证据见 `audits/skill-history-markdown/`（旧版未发布）；本轮设计与评审见 `audits/skill-changes-preview/`。
-- 阅读功能非目标/已知限制：审批预览（仍 `<pre>`）、合并/合并建议正文（纯文本）、support 版本、逐行高亮/并排/词级 diff、引用/脚注定义上下文渲染（切片 2 后置）、SQL/全量 Markdown 往返、相对图片/链接加载、WYSIWYG 不在本轮；改动预览是保守片段而非完整 Markdown 语义保证（引用/脚注/方括号写法整项 plain；HTML 块/脚注/列表按启发式保护；无标题第二段起不标位置；`[...]`/`$$`/`\[` 未闭合按普通文本处理，可能与平台解析有边界差）；长文原文/两版正文/改动预览各有限额，均不声称完整；`metaUnavailable` 仅当 strict YAML 失败或平台字符串字段类型不符；未知/未初始化 `<P>`/`<Promise<P>>` 等不提示 HTML；平台亮色链接与 Shiki 语法色对比度低于 4.5（正文主色与 evo chrome 通过）；外链 http(s) 图片会自动加载；平台脚注重复 `id` 为已知限制；8 语人工母语审校、en/de/ru 截图、>400 行 focus 真机、20 卡 longtask 实测与服务端 1000 段/200k P95 压测仍属发布前待补，详见 `audits/skill-changes-preview/IMPLEMENTATION-AND-ACCEPTANCE.md`。
+- 阅读功能非目标/已知限制：审批预览（仍 `<pre>`）、合并/合并建议正文（纯文本）、support 版本、逐行高亮/并排/词级 diff、引用/脚注定义上下文渲染（切片 2 后置）、SQL/全量 Markdown 往返、相对图片/链接加载、WYSIWYG 不在本轮；改动预览是保守片段而非完整 Markdown 语义保证（引用/脚注/方括号写法整项 plain；HTML/脚注/列表/type7 按启发式保护；无标题第二段起不标位置；`[...]`/`$`/`\[` 未闭合按普通文本处理；多行摘录只含改动行、不带额外公共上下文行；表格表头截断 80 码点；已知残余边界为 type7 容器归属、脚注+数学、链接定义跨片段等，详见 `audits/release-0.77.0/`）；长文原文/两版正文/改动预览各有限额，均不声称完整；`metaUnavailable` 仅当 strict YAML 失败或平台字符串字段类型不符；未知/未初始化 `<P>`/`<Promise<P>>` 等不提示 HTML；平台亮色链接与 Shiki 语法色对比度低于 4.5（正文主色与 evo chrome 通过）；外链 http(s) 图片会自动加载；平台脚注重复 `id` 为已知限制；8 语人工母语审校、en/de/ru 截图、>400 行 focus 真机、20 卡 longtask 实测与服务端 1000 段/200k P95 压测仍属发布前待补，详见 `audits/skill-changes-preview/IMPLEMENTATION-AND-ACCEPTANCE.md`。
 - 客户端只通过两条 exact 路由取数/写入；单 store 按 `rev` 缓存；列表失败有重试，不显示为空态；预览按 `FileDiff` 统一形状并分页/截断（最多 50 文件、单段 20,000 字素、diff 最多 40 行/20,000 字符）。
 - 传输：客户端不直接调用 `globalThis.fetch`；唯一浏览器适配器 `client/transport-browser.ts` 在调用时优先读平台 page hook `window.__DSH_TRANSPORT__.fetch`，回退到 `globalThis.fetch`，由 `client/index.ts` 提供 `evolutionClientTransport` seat；没有 fetch 载体时不提供 seat，请求返回 typed `TRANSPORT_UNAVAILABLE`（已本地化、可重试），不显示空态。**这不是数据为空，也不是路由返回的 HTTP 错误。**（真实宿主/浏览器 UI 验收状态见下方工作台/设置条目。）
 - 设置页 7 张行卡 + 诊断；写走平台 `configForms` 的 `mutate/set/unset`。**当前未在真实浏览器/宿主中验证**：DOM 布局、交互、`configForms` 实写与 8 语注册仍需 G5 真机证据。
@@ -365,7 +365,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 | `/skill-domain generate` | 已按 DCR-12 退役，不再注册 | — |
 | 记忆自动注入（systemPrompt） | 已注册 evolution-memory systemPrompt section（order 700）并写 memory.inject evidence | preset 隔离细化 |
 | 技能搜索发现域卡片/目录裁剪 | 搜索基础可用；域裁剪与卡片投影未启用 | 域生成与 projection 接线 |
-| 工作台/设置页真实渲染 | 仅构建冒烟与逻辑测试 | 真实浏览器/宿主 UI、`configForms`、locale 真机（G5） |
+| 工作台/设置页真实渲染 | 已在 DSH 0.3.0-rc.4 隔离宿主的 Chrome 真机验收（0.72.2–0.77.0；0.77.0 见 `audits/0.77.0/`） | 未做桌面端/其它浏览器/真实模型对话验收；暗色、16px 字号与 8 语母语审校未在 0.77.0 专门截图 |
 
 其余已确认的边界：host 无 UI/模型写工具；`skill-health` 行出厂禁用；`history.stats` 的旧 usage/feedback 全量聚合未含（旧路由映射到 `overview`，见 [commands.md](commands.md#旧路由映射)）。
 

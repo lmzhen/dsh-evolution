@@ -17,7 +17,7 @@ import { domainHost } from '../../src/rows/row-kit.ts'
 import { apply, type RuntimeHostWithServices } from '../../src/rows/runtime.ts'
 import { API_LIMITS, API_ROUTES } from '../../src/shared/contract.ts'
 import { EvolutionError } from '../../src/shared/errors.ts'
-import { registerEvolutionRoutes } from '../../src/platform/routes.ts'
+import { registerEvolutionRoutes, runQueryOp } from '../../src/platform/routes.ts'
 
 const ROOT = join(tmpdir(), 'evolution-g3-routes')
 
@@ -762,4 +762,64 @@ test('approval restage of a skill write keeps its original round as a tag-only r
     assert.equal(tx?.proposalId, restaged.proposalId)
     assert.deepEqual(tx?.editRound, { kind: 'turn', source: 'agent-turn', sessionId: 'session-restage', turn: 5, appliedVia: 'restage' })
   } finally { await teardown(ctx, dir) }
+})
+
+test('history.diff change preview: missing old content, throwing port, first version and validation order (stubbed deps)', async () => {
+  const fm = (body: string): string => `---\nname: demo\ndescription: "demo"\n---\n\n${body}\n`
+  const texts: Record<string, string | null> = { h1: fm('Body one.'), h2: fm('Body two.'), h3: fm('Body three.') }
+  const entries = [3, 2, 1].map((version) => ({ version, txId: `t${version}`, unit: 'u', runId: null, at: version, action: version === 1 ? 'create' : 'update', path: 'skills/demo/SKILL.md', hash: `h${version}`, chars: 10, undoable: true }))
+  let versionsCalls = 0; let previewCalls = 0; let throwPreview = false
+  const history = {
+    versions: () => { versionsCalls += 1; return entries },
+    changePreview: (oldRaw: string | null, newRaw: string) => {
+      previewCalls += 1
+      if (throwPreview) throw new Error('preview exploded')
+      void newRaw
+      return oldRaw === null
+        ? { status: 'fallback' as const, reason: 'missing' as const }
+        : { status: 'ready' as const, changes: [], totalChanges: 0, metaChanges: [], metaOtherChanged: false, metaTruncated: false, metaDiffHidden: false, metaUnavailable: false, reordered: false, bodyChanged: true, truncated: false }
+    },
+  }
+  const deps = {
+    history,
+    home: { read: (fn: (reader: { getContent: (hash: string) => { text: string } | undefined }) => unknown) => fn({ getContent: (hash: string) => { const text = texts[hash]; return text === undefined || text === null ? undefined : { text } } }) },
+    text: { count: (t: string) => [...t].length, truncate: (t: string, max: number) => [...t].slice(0, max).join(''), displayBody: (t: string) => t },
+  } as never
+  const reset = (): void => { versionsCalls = 0; previewCalls = 0 }
+  // Older content unreadable (hash -> missing): base diff treats it as insertion and the preview reports missing.
+  texts.h2 = null; reset()
+  const missing = await runQueryOp('history.diff', { name: 'demo', v: 3, includeChanges: true }, deps)
+  assert.equal(missing.ok, true)
+  if (missing.ok) {
+    const data = missing.data as { changes?: { status: string; reason?: string }; against?: number; linesAdded: number }
+    assert.deepEqual(data.changes, { status: 'fallback', reason: 'missing' })
+    assert.equal(data.against, 2); assert.ok(data.linesAdded > 0)
+  }
+  texts.h2 = fm('Body two.')
+  // A throwing port is contained by the route: preview falls back with reason `error`, the request still succeeds.
+  throwPreview = true; reset()
+  const errored = await runQueryOp('history.diff', { name: 'demo', v: 3, includeChanges: true }, deps)
+  assert.equal(errored.ok, true)
+  if (errored.ok) assert.deepEqual((errored.data as { changes?: unknown }).changes, { status: 'fallback', reason: 'error' })
+  assert.equal(previewCalls, 1); throwPreview = false
+  // First version never calls the preview and never emits `changes`, even with includeChanges: true.
+  reset()
+  const first = await runQueryOp('history.diff', { name: 'demo', v: 1, includeChanges: true }, deps)
+  assert.equal(first.ok, true); assert.equal(previewCalls, 0)
+  if (first.ok) assert.equal(Object.hasOwn(first.data as object, 'changes'), false)
+  // Validation order: reqName/v -> includeChanges -> against/versions. Non-boolean is rejected before reading versions.
+  for (const [params, field] of [
+    [{ name: 'demo', v: 3, includeChanges: 'true' }, 'includeChanges'],
+    [{ name: 'demo', v: 3, includeChanges: 1 }, 'includeChanges'],
+    [{ name: 'demo', v: 3, against: 'x', includeChanges: 1 }, 'includeChanges'],
+    [{ name: 'demo', includeChanges: 1 }, 'v'],
+    [{ name: 'demo', v: 'x', includeChanges: 1 }, 'v'],
+    [{ name: 'demo', v: 1, includeChanges: 1 }, 'includeChanges'],
+  ] as Array<[Record<string, unknown>, string]>) {
+    reset()
+    const out = await runQueryOp('history.diff', params, deps)
+    assert.equal(out.ok, false, JSON.stringify(params))
+    if (!out.ok) { assert.equal(out.error.code, 'BAD_REQUEST'); assert.equal((out.error.params as { field?: string } | undefined)?.field, field) }
+    assert.equal(versionsCalls, 0); assert.equal(previewCalls, 0)
+  }
 })

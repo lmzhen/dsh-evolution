@@ -10,13 +10,15 @@ const base: ReadyChanges = {
 
 test('changes: mode resolution covers empty, first-version renderability, ready and fallback reasons', () => {
   const h = [{ newText: 'x' }]
+  // Literal expectation: flipping DEFAULT_DIFF_MODES back to source/source must break this gate.
+  assert.deepEqual(DEFAULT_DIFF_MODES, { normal: 'changes', first: 'new' })
   assert.deepEqual(resolveDiffModes({ against: null, hunks: [] }), { available: [], default: null })
-  assert.deepEqual(resolveDiffModes({ against: null, hunks: h, firstBodyKind: 'render' }), { available: ['new', 'source'], default: DEFAULT_DIFF_MODES.first })
+  assert.deepEqual(resolveDiffModes({ against: null, hunks: h, firstBodyKind: 'render' }), { available: ['new', 'source'], default: 'new' })
   for (const kind of ['frontmatter-only', 'malformed-frontmatter', 'empty'] as const) {
     assert.deepEqual(resolveDiffModes({ against: null, hunks: h, firstBodyKind: kind }), { available: ['new', 'source'], default: 'source' })
   }
   const ready = { ...base }
-  assert.deepEqual(resolveDiffModes({ against: 2, hunks: h, changes: ready }), { available: ['changes', 'compare', 'source'], default: DEFAULT_DIFF_MODES.normal })
+  assert.deepEqual(resolveDiffModes({ against: 2, hunks: h, changes: ready }), { available: ['changes', 'compare', 'source'], default: 'changes' })
   assert.deepEqual(resolveDiffModes({ against: 2, hunks: h, changes: { status: 'fallback', reason: 'too-large' } }), { available: ['compare', 'source'], default: 'source' })
   assert.deepEqual(resolveDiffModes({ against: 2, hunks: h, changes: { status: 'fallback', reason: 'missing' } }), { available: ['source'], default: 'source' })
   assert.deepEqual(resolveDiffModes({ against: 2, hunks: h }), { available: ['compare', 'source'], default: 'source' })

@@ -1,5 +1,7 @@
 # 版本差异「改动预览」— 实施与真机验收记录
 
+> **0.77.0 收口说明（2026-12-23）**：本文件记录 0.77.0 发布前的实施与候选验收（28/28 为 flip 前 0.76.0 本地候选，longtask 当时为空样本；624 tests / G01–G07 对应 flip 前提交）。独立审查后的清理、最终树门禁与 29/29 真机验收（真实 PerformanceObserver）见 `audits/0.77.0/RELEASE-EVIDENCE.md`、`audits/release-0.77.0/CLEANUP-ADJUDICATION.md`；下列历史计数（如 38 key、18846/18852、624 tests）以新证据与 `docs/features.md` 为准。
+
 - 日期：2026-12-23（Asia/Shanghai）
 - 设计基线：`CHANGES-PREVIEW-DESIGN.md` **v3.3**（Round 1–3 全轮 + Round 3 delta + v3.2 delta 回帖；见 `REVIEW-ROUND-1/2/3.md`、`REVIEW-CLOSURE.md`）
 - 结论：**功能已落地并通过隔离真实 rc.4 宿主 + Chrome 真机验收：28/28 项通过、0 console/runtime error、0 横向溢出；全量测试 624（623 pass / 1 skipped / 0 fail）；G01–G07 全 PASS（G05 在 `DSH_EVOLUTION_PLATFORM` 下 12 live checks；G07 25/25 killed）；budget / freeze 130 / check-assets 全绿。未发布 0.77.0；3080 仍为原 PID 232160、0.76.0，未重启/未改其 home；隔离宿主 3127 已停。**
@@ -33,7 +35,7 @@
 | `src/client/workbench/pages/SkillDetailChanges.tsx`（新） | `ChangeSummary`、`PreviewChanges`（`role=region`/`aria-label=改动预览`/`tabIndex=0`/限高内滚）、`ChangeCard`、`MetaCard`、`FocusRow`/`ExcerptRow`；markdown 侧块 + 长修改折叠改前；plain `<pre>` + `plainRefs` 新文案；omitted focus/excerpt/large 提示；HTML 提示 + 仍给改前/改后片段 |
 | `src/client/workbench/pages/SkillDetailReading.tsx` | 导出 `PreviewSingle`（`regionLabel`）；`ScrollRegion` 带 label；首版 render 显示 `firstVersionNote` + `firstVersionInfoHint`；`PreviewPair` label 用 `reader.compare`（两版正文） |
 | `src/client/workbench/pages/SkillDetail.tsx` | `VersionDiff` 分派 `FirstVersionDiff`（同时取 diff+body；按 `history.body` 分类；render→默认整篇新增；non-render→原文；空 raw 无 tabs；1 diff+1 body）/ `NormalVersionDiff`（tabs/default/hidden 状态；changes/missing/fallback；`SourceBody` 空框 `blankOnlyDiff`；`rootRef` 挂所有分支并 `scrollIntoView({block:'nearest'})`）；`SkillHistory` 记录触发按钮并在关闭后 focus 回位（保留 stale open 清理） |
-| `src/client/i18n/catalog/changes.ts`（新） | 38 个 key × 8 语（含 `changes.tagAdded/Modified/Removed` 标签与计数键分离、`plainRefs` v3.3 新文案、`reader.blankOnlyDiff`、`metaUnavailable`、`missingStat` 等） |
+| `src/client/i18n/catalog/changes.ts`（新） | 44 个 key × 8 语（40 个 changes.* + 4 个 reader.*）（含 `changes.tagAdded/Modified/Removed` 标签与计数键分离、`plainRefs` v3.3 新文案、`reader.blankOnlyDiff`、`metaUnavailable`、`missingStat` 等） |
 | `src/client/i18n/catalog/reading.ts` | `reader.compare` = 两版正文；`wholeCompareNote`/`previewSame` 重写（每版最多 2 万字；不再称开头技能信息） |
 | `src/client/i18n/index.ts` | 合并 `changesRows` |
 | `src/client/styles/extra.css.ts` | 改动预览/卡片/focus/元数据/折叠/内滚样式（只用 `--evo-*`，无 raw hex/`!important`/transition） |
@@ -55,7 +57,7 @@
 - **全量**：`node --test "packages/evolution/evolution/tests/**/*.test.ts"` → **624 tests / 623 pass / 1 skipped / 0 fail**（`evidence/full-tests.log`）。
 - **G01–G07**（overlay 最终树）：G01 budget PASS、G02 structure PASS、G03 generated PASS、G04 expiry PASS、G05 platform-contract PASS、G06 parity PASS（259 implemented / 95 deleted / 0 pending）、G07 mutations PASS（25/25 killed，56.1s）（`evidence/gates-G01-G07.log`、`evidence/gates-G01-G07.json`）。
 - **G05 live**：`DSH_EVOLUTION_PLATFORM=...upstream-rc4\packages` → `platform anchors platform-source (12 live checks); rows 12/8; client envelope=true`（`evidence/gates-G05-live.json`；最终 G05 单跑重验）。
-- **G01 预算**：shared 2659/2712、platform 3891/4000、domain 18846/30000、client 8186/10000、total 44206/50000；rows 0 改动；`fn.ge80 29/30`、`fn.over100 0/0`、`src.maxFile 598/600`、`tests.maxSpec 922/1000`（`evidence/budget-G01.txt`）。
+- **G01 预算**：shared 2659/2712、platform 3891/4000、domain 18928/30000、client 8186/10000、total 44288/50000；rows 0 改动；`fn.ge80 29/30`、`fn.over100 0/0`、`src.maxFile 598/600`、`tests.maxSpec 922/1000`（`evidence/budget-G01.txt`）。
 - **freeze**：`checked=130`（ui-i18n 85 / contracts 6 / platform 9 / rows 12 / prompts 7 / locale 8 / entry 3），`changed=[] missing=[] approved=[]`；**check-assets exit 0**（`evidence/freeze-check.json`、`evidence/assets-check.json`、`DCR-CHANGES-01.md`）。
 - **构建**：overlay `ci-overlay --no-clean` + `build-lib`（tsc -b + client tsdown）OK；`prepare-release --scope @lmzhen --version 0.76.0` 本地打包 OK（仅本地，不发布）；新 runtime 包装入隔离 clone home 后真机验收。
 
