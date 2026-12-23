@@ -30,6 +30,22 @@
 - `check-freeze`：122/122 checked，changed/missing/approved 全空（0.76.0 ledger 已重基线）。
 - 真实 dsh-ops 源码核对：本机无 dsh-ops 安装/副本；参考源码取自 GitHub `T-Auto/dsh-ops@HEAD`，格式已按 `render.ts`/`line-encoding.ts`/`ranges.ts` 一比一构造 fixture。
 
-## 第 2 轮复验
+## 第 2 轮复验（`75c04933d`）
 
-待 `rootfix-reviewer` 针对 P1-1/P1-2/P1-3 与 P2-1..5 的修复给出关闭/未关闭结论（收到后更新本节）。
+独立复核者只读复验结论：**P0=0，P1=0 → 可发布**。
+
+- P1-1 可逆转义：关闭。独立探针覆盖反斜杠、tab、`\x01`/`\u2028`，以及 `complete=false`/`TruncatedBy: worker-limit`/`Display incomplete` 拒绝。
+- P1-2 多文件各自匹配：关闭。`a.py`+`b.py`（含缩进、仅 `[Base]` 无绝对 args）均分别记 evidence+usage；同内容 twin 才判歧义并全部拒绝。
+- P1-3 compact `N|text` / `[Base]` / Windows 路径：关闭。单/多文件缩进重建、空文件、内容含 `(truncated)` 的正文行正常匹配均验证。
+- P2-1 尖括号引用定义：关闭（`[missing]: <./missing.md>` 报 dangling，`[guide]: <./guide.md>` 命中；`[t]: <../templates/a.tmpl>` 解析正确）。
+- P2-2 嵌套图片：关闭（外层+内层两个 destination；label 内行内代码不误收）。
+- P2-3 截断标记：关闭（正文含 `(truncated)` 的完整读仍匹配；四类真实截断 notice 均拒绝；`TruncatedBy: none` 通过）。
+- P2-4 脚注：关闭（`[^1]: setup.py ...`、`[^2]: <./missing.md>` 均不产生 citation/dangling）。
+- P2-5 文档：关闭（`docs/tools.md:55,139` 与实现一致；SKILL.md `[x](./references/a.md)` 为既有锁定边界，不阻断）。
+
+### 残留 P2（不阻断发布，记入下一批）
+
+1. 同一 `ops_read_files` compact 结果混合「完整文件 + 部分文件」时，当前截断判定作用于整份结果，整批都不记证据（保守假阴，无假阳/安全放开）。后续按 `=== FILE:` 分块归属未完成 notice，让完整文件先记账。
+2. 空文件 `(empty file)` 标记是结果级；若同一结果包含其它空文件，DB 为空的 target 可能记到证据（内容为空，风险低）。后续同样按块收窄。
+
+两项均为保守/低风险边界，按「小瑕疵攒进下一批」原则记入 0.76.0 已知边界与后续批次，不阻断本次发布。

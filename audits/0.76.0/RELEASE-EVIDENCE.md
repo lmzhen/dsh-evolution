@@ -25,7 +25,7 @@
   - G08 release-artifacts：3/3 tarballs；`evolution` 802104 B、`evolution-all` 5284 B、`evolution-host` 4092 B；文件数 316/13/13
 - Freeze/assets（0.76.0）：`check-freeze` 122/122 checked，changed/missing/approved 为空；`check-assets` approved 为空（退休资产仅既有列表，无新增资产变更）。
 - 发布准备：版本 0.76.0（root + 3 package manifests + `FAMILY_VERSION` + `release-common` + `gen-registry.familyVersion` + workflow label）；`expiry-registry` 续期至 0.77.0；freeze ledger 以 0.76.0 工作树重基线（122 files）。
-- 独立复核：第 1 轮发现 #34 的 3 个 P1（dsh-ops 可逆转义、多文件整体判歧义、compact 缩进/`[Base]` 路径）与 5 个 P2；已全部修复并加入真实格式回归，详见 [INDEPENDENT-REVIEW.md](./INDEPENDENT-REVIEW.md)。第 2 轮复验结论待补。
+- 独立复核：第 1 轮发现 #34 的 3 个 P1（dsh-ops 可逆转义、多文件整体判歧义、compact 缩进/`[Base]` 路径）与 5 个 P2；已全部修复并加入真实格式回归。第 2 轮独立复验（`75c04933d`）结论 **P0=0，P1=0，可发布**；P1-1..3 与 P2-1..5 全部关闭。详见 [INDEPENDENT-REVIEW.md](./INDEPENDENT-REVIEW.md)。
 
 ## CI / npm / fresh 验收
 
@@ -34,5 +34,6 @@
 ## 未验证 / 边界
 
 - 本机未安装/未运行真实 dsh-ops；#34 回归对照 `T-Auto/dsh-ops@HEAD` 的 `src/projections/native/{render,line-encoding,ranges}.ts` 真实输出格式构造 fixture（inspect `N | text` + reversible escapes notice、compact `N|text` + `[Base]` + `=== FILE: "basename"`、complete/notice、空文件），采用完整行号解析 + DB 内容/hash 精确匹配。真实 dsh-ops 其他格式若无法完整证明会被拒绝（不会误记）。
+- 已知残留 P2（下一批，不阻断）：同一 compact 结果混合完整+部分文件时保守地整批不记证据；`(empty file)` 标记按整份结果判定（内容为空、风险低）。均无假阳或安全放开。
 - 未做真实模型 live aux review E2E；PR #36 的 rc.4 `forAdapter` 契约由真实上游源码路径分析 + mock 边界单测证明。
 - 未重启/修改用户当前运行的 host；未发布前不声称 registry 已可见。
