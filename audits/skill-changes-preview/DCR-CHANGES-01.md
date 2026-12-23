@@ -44,4 +44,4 @@
 
 - **不发布 0.77.0**：`package.json` 版本仍 0.76.0；未触碰版本锁/expiry/gen-registry/tag；未跑 G08–G12。
 - 3080 保持原 PID 232160、0.76.0，未重启/未改其 home；隔离验收宿主 3127 已停（`Get-NetTCPConnection -State Listen -LocalPort 3127` 为空）。
-- 回滚：默认 flip 为独立 commit，`git revert <flip-commit>` 即回旧默认“两版正文/原文”，服务端可选 `changes` 字段可保留（旧客户端不发送 `includeChanges` 时响应与旧版逐字段一致）；整功能回滚 revert 客户端接入提交（`SkillDetail.tsx`/`SkillDetailReading.tsx`/新增客户端文件/样式/i18n 及 `reading.ts` 旧导出恢复）；服务端 DTO/domain 可独立保留或一并 revert，不影响旧调用。回滚后需重跑 G01–G07/全量测试并重打本地包；发布需后续明确批准（npm 2FA 指纹）。
+- 回滚：默认 flip 为独立 commit **`e7c7e59c9`**（实现提交 `562fae32c`，含 v3.3 设计、证据与文档），`git revert e7c7e59c9` 即回旧默认（正常差异与首版默认“原文”；改动预览 tab 仍在，作为可选入口），服务端可选 `changes` 字段可保留（旧客户端不发送 `includeChanges` 时响应与旧版逐字段一致）；整功能回滚 revert 实现提交 `562fae32c`（`SkillDetail.tsx`/`SkillDetailReading.tsx`/新增客户端文件/样式/i18n 及 `reading.ts` 读取模型恢复；服务端 DTO/domain 可独立保留或一并 revert，不影响旧调用）。回滚后需重跑 G01–G07/全量测试并重打本地包；发布需后续明确批准（npm 2FA 指纹）。

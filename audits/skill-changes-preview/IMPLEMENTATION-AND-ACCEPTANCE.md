@@ -3,7 +3,7 @@
 - 日期：2026-12-23（Asia/Shanghai）
 - 设计基线：`CHANGES-PREVIEW-DESIGN.md` **v3.3**（Round 1–3 全轮 + Round 3 delta + v3.2 delta 回帖；见 `REVIEW-ROUND-1/2/3.md`、`REVIEW-CLOSURE.md`）
 - 结论：**功能已落地并通过隔离真实 rc.4 宿主 + Chrome 真机验收：28/28 项通过、0 console/runtime error、0 横向溢出；全量测试 624（623 pass / 1 skipped / 0 fail）；G01–G07 全 PASS（G05 在 `DSH_EVOLUTION_PLATFORM` 下 12 live checks；G07 25/25 killed）；budget / freeze 130 / check-assets 全绿。未发布 0.77.0；3080 仍为原 PID 232160、0.76.0，未重启/未改其 home；隔离宿主 3127 已停。**
-- 代码与文档均在本仓库工作树，默认 flip 为独立 commit（`git log --oneline --grep="enable changes preview"` 可定位；回滚 `git revert <flip>`）。
+- 代码与文档已提交推送：实现 `562fae32c`（默认未翻转，`{normal:'source', first:'source'}`）+ 独立默认 flip `e7c7e59c9`（`{normal:'changes', first:'new'}`；回滚 `git revert e7c7e59c9` 即回旧默认，改动预览 tab 仍可选）。本文件与验收结果对应最终树 `e7c7e59c9`。
 
 ## 1. 实现内容
 
