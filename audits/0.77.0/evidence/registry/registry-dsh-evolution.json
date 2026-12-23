@@ -1,0 +1,2275 @@
+{
+  "_id": "@lmzhen/dsh-evolution",
+  "_rev": "16-77078979ab95e905a7d7b5c9d9a5401a",
+  "name": "@lmzhen/dsh-evolution",
+  "dist-tags": {
+    "next": "0.1.0-rc.3",
+    "latest": "0.77.0"
+  },
+  "versions": {
+    "0.1.0-rc.1": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.1.0-rc.1",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.1.0-rc.1",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "dist": {
+        "shasum": "c0f3d4b98ec461a8bb6776a4fbdf21f5657bfe97",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.1.0-rc.1.tgz",
+        "fileCount": 6,
+        "integrity": "sha512-kCJb6YGGmKoioKpe80Dhf5r/QCczBsJZJp4RAtv7BO6KsF2Yn3rqgvUK2ZAkutfemnh0XhJZZu1AwzqtcQIpUA==",
+        "signatures": [
+          {
+            "sig": "MEQCIBDmMJCigSNVE/oLNO8+6p9sQBvAymlJHAnLfMwVqoNQAiA3jk5UVsurI6YYdpqd/ZUrTT3FP59rLwqaWsM0naG6qQ==",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "unpackedSize": 29336
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:D:/dsh/deepseek-harness/packages/evolution/dist/lmzhen-dsh-evolution-0.1.0-rc.1.tgz",
+      "types": "lib/types/index.d.ts",
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./invariant": {
+          "types": "./lib/types/invariant.d.ts",
+          "default": "./lib/invariant.js"
+        },
+        "./package.json": "./package.json"
+      },
+      "_npmUser": {
+        "name": "lmzhen",
+        "email": "klxxsh34@gmail.com"
+      },
+      "_resolved": "D:\\dsh\\deepseek-harness\\packages\\evolution\\dist\\lmzhen-dsh-evolution-0.1.0-rc.1.tgz",
+      "_integrity": "sha512-kCJb6YGGmKoioKpe80Dhf5r/QCczBsJZJp4RAtv7BO6KsF2Yn3rqgvUK2ZAkutfemnh0XhJZZu1AwzqtcQIpUA==",
+      "deprecated": "Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/dsh-evolution"
+      },
+      "_npmVersion": "11.17.0",
+      "description": "Hermes-style agent self-evolution plugin for DeepSeek Harness (community build)",
+      "directories": {},
+      "_nodeVersion": "26.4.0",
+      "dependencies": {
+        "@deepseek-ai/schemastery": "^3.18.1",
+        "@lmzhen/dsh-evolution-core": "^0.1.0-rc.1"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "@lmzhen/dsh-evolution-io": "^0.1.0-rc.1",
+        "@lmzhen/dsh-evolution-core": "^0.1.0-rc.1",
+        "@deepseek-ai/dsh-invariants": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-agent-loop-testkit": "^0.1.0-rc.6"
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "^4.0.1",
+        "@deepseek-ai/dsh-llm": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-agent": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-tools": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-session": "^0.1.0-rc.6",
+        "@lmzhen/dsh-evolution-io": "^0.1.0-rc.1",
+        "@deepseek-ai/dsh-invariants": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-system-prompt": "^0.1.0-rc.6"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.1.0-rc.1_1786954700157_0.9680660468958775",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.1.0-rc.2": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.1.0-rc.2",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.1.0-rc.2",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "dist": {
+        "shasum": "7bab85f3f984616d39c9b5659b32b29bf926555a",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.1.0-rc.2.tgz",
+        "fileCount": 6,
+        "integrity": "sha512-KL9K2hYsBMKa7Y3ZWXHKxNCi81Yya31wI8eRgEELvC1n7VskTk2YHzVsbcHtOy/deB6a5bMyKMsy+vKkC+hc3A==",
+        "signatures": [
+          {
+            "sig": "MEYCIQCXUbpnY3+6tLz9oaAQNoNU+pRepWTiQ8+sE1CvdqWwNwIhALe3Tp2Nxfi7Y7S2rUK3zTCsyxEJhtVnKGWggS9/y3b/",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.1.0-rc.2",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 29336
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/packages/evolution/dist/lmzhen-dsh-evolution-0.1.0-rc.2.tgz",
+      "types": "lib/types/index.d.ts",
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./invariant": {
+          "types": "./lib/types/invariant.d.ts",
+          "default": "./lib/invariant.js"
+        },
+        "./package.json": "./package.json"
+      },
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "oidc:0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/packages/evolution/dist/lmzhen-dsh-evolution-0.1.0-rc.2.tgz",
+      "_integrity": "sha512-KL9K2hYsBMKa7Y3ZWXHKxNCi81Yya31wI8eRgEELvC1n7VskTk2YHzVsbcHtOy/deB6a5bMyKMsy+vKkC+hc3A==",
+      "deprecated": "Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/dsh-evolution"
+      },
+      "_npmVersion": "11.17.0",
+      "description": "Hermes-style agent self-evolution plugin for DeepSeek Harness (community build)",
+      "directories": {},
+      "_nodeVersion": "24.19.0",
+      "dependencies": {
+        "@deepseek-ai/schemastery": "^3.18.1",
+        "@lmzhen/dsh-evolution-core": "^0.1.0-rc.2"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "readmeFilename": "README.md",
+      "devDependencies": {
+        "@lmzhen/dsh-evolution-io": "^0.1.0-rc.2",
+        "@lmzhen/dsh-evolution-core": "^0.1.0-rc.2",
+        "@deepseek-ai/dsh-invariants": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-agent-loop-testkit": "^0.1.0-rc.6"
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "^4.0.1",
+        "@deepseek-ai/dsh-llm": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-agent": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-tools": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-session": "^0.1.0-rc.6",
+        "@lmzhen/dsh-evolution-io": "^0.1.0-rc.2",
+        "@deepseek-ai/dsh-invariants": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-system-prompt": "^0.1.0-rc.6"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.1.0-rc.2_1787145465911_0.46039024446247057",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.1.0-rc.3": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.1.0-rc.3",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.1.0-rc.3",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "dist": {
+        "shasum": "434fcffc6068d5e1454b214ab7435bbe73ecf28b",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.1.0-rc.3.tgz",
+        "fileCount": 6,
+        "integrity": "sha512-YYFfrVJ5XJJIsJpxB0GUev8URjiewZ98ta8hXbSTcDvh2Xjss+WRieKEL87t/5UrqzApe+jlsM51QulqVxF2Zw==",
+        "signatures": [
+          {
+            "sig": "MEYCIQDBTyTdnTwNgtZIRZmsnUUiJaa8/w99GuKTCZZDk7MWAQIhAM6m96wX0NQcS7jWN/tpoJwyvc6qZrFUgG5sEmBfGdve",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.1.0-rc.3",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 29336
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/packages/evolution/dist/lmzhen-dsh-evolution-0.1.0-rc.3.tgz",
+      "types": "lib/types/index.d.ts",
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./invariant": {
+          "types": "./lib/types/invariant.d.ts",
+          "default": "./lib/invariant.js"
+        },
+        "./package.json": "./package.json"
+      },
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "oidc:0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/packages/evolution/dist/lmzhen-dsh-evolution-0.1.0-rc.3.tgz",
+      "_integrity": "sha512-YYFfrVJ5XJJIsJpxB0GUev8URjiewZ98ta8hXbSTcDvh2Xjss+WRieKEL87t/5UrqzApe+jlsM51QulqVxF2Zw==",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/dsh-evolution"
+      },
+      "_npmVersion": "11.17.0",
+      "description": "Hermes-style agent self-evolution plugin for DeepSeek Harness (community build)",
+      "directories": {},
+      "_nodeVersion": "24.19.0",
+      "dependencies": {
+        "@deepseek-ai/schemastery": "^3.18.1",
+        "@lmzhen/dsh-evolution-core": "^0.1.0-rc.3"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "readmeFilename": "README.md",
+      "devDependencies": {
+        "@lmzhen/dsh-evolution-io": "^0.1.0-rc.3",
+        "@lmzhen/dsh-evolution-core": "^0.1.0-rc.3",
+        "@deepseek-ai/dsh-invariants": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-agent-loop-testkit": "^0.1.0-rc.6"
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "^4.0.1",
+        "@deepseek-ai/dsh-llm": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-agent": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-tools": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-session": "^0.1.0-rc.6",
+        "@lmzhen/dsh-evolution-io": "^0.1.0-rc.3",
+        "@deepseek-ai/dsh-invariants": "^0.1.0-rc.6",
+        "@deepseek-ai/dsh-system-prompt": "^0.1.0-rc.6"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.1.0-rc.3_1787151068892_0.09453519204912864",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.70.0": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.70.0",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.70.0",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/deepseek-ai/deepseek-harness#readme",
+      "bugs": {
+        "url": "https://github.com/deepseek-ai/deepseek-harness/issues"
+      },
+      "dsh": {
+        "client": {
+          "inject": [
+            "@deepseek-ai/dsh-client-ui-sidebar",
+            "@deepseek-ai/dsh-client-ui-layout",
+            "@deepseek-ai/dsh-client-locale",
+            "@deepseek-ai/dsh-client-ui-renderer",
+            "@deepseek-ai/dsh-api-session-controller"
+          ],
+          "platform": "web"
+        }
+      },
+      "dist": {
+        "shasum": "7907b7ada84bacc4856a64e4a1bacf95d4b1af66",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.70.0.tgz",
+        "fileCount": 235,
+        "integrity": "sha512-Q0UBHhqxGcwbaWua0VeiPMOB+bs79JretmqWXEXGYwrKyAMBsCt9FNZcRq6aNMLkxYmvwIHu436w88zam6GixQ==",
+        "signatures": [
+          {
+            "sig": "MEUCIAglWUWx9iut/S7HGzKeGokAR9UjhEe3fbrp2yPdJS31AiEApVOU7HE8Mvk3+9GrQZCUcqN7qTN884//jM57qvUwkyY=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "sig": "MEUCIEORSYdPspzzwEyu76M/HRFZW13Sp2lQlD8ze/DMIaNFAiEAz+ErQEas+A6t3WLNqZRS/zdsYncCQQuUAYhfbHonrR4=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "unpackedSize": 3558155
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:lmzhen-dsh-evolution-0.70.0.tgz",
+      "types": "lib/types/index.d.ts",
+      "engines": {
+        "dsh": "0.3.0-rc.2",
+        "node": "^24.22.3 || >=26.4.0"
+      },
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./client": {
+          "types": "./lib/types/client/index.d.ts",
+          "default": "./lib/client.js"
+        },
+        "./migrate": {
+          "types": "./lib/types/migrate.d.ts",
+          "default": "./lib/migrate.js"
+        },
+        "./runtime": {
+          "types": "./lib/types/runtime.d.ts",
+          "default": "./lib/runtime.js"
+        },
+        "./rows/merge": {
+          "types": "./lib/types/rows/merge.d.ts",
+          "default": "./lib/rows/merge.js"
+        },
+        "./rows/memory": {
+          "types": "./lib/types/rows/memory.d.ts",
+          "default": "./lib/rows/memory.js"
+        },
+        "./rows/review": {
+          "types": "./lib/types/rows/review.d.ts",
+          "default": "./lib/rows/review.js"
+        },
+        "./rows/skills": {
+          "types": "./lib/types/rows/skills.d.ts",
+          "default": "./lib/rows/skills.js"
+        },
+        "./package.json": "./package.json",
+        "./rows/curator": {
+          "types": "./lib/types/rows/curator.d.ts",
+          "default": "./lib/rows/curator.js"
+        },
+        "./locale/*.json": "./locale/*.json",
+        "./rows/maintenance": {
+          "types": "./lib/types/rows/maintenance.d.ts",
+          "default": "./lib/rows/maintenance.js"
+        },
+        "./rows/skill-health": {
+          "types": "./lib/types/rows/skill-health.d.ts",
+          "default": "./lib/rows/skill-health.js"
+        },
+        "./rows/skill-search": {
+          "types": "./lib/types/rows/skill-search.d.ts",
+          "default": "./lib/rows/skill-search.js"
+        },
+        "./rows/skill-authoring": {
+          "types": "./lib/types/rows/skill-authoring.d.ts",
+          "default": "./lib/rows/skill-authoring.js"
+        },
+        "./rows/evolution-approval": {
+          "types": "./lib/types/rows/evolution-approval.d.ts",
+          "default": "./lib/rows/evolution-approval.js"
+        }
+      },
+      "_npmUser": {
+        "name": "lmzhen",
+        "email": "klxxsh34@gmail.com"
+      },
+      "_resolved": "D:\\dsh\\_lab\\evolution-1.0\\gates2\\g4-1\\overlay\\packages\\evolution\\dist\\lmzhen-dsh-evolution-0.70.0.tgz",
+      "_integrity": "sha512-Q0UBHhqxGcwbaWua0VeiPMOB+bs79JretmqWXEXGYwrKyAMBsCt9FNZcRq6aNMLkxYmvwIHu436w88zam6GixQ==",
+      "repository": {
+        "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
+        "type": "git",
+        "directory": "packages/evolution"
+      },
+      "_npmVersion": "12.0.2",
+      "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+      "directories": {},
+      "_nodeVersion": "26.4.0",
+      "dependencies": {
+        "yaml": "^2.4.2",
+        "minisearch": "^7.2.0",
+        "@deepseek-ai/dsh-error": "0.3.0-rc.2",
+        "@deepseek-ai/schemastery": "^3.20.0",
+        "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.2"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "typescript": "^6.0.3"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.70.0_1797385386537_0.22122981971051203",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.70.1": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.70.1",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.70.1",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "dsh": {
+        "client": {
+          "inject": [
+            "@deepseek-ai/dsh-client-ui-sidebar",
+            "@deepseek-ai/dsh-client-ui-layout",
+            "@deepseek-ai/dsh-client-locale",
+            "@deepseek-ai/dsh-client-ui-renderer",
+            "@deepseek-ai/dsh-api-session-controller"
+          ],
+          "platform": "web"
+        }
+      },
+      "dist": {
+        "shasum": "35b5c0778ad4cf59a60a9d91e275c7293df7357a",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.70.1.tgz",
+        "fileCount": 237,
+        "integrity": "sha512-FLW7tS84gSY/d09m03puxcP0HJ+jD4zoU1E/nuZWG17/7+h/SV2DRCZmvR4Sc/8etwGrdsjZ+Uaw4GvLYAqXzg==",
+        "signatures": [
+          {
+            "sig": "MEUCICCLwYsQK+gJQ10qfLBMQ5E+oHoqieXYbZ7DHrzIlbVJAiEAzc4yDD2kox+zV8RvT9Ts7FWWaAtSHCk0pAkUHBqp9Co=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "sig": "MEYCIQCqrFJMJy2XqwwT0H5MuVipR76pJRveEmZgbsY9+DyFpwIhAJOxrL1V4ECXLJN7Zt4ZBrUQOsUA6mOgyXXVyaN4abkb",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.70.1",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 3596143
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.70.1.tgz",
+      "types": "lib/types/index.d.ts",
+      "engines": {
+        "dsh": "0.3.0-rc.2",
+        "node": "^24.22.3 || >=26.4.0"
+      },
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./client": {
+          "types": "./lib/types/client/index.d.ts",
+          "default": "./lib/client.js"
+        },
+        "./migrate": {
+          "types": "./lib/types/migrate.d.ts",
+          "default": "./lib/migrate.js"
+        },
+        "./runtime": {
+          "types": "./lib/types/runtime.d.ts",
+          "default": "./lib/runtime.js"
+        },
+        "./rows/merge": {
+          "types": "./lib/types/rows/merge.d.ts",
+          "default": "./lib/rows/merge.js"
+        },
+        "./rows/memory": {
+          "types": "./lib/types/rows/memory.d.ts",
+          "default": "./lib/rows/memory.js"
+        },
+        "./rows/review": {
+          "types": "./lib/types/rows/review.d.ts",
+          "default": "./lib/rows/review.js"
+        },
+        "./rows/skills": {
+          "types": "./lib/types/rows/skills.d.ts",
+          "default": "./lib/rows/skills.js"
+        },
+        "./package.json": "./package.json",
+        "./rows/curator": {
+          "types": "./lib/types/rows/curator.d.ts",
+          "default": "./lib/rows/curator.js"
+        },
+        "./locale/*.json": "./locale/*.json",
+        "./rows/maintenance": {
+          "types": "./lib/types/rows/maintenance.d.ts",
+          "default": "./lib/rows/maintenance.js"
+        },
+        "./rows/skill-health": {
+          "types": "./lib/types/rows/skill-health.d.ts",
+          "default": "./lib/rows/skill-health.js"
+        },
+        "./rows/skill-search": {
+          "types": "./lib/types/rows/skill-search.d.ts",
+          "default": "./lib/rows/skill-search.js"
+        },
+        "./rows/skill-authoring": {
+          "types": "./lib/types/rows/skill-authoring.d.ts",
+          "default": "./lib/rows/skill-authoring.js"
+        },
+        "./rows/evolution-approval": {
+          "types": "./lib/types/rows/evolution-approval.d.ts",
+          "default": "./lib/rows/evolution-approval.js"
+        }
+      },
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.70.1.tgz",
+      "_integrity": "sha512-FLW7tS84gSY/d09m03puxcP0HJ+jD4zoU1E/nuZWG17/7+h/SV2DRCZmvR4Sc/8etwGrdsjZ+Uaw4GvLYAqXzg==",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/evolution"
+      },
+      "_npmVersion": "12.0.2",
+      "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+      "directories": {},
+      "_nodeVersion": "26.4.0",
+      "dependencies": {
+        "yaml": "^2.4.2",
+        "minisearch": "^7.2.0",
+        "@deepseek-ai/dsh-error": "0.3.0-rc.2",
+        "@deepseek-ai/schemastery": "^3.20.0",
+        "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.2"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "typescript": "^6.0.3"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.70.1_1797400905783_0.613099074681357",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.71.0": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.71.0",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.71.0",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "bin": {
+        "evolve-migrate": "lib/migrate.js"
+      },
+      "dsh": {
+        "client": {
+          "inject": [
+            "@deepseek-ai/dsh-client-ui-sidebar",
+            "@deepseek-ai/dsh-client-ui-layout",
+            "@deepseek-ai/dsh-client-locale",
+            "@deepseek-ai/dsh-client-ui-renderer",
+            "@deepseek-ai/dsh-api-session-controller"
+          ],
+          "platform": "web"
+        }
+      },
+      "dist": {
+        "shasum": "bd3c5fd55e4799e366ec92a597900a8f426fd964",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.71.0.tgz",
+        "fileCount": 261,
+        "integrity": "sha512-H+juRZjnF1AkL2HxV0Ik4P3moFGX17kXqs84OQuLq5ilInp5BV0sXvWSzxTClXcaJFuKCCh4Q5oQAFMccLTnnQ==",
+        "signatures": [
+          {
+            "sig": "MEUCIGOVmwZVNMxIWRSEbO/Yl0na728hP/Ozeij5ckAOSWhGAiEAyigOrRGiR/c2RZ7DhWP+nMLALn+htxkGIpDy4T+0cAM=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "sig": "MEUCIQDCf+qPY6wDvtyulebjIdODDV38IwjmZMzsXWgGW90lZQIgLgMvWciA6+FOMXNcLpjpT5en3xBvC8olJvOH1TxMrNU=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.71.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 3486424
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.71.0.tgz",
+      "types": "lib/types/index.d.ts",
+      "engines": {
+        "dsh": "0.3.0-rc.2",
+        "node": "^24.22.3 || >=26.4.0"
+      },
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./client": {
+          "types": "./lib/types/client/index.d.ts",
+          "default": "./lib/client.js"
+        },
+        "./migrate": {
+          "types": "./lib/types/migrate.d.ts",
+          "default": "./lib/migrate.js"
+        },
+        "./runtime": {
+          "types": "./lib/types/runtime.d.ts",
+          "default": "./lib/runtime.js"
+        },
+        "./migrate-e2": {
+          "types": "./lib/types/migrate/e2-cli.d.ts",
+          "default": "./lib/migrate/e2-cli.js"
+        },
+        "./rows/merge": {
+          "types": "./lib/types/rows/merge.d.ts",
+          "default": "./lib/rows/merge.js"
+        },
+        "./rows/memory": {
+          "types": "./lib/types/rows/memory.d.ts",
+          "default": "./lib/rows/memory.js"
+        },
+        "./rows/review": {
+          "types": "./lib/types/rows/review.d.ts",
+          "default": "./lib/rows/review.js"
+        },
+        "./rows/skills": {
+          "types": "./lib/types/rows/skills.d.ts",
+          "default": "./lib/rows/skills.js"
+        },
+        "./package.json": "./package.json",
+        "./rows/curator": {
+          "types": "./lib/types/rows/curator.d.ts",
+          "default": "./lib/rows/curator.js"
+        },
+        "./locale/*.json": "./locale/*.json",
+        "./rows/maintenance": {
+          "types": "./lib/types/rows/maintenance.d.ts",
+          "default": "./lib/rows/maintenance.js"
+        },
+        "./rows/skill-health": {
+          "types": "./lib/types/rows/skill-health.d.ts",
+          "default": "./lib/rows/skill-health.js"
+        },
+        "./rows/skill-search": {
+          "types": "./lib/types/rows/skill-search.d.ts",
+          "default": "./lib/rows/skill-search.js"
+        },
+        "./rows/skill-authoring": {
+          "types": "./lib/types/rows/skill-authoring.d.ts",
+          "default": "./lib/rows/skill-authoring.js"
+        },
+        "./rows/evolution-approval": {
+          "types": "./lib/types/rows/evolution-approval.d.ts",
+          "default": "./lib/rows/evolution-approval.js"
+        }
+      },
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.71.0.tgz",
+      "_integrity": "sha512-H+juRZjnF1AkL2HxV0Ik4P3moFGX17kXqs84OQuLq5ilInp5BV0sXvWSzxTClXcaJFuKCCh4Q5oQAFMccLTnnQ==",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/evolution"
+      },
+      "_npmVersion": "12.0.2",
+      "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+      "directories": {},
+      "_nodeVersion": "26.4.0",
+      "dependencies": {
+        "yaml": "^2.4.2",
+        "minisearch": "^7.2.0",
+        "@deepseek-ai/dsh-error": "0.3.0-rc.2",
+        "@deepseek-ai/schemastery": "^3.20.0",
+        "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.2"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "typescript": "^6.0.3"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.71.0_1797611766777_0.5758742692081622",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.71.1": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.71.1",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.71.1",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "bin": {
+        "evolve-migrate": "lib/migrate.js"
+      },
+      "dsh": {
+        "client": {
+          "inject": [
+            "@deepseek-ai/dsh-client-ui-sidebar",
+            "@deepseek-ai/dsh-client-ui-layout",
+            "@deepseek-ai/dsh-client-locale",
+            "@deepseek-ai/dsh-client-ui-renderer",
+            "@deepseek-ai/dsh-api-session-controller"
+          ],
+          "platform": "web"
+        }
+      },
+      "dist": {
+        "shasum": "28b58d0d5ffec3e187265c27f621e38ae0308e4a",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.71.1.tgz",
+        "fileCount": 261,
+        "integrity": "sha512-jmgUVH4uD5L5e1VxduaIEde5SM6tdRoq1Cy/eIPcbRz4KDYFLCtkgh/V4Xzqj/ZATE5sOzE7aHRQOVvpJ7vL1w==",
+        "signatures": [
+          {
+            "sig": "MEYCIQDBxTvh6IzfRJiJy8dqWEXy6wDu4dmhOWx3ubp52DCz9wIhAIWLmtUkerut0wk5gayqvSP21eWqqax3ApexSIaVRpQz",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "sig": "MEYCIQCEOBADIRnTkLry9BsVtopJdkOH8zDavSAEXwpJRPhfagIhAIGk0TTRKxFWfRAJS9bMz7OsXW7A4+NY2/SWb1JwnKxO",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.71.1",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 3491414
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.71.1.tgz",
+      "types": "lib/types/index.d.ts",
+      "engines": {
+        "dsh": "0.3.0-rc.2",
+        "node": "^24.22.3 || >=26.4.0"
+      },
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./client": {
+          "types": "./lib/types/client/index.d.ts",
+          "default": "./lib/client.js"
+        },
+        "./migrate": {
+          "types": "./lib/types/migrate.d.ts",
+          "default": "./lib/migrate.js"
+        },
+        "./runtime": {
+          "types": "./lib/types/runtime.d.ts",
+          "default": "./lib/runtime.js"
+        },
+        "./migrate-e2": {
+          "types": "./lib/types/migrate/e2-cli.d.ts",
+          "default": "./lib/migrate/e2-cli.js"
+        },
+        "./rows/merge": {
+          "types": "./lib/types/rows/merge.d.ts",
+          "default": "./lib/rows/merge.js"
+        },
+        "./rows/memory": {
+          "types": "./lib/types/rows/memory.d.ts",
+          "default": "./lib/rows/memory.js"
+        },
+        "./rows/review": {
+          "types": "./lib/types/rows/review.d.ts",
+          "default": "./lib/rows/review.js"
+        },
+        "./rows/skills": {
+          "types": "./lib/types/rows/skills.d.ts",
+          "default": "./lib/rows/skills.js"
+        },
+        "./package.json": "./package.json",
+        "./rows/curator": {
+          "types": "./lib/types/rows/curator.d.ts",
+          "default": "./lib/rows/curator.js"
+        },
+        "./locale/*.json": "./locale/*.json",
+        "./rows/maintenance": {
+          "types": "./lib/types/rows/maintenance.d.ts",
+          "default": "./lib/rows/maintenance.js"
+        },
+        "./rows/skill-health": {
+          "types": "./lib/types/rows/skill-health.d.ts",
+          "default": "./lib/rows/skill-health.js"
+        },
+        "./rows/skill-search": {
+          "types": "./lib/types/rows/skill-search.d.ts",
+          "default": "./lib/rows/skill-search.js"
+        },
+        "./rows/skill-authoring": {
+          "types": "./lib/types/rows/skill-authoring.d.ts",
+          "default": "./lib/rows/skill-authoring.js"
+        },
+        "./rows/evolution-approval": {
+          "types": "./lib/types/rows/evolution-approval.d.ts",
+          "default": "./lib/rows/evolution-approval.js"
+        }
+      },
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.71.1.tgz",
+      "_integrity": "sha512-jmgUVH4uD5L5e1VxduaIEde5SM6tdRoq1Cy/eIPcbRz4KDYFLCtkgh/V4Xzqj/ZATE5sOzE7aHRQOVvpJ7vL1w==",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/evolution"
+      },
+      "_npmVersion": "12.0.2",
+      "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+      "directories": {},
+      "_nodeVersion": "26.4.0",
+      "dependencies": {
+        "yaml": "^2.4.2",
+        "minisearch": "^7.2.0",
+        "@deepseek-ai/dsh-error": "0.3.0-rc.2",
+        "@deepseek-ai/schemastery": "^3.20.0",
+        "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.2"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "typescript": "^6.0.3"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.71.1_1797616606322_0.1912875708705899",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.72.0": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.72.0",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.72.0",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "bin": {
+        "evolve-migrate": "lib/migrate.js"
+      },
+      "dsh": {
+        "client": {
+          "inject": [
+            "@deepseek-ai/dsh-client-ui-sidebar",
+            "@deepseek-ai/dsh-client-ui-layout",
+            "@deepseek-ai/dsh-client-locale",
+            "@deepseek-ai/dsh-client-ui-renderer",
+            "@deepseek-ai/dsh-api-session-controller"
+          ],
+          "platform": "web"
+        }
+      },
+      "dist": {
+        "shasum": "343089ac689db2d5a135b111f82845b858334aeb",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.72.0.tgz",
+        "fileCount": 273,
+        "integrity": "sha512-VvxKqYiH6xfKYWpyifKm7eGwrRkMgDhq9KtPyVs6JPyr6uCm9C5mE//Dc50b9bHdcTZFOWC1Ir1ruBMTMrVbvw==",
+        "signatures": [
+          {
+            "sig": "MEUCIQDSD1LhoPD6EjHUpy6z2XjqiN1Y/D0476+6hE3xxLIDmwIgcxZD9Hb6PNt/xKKh+w6/7KXxm8eBetZ3ZCBXp0Za8ZY=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "sig": "MEQCIELQC9+UbOOkr+u2qY+Gtpj1Ds4FZ0QZ9Z3X1XdtxuBpAiAO996gzq1NZZ4glo1XFSzKIP98KM5s3oQOByhMGRCfHg==",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.72.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 3563095
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.72.0.tgz",
+      "types": "lib/types/index.d.ts",
+      "engines": {
+        "dsh": "0.3.0-rc.2",
+        "node": "^24.22.3 || >=26.4.0"
+      },
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./client": {
+          "types": "./lib/types/client/index.d.ts",
+          "default": "./lib/client.js"
+        },
+        "./migrate": {
+          "types": "./lib/types/migrate.d.ts",
+          "default": "./lib/migrate.js"
+        },
+        "./runtime": {
+          "types": "./lib/types/runtime.d.ts",
+          "default": "./lib/runtime.js"
+        },
+        "./migrate-e2": {
+          "types": "./lib/types/migrate/e2-cli.d.ts",
+          "default": "./lib/migrate/e2-cli.js"
+        },
+        "./rows/merge": {
+          "types": "./lib/types/rows/merge.d.ts",
+          "default": "./lib/rows/merge.js"
+        },
+        "./rows/memory": {
+          "types": "./lib/types/rows/memory.d.ts",
+          "default": "./lib/rows/memory.js"
+        },
+        "./rows/review": {
+          "types": "./lib/types/rows/review.d.ts",
+          "default": "./lib/rows/review.js"
+        },
+        "./rows/skills": {
+          "types": "./lib/types/rows/skills.d.ts",
+          "default": "./lib/rows/skills.js"
+        },
+        "./package.json": "./package.json",
+        "./rows/curator": {
+          "types": "./lib/types/rows/curator.d.ts",
+          "default": "./lib/rows/curator.js"
+        },
+        "./locale/*.json": "./locale/*.json",
+        "./rows/maintenance": {
+          "types": "./lib/types/rows/maintenance.d.ts",
+          "default": "./lib/rows/maintenance.js"
+        },
+        "./rows/skill-health": {
+          "types": "./lib/types/rows/skill-health.d.ts",
+          "default": "./lib/rows/skill-health.js"
+        },
+        "./rows/skill-search": {
+          "types": "./lib/types/rows/skill-search.d.ts",
+          "default": "./lib/rows/skill-search.js"
+        },
+        "./rows/skill-authoring": {
+          "types": "./lib/types/rows/skill-authoring.d.ts",
+          "default": "./lib/rows/skill-authoring.js"
+        },
+        "./rows/evolution-approval": {
+          "types": "./lib/types/rows/evolution-approval.d.ts",
+          "default": "./lib/rows/evolution-approval.js"
+        }
+      },
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.72.0.tgz",
+      "_integrity": "sha512-VvxKqYiH6xfKYWpyifKm7eGwrRkMgDhq9KtPyVs6JPyr6uCm9C5mE//Dc50b9bHdcTZFOWC1Ir1ruBMTMrVbvw==",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/evolution"
+      },
+      "_npmVersion": "12.0.2",
+      "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+      "directories": {},
+      "_nodeVersion": "26.4.0",
+      "dependencies": {
+        "yaml": "^2.4.2",
+        "minisearch": "^7.2.0",
+        "@deepseek-ai/dsh-error": "0.3.0-rc.2",
+        "@deepseek-ai/schemastery": "^3.20.0",
+        "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.2"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "typescript": "^6.0.3",
+        "@deepseek-ai/cordis": "^4.2.0"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.72.0_1797765441612_0.7817524415367367",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.72.1": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.72.1",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.72.1",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "bin": {
+        "evolve-migrate": "lib/migrate.js"
+      },
+      "dsh": {
+        "client": {
+          "inject": [
+            "@deepseek-ai/dsh-client-ui-sidebar",
+            "@deepseek-ai/dsh-client-ui-layout",
+            "@deepseek-ai/dsh-client-locale",
+            "@deepseek-ai/dsh-client-ui-renderer",
+            "@deepseek-ai/dsh-api-session-controller"
+          ],
+          "platform": "web"
+        }
+      },
+      "dist": {
+        "shasum": "33a2d9b788020c932f22bcc59dd4979a7bb04326",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.72.1.tgz",
+        "fileCount": 274,
+        "integrity": "sha512-vfMpyEyiYoTWOBk8tIrqF3bcQ4HNZN7/S8CJAYD7+QETLZ9/wMMGCToyauE+cEVTTCs/h8/S696kOM2IuWzJ2w==",
+        "signatures": [
+          {
+            "sig": "MEUCIQCYpva3Bv0AJOrtsGlI2bdjuetzkIrxNaqsGqWUnKWw9AIgJ+HIdRxpq+dRoUvktuetbsdmVxTdtv804KlCl8zjwKI=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "sig": "MEQCIDD70OOoH0/+eNiTJG4aN7PZ8NHuOBd7oDyAYrnzBoFGAiBfQoXJwlFyw7bfK2KksKm1th/SgqpqaEQqE+mVHaOKXg==",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.72.1",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 3583419
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.72.1.tgz",
+      "types": "lib/types/index.d.ts",
+      "engines": {
+        "dsh": "0.3.0-rc.2",
+        "node": "^24.22.3 || >=26.4.0"
+      },
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./client": {
+          "types": "./lib/types/client/index.d.ts",
+          "default": "./lib/client.js"
+        },
+        "./migrate": {
+          "types": "./lib/types/migrate.d.ts",
+          "default": "./lib/migrate.js"
+        },
+        "./runtime": {
+          "types": "./lib/types/runtime.d.ts",
+          "default": "./lib/runtime.js"
+        },
+        "./migrate-e2": {
+          "types": "./lib/types/migrate/e2-cli.d.ts",
+          "default": "./lib/migrate/e2-cli.js"
+        },
+        "./rows/merge": {
+          "types": "./lib/types/rows/merge.d.ts",
+          "default": "./lib/rows/merge.js"
+        },
+        "./rows/memory": {
+          "types": "./lib/types/rows/memory.d.ts",
+          "default": "./lib/rows/memory.js"
+        },
+        "./rows/review": {
+          "types": "./lib/types/rows/review.d.ts",
+          "default": "./lib/rows/review.js"
+        },
+        "./rows/skills": {
+          "types": "./lib/types/rows/skills.d.ts",
+          "default": "./lib/rows/skills.js"
+        },
+        "./package.json": "./package.json",
+        "./rows/curator": {
+          "types": "./lib/types/rows/curator.d.ts",
+          "default": "./lib/rows/curator.js"
+        },
+        "./locale/*.json": "./locale/*.json",
+        "./rows/maintenance": {
+          "types": "./lib/types/rows/maintenance.d.ts",
+          "default": "./lib/rows/maintenance.js"
+        },
+        "./rows/skill-health": {
+          "types": "./lib/types/rows/skill-health.d.ts",
+          "default": "./lib/rows/skill-health.js"
+        },
+        "./rows/skill-search": {
+          "types": "./lib/types/rows/skill-search.d.ts",
+          "default": "./lib/rows/skill-search.js"
+        },
+        "./rows/skill-authoring": {
+          "types": "./lib/types/rows/skill-authoring.d.ts",
+          "default": "./lib/rows/skill-authoring.js"
+        },
+        "./rows/evolution-approval": {
+          "types": "./lib/types/rows/evolution-approval.d.ts",
+          "default": "./lib/rows/evolution-approval.js"
+        }
+      },
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.72.1.tgz",
+      "_integrity": "sha512-vfMpyEyiYoTWOBk8tIrqF3bcQ4HNZN7/S8CJAYD7+QETLZ9/wMMGCToyauE+cEVTTCs/h8/S696kOM2IuWzJ2w==",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/evolution"
+      },
+      "_npmVersion": "12.0.2",
+      "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+      "directories": {},
+      "_nodeVersion": "26.4.0",
+      "dependencies": {
+        "yaml": "^2.4.2",
+        "minisearch": "^7.2.0",
+        "@deepseek-ai/dsh-error": "0.3.0-rc.2",
+        "@deepseek-ai/schemastery": "^3.20.0",
+        "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.2"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "typescript": "^6.0.3",
+        "@deepseek-ai/cordis": "^4.2.0"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.72.1_1797772313282_0.7571947691616475",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.72.2": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.72.2",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.72.2",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "bin": {
+        "evolve-migrate": "lib/migrate.js"
+      },
+      "dsh": {
+        "client": {
+          "inject": [
+            "@deepseek-ai/dsh-client-ui-sidebar",
+            "@deepseek-ai/dsh-client-ui-layout",
+            "@deepseek-ai/dsh-client-locale",
+            "@deepseek-ai/dsh-client-ui-renderer",
+            "@deepseek-ai/dsh-api-session-controller"
+          ],
+          "platform": "web"
+        }
+      },
+      "dist": {
+        "shasum": "4b8bddafac213dba94f93c947ea7520220f8ac78",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.72.2.tgz",
+        "fileCount": 274,
+        "integrity": "sha512-0LxsPmfo1+G+wJ3lkkUzWz5RP8u5C1Rdo5LQDL98yWX/LDm7ELYVuv+Q5hhIptY1HdWC2X/WqrUC5So1MGyuRg==",
+        "signatures": [
+          {
+            "sig": "MEUCIEN9Ea1EyqzPavrzOFf3gZduFk702oXViXvkXUDQrEe+AiEAyTGc3mAe1/1hg1Vovs9uyGiCB06q4WbRz/1KC8bVXw4=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "sig": "MEQCIFLu6FbTUicLSkVS+0WZF87fzKjCD2WJoosnJdz0V7B+AiB6TOMebBEeQGPMZIOCJ4jgrkEEnbtdGVceI+qlnbg3/w==",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.72.2",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 3608914
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.72.2.tgz",
+      "types": "lib/types/index.d.ts",
+      "engines": {
+        "dsh": "0.3.0-rc.2",
+        "node": "^24.22.3 || >=26.4.0"
+      },
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./client": {
+          "types": "./lib/types/client/index.d.ts",
+          "default": "./lib/client.js"
+        },
+        "./migrate": {
+          "types": "./lib/types/migrate.d.ts",
+          "default": "./lib/migrate.js"
+        },
+        "./runtime": {
+          "types": "./lib/types/runtime.d.ts",
+          "default": "./lib/runtime.js"
+        },
+        "./migrate-e2": {
+          "types": "./lib/types/migrate/e2-cli.d.ts",
+          "default": "./lib/migrate/e2-cli.js"
+        },
+        "./rows/merge": {
+          "types": "./lib/types/rows/merge.d.ts",
+          "default": "./lib/rows/merge.js"
+        },
+        "./rows/memory": {
+          "types": "./lib/types/rows/memory.d.ts",
+          "default": "./lib/rows/memory.js"
+        },
+        "./rows/review": {
+          "types": "./lib/types/rows/review.d.ts",
+          "default": "./lib/rows/review.js"
+        },
+        "./rows/skills": {
+          "types": "./lib/types/rows/skills.d.ts",
+          "default": "./lib/rows/skills.js"
+        },
+        "./package.json": "./package.json",
+        "./rows/curator": {
+          "types": "./lib/types/rows/curator.d.ts",
+          "default": "./lib/rows/curator.js"
+        },
+        "./locale/*.json": "./locale/*.json",
+        "./rows/maintenance": {
+          "types": "./lib/types/rows/maintenance.d.ts",
+          "default": "./lib/rows/maintenance.js"
+        },
+        "./rows/skill-health": {
+          "types": "./lib/types/rows/skill-health.d.ts",
+          "default": "./lib/rows/skill-health.js"
+        },
+        "./rows/skill-search": {
+          "types": "./lib/types/rows/skill-search.d.ts",
+          "default": "./lib/rows/skill-search.js"
+        },
+        "./rows/skill-authoring": {
+          "types": "./lib/types/rows/skill-authoring.d.ts",
+          "default": "./lib/rows/skill-authoring.js"
+        },
+        "./rows/evolution-approval": {
+          "types": "./lib/types/rows/evolution-approval.d.ts",
+          "default": "./lib/rows/evolution-approval.js"
+        }
+      },
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.72.2.tgz",
+      "_integrity": "sha512-0LxsPmfo1+G+wJ3lkkUzWz5RP8u5C1Rdo5LQDL98yWX/LDm7ELYVuv+Q5hhIptY1HdWC2X/WqrUC5So1MGyuRg==",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/evolution"
+      },
+      "_npmVersion": "12.0.2",
+      "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+      "directories": {},
+      "_nodeVersion": "26.4.0",
+      "dependencies": {
+        "yaml": "^2.4.2",
+        "minisearch": "^7.2.0",
+        "@deepseek-ai/dsh-error": "0.3.0-rc.2",
+        "@deepseek-ai/schemastery": "^3.20.0",
+        "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.2"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "typescript": "^6.0.3",
+        "@deepseek-ai/cordis": "^4.2.0"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.72.2_1797777724983_0.5326153832361847",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.73.0": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.73.0",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.73.0",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "bin": {
+        "evolve-migrate": "lib/migrate.js"
+      },
+      "dsh": {
+        "client": {
+          "inject": [
+            "@deepseek-ai/dsh-client-ui-sidebar",
+            "@deepseek-ai/dsh-client-ui-layout",
+            "@deepseek-ai/dsh-client-locale",
+            "@deepseek-ai/dsh-client-ui-renderer",
+            "@deepseek-ai/dsh-api-session-controller"
+          ],
+          "platform": "web"
+        }
+      },
+      "dist": {
+        "shasum": "fe84b26f61fc280b30fcf080423f471fec62d0db",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.73.0.tgz",
+        "fileCount": 274,
+        "integrity": "sha512-6Cilgr0pRVaqEuVnoyfI36YWkyoPUvac1uwUS/BKuBcuihf3kiSAy7Dri1VZddBtSt/DObGzFh+bqIS1SCo5Nw==",
+        "signatures": [
+          {
+            "sig": "MEUCIQCOKvdzw6ypLDyox/wWw7qEkUl+zNdzGUSufOuyP6Ag6QIgGUK2bIOpq5y2V4fZ6JuBgkHhTMu/Vp0biDF1UPjVpdg=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "sig": "MEUCIQCg/kMhFx9beXrBY/HG81evz01ghJP7YuHLSHkKezpukQIgVMNP6XeTTrz4hRt/TMpHHlP9JqYefyIWIIa6VJR6mks=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.73.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 3608967
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.73.0.tgz",
+      "types": "lib/types/index.d.ts",
+      "engines": {
+        "dsh": "0.3.0-rc.4",
+        "node": "^24.22.3 || >=26.13.1"
+      },
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./client": {
+          "types": "./lib/types/client/index.d.ts",
+          "default": "./lib/client.js"
+        },
+        "./migrate": {
+          "types": "./lib/types/migrate.d.ts",
+          "default": "./lib/migrate.js"
+        },
+        "./runtime": {
+          "types": "./lib/types/runtime.d.ts",
+          "default": "./lib/runtime.js"
+        },
+        "./migrate-e2": {
+          "types": "./lib/types/migrate/e2-cli.d.ts",
+          "default": "./lib/migrate/e2-cli.js"
+        },
+        "./rows/merge": {
+          "types": "./lib/types/rows/merge.d.ts",
+          "default": "./lib/rows/merge.js"
+        },
+        "./rows/memory": {
+          "types": "./lib/types/rows/memory.d.ts",
+          "default": "./lib/rows/memory.js"
+        },
+        "./rows/review": {
+          "types": "./lib/types/rows/review.d.ts",
+          "default": "./lib/rows/review.js"
+        },
+        "./rows/skills": {
+          "types": "./lib/types/rows/skills.d.ts",
+          "default": "./lib/rows/skills.js"
+        },
+        "./package.json": "./package.json",
+        "./rows/curator": {
+          "types": "./lib/types/rows/curator.d.ts",
+          "default": "./lib/rows/curator.js"
+        },
+        "./locale/*.json": "./locale/*.json",
+        "./rows/maintenance": {
+          "types": "./lib/types/rows/maintenance.d.ts",
+          "default": "./lib/rows/maintenance.js"
+        },
+        "./rows/skill-health": {
+          "types": "./lib/types/rows/skill-health.d.ts",
+          "default": "./lib/rows/skill-health.js"
+        },
+        "./rows/skill-search": {
+          "types": "./lib/types/rows/skill-search.d.ts",
+          "default": "./lib/rows/skill-search.js"
+        },
+        "./rows/skill-authoring": {
+          "types": "./lib/types/rows/skill-authoring.d.ts",
+          "default": "./lib/rows/skill-authoring.js"
+        },
+        "./rows/evolution-approval": {
+          "types": "./lib/types/rows/evolution-approval.d.ts",
+          "default": "./lib/rows/evolution-approval.js"
+        }
+      },
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.73.0.tgz",
+      "_integrity": "sha512-6Cilgr0pRVaqEuVnoyfI36YWkyoPUvac1uwUS/BKuBcuihf3kiSAy7Dri1VZddBtSt/DObGzFh+bqIS1SCo5Nw==",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/evolution"
+      },
+      "_npmVersion": "12.0.2",
+      "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+      "directories": {},
+      "_nodeVersion": "26.13.1",
+      "dependencies": {
+        "yaml": "^2.4.2",
+        "minisearch": "^7.2.0",
+        "@deepseek-ai/dsh-error": "0.3.0-rc.4",
+        "@deepseek-ai/schemastery": "^3.20.1",
+        "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.4"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "typescript": "^6.0.3",
+        "@deepseek-ai/cordis": "^4.2.1"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.73.0_1797820613417_0.45386217326497713",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.74.0": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.74.0",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.74.0",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "bin": {
+        "evolve-migrate": "lib/migrate.js"
+      },
+      "dsh": {
+        "client": {
+          "inject": [
+            "@deepseek-ai/dsh-client-ui-sidebar",
+            "@deepseek-ai/dsh-client-ui-layout",
+            "@deepseek-ai/dsh-client-locale",
+            "@deepseek-ai/dsh-client-ui-renderer",
+            "@deepseek-ai/dsh-api-session-controller"
+          ],
+          "platform": "web"
+        }
+      },
+      "dist": {
+        "shasum": "7b5ecb0ea1fb3f1319c0516a0600ecaeed2c1d69",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.74.0.tgz",
+        "fileCount": 310,
+        "integrity": "sha512-wJccH30betakCgGyqcGr3+9iVuUwrRU/ISm1P7GbJtvy5Zb+pzHZ3jhwHUsttBOKU11Ys5QQtBn2oJ7Skq3RHg==",
+        "signatures": [
+          {
+            "sig": "MEUCIQDs9lLRqcdegUGJxk7lAwfK4JULGrtd5w710AwQToufTQIgbIMjmu54D9j6cUJlJUDWfaHHT3lhzyxdRetskQ+RPRE=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "sig": "MEYCIQCnxu0OJ7GjBeRL+akbjaDIIOhxgxcj6I4esregZ2Y4GAIhAIPlUQMvUyQJim7pxNeUAc3tsBUGujKeaxOfLZTsuJWK",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.74.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 2942413
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.74.0.tgz",
+      "types": "lib/types/index.d.ts",
+      "engines": {
+        "dsh": "0.3.0-rc.4",
+        "node": "^24.22.3 || >=26.13.1"
+      },
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./client": {
+          "types": "./lib/types/client/index.d.ts",
+          "default": "./lib/client.js"
+        },
+        "./migrate": {
+          "types": "./lib/types/migrate.d.ts",
+          "default": "./lib/migrate.js"
+        },
+        "./runtime": {
+          "types": "./lib/types/runtime.d.ts",
+          "default": "./lib/runtime.js"
+        },
+        "./migrate-e2": {
+          "types": "./lib/types/migrate/e2-cli.d.ts",
+          "default": "./lib/migrate/e2-cli.js"
+        },
+        "./rows/merge": {
+          "types": "./lib/types/rows/merge.d.ts",
+          "default": "./lib/rows/merge.js"
+        },
+        "./rows/memory": {
+          "types": "./lib/types/rows/memory.d.ts",
+          "default": "./lib/rows/memory.js"
+        },
+        "./rows/review": {
+          "types": "./lib/types/rows/review.d.ts",
+          "default": "./lib/rows/review.js"
+        },
+        "./rows/skills": {
+          "types": "./lib/types/rows/skills.d.ts",
+          "default": "./lib/rows/skills.js"
+        },
+        "./package.json": "./package.json",
+        "./rows/curator": {
+          "types": "./lib/types/rows/curator.d.ts",
+          "default": "./lib/rows/curator.js"
+        },
+        "./locale/*.json": "./locale/*.json",
+        "./rows/maintenance": {
+          "types": "./lib/types/rows/maintenance.d.ts",
+          "default": "./lib/rows/maintenance.js"
+        },
+        "./rows/skill-health": {
+          "types": "./lib/types/rows/skill-health.d.ts",
+          "default": "./lib/rows/skill-health.js"
+        },
+        "./rows/skill-search": {
+          "types": "./lib/types/rows/skill-search.d.ts",
+          "default": "./lib/rows/skill-search.js"
+        },
+        "./rows/skill-authoring": {
+          "types": "./lib/types/rows/skill-authoring.d.ts",
+          "default": "./lib/rows/skill-authoring.js"
+        },
+        "./rows/evolution-approval": {
+          "types": "./lib/types/rows/evolution-approval.d.ts",
+          "default": "./lib/rows/evolution-approval.js"
+        }
+      },
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.74.0.tgz",
+      "_integrity": "sha512-wJccH30betakCgGyqcGr3+9iVuUwrRU/ISm1P7GbJtvy5Zb+pzHZ3jhwHUsttBOKU11Ys5QQtBn2oJ7Skq3RHg==",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/evolution"
+      },
+      "_npmVersion": "12.0.2",
+      "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+      "directories": {},
+      "_nodeVersion": "26.13.1",
+      "dependencies": {
+        "yaml": "^2.4.2",
+        "minisearch": "^7.2.0",
+        "@deepseek-ai/dsh-error": "0.3.0-rc.4",
+        "@deepseek-ai/schemastery": "^3.20.1",
+        "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.4"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "typescript": "^6.0.3",
+        "@deepseek-ai/cordis": "^4.2.1"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.74.0_1797862985722_0.3763750892356865",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.75.0": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.75.0",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.75.0",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "bin": {
+        "evolve-migrate": "lib/migrate.js"
+      },
+      "dsh": {
+        "client": {
+          "inject": [
+            "@deepseek-ai/dsh-client-ui-sidebar",
+            "@deepseek-ai/dsh-client-ui-layout",
+            "@deepseek-ai/dsh-client-locale",
+            "@deepseek-ai/dsh-client-ui-renderer",
+            "@deepseek-ai/dsh-api-session-controller"
+          ],
+          "platform": "web"
+        }
+      },
+      "dist": {
+        "shasum": "e041a00b5e727e46a6b8433363a5dff4f63b8e75",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.75.0.tgz",
+        "fileCount": 313,
+        "integrity": "sha512-Qtavk2JAa8e5EKWgRuCrccQEUAmGr8Awr8QNLCgNGWyKeTS0RZ2SkxPZ36/QyAYgLfcnc3p1G5HrBlpCtoQnhA==",
+        "signatures": [
+          {
+            "sig": "MEYCIQCfgORaS7bFoOC6tt77QQqOy4daIST0cu3GFmAlbn7o0wIhAJ40QKudQNtbDSOLpQ96RC/gxZ77ZTuF3iu9BhJDFfw4",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "sig": "MEUCIQCfEaVAe2fscdoHxDx/mUY5shce+D7exJxnBBJlcPNwbgIgaPR35uGlPqSV/V20tjHfwgTGqkH5n+CM87SKsVHdI0s=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.75.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 2975840
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.75.0.tgz",
+      "types": "lib/types/index.d.ts",
+      "engines": {
+        "dsh": "0.3.0-rc.4",
+        "node": "^24.22.3 || >=26.13.1"
+      },
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./client": {
+          "types": "./lib/types/client/index.d.ts",
+          "default": "./lib/client.js"
+        },
+        "./migrate": {
+          "types": "./lib/types/migrate.d.ts",
+          "default": "./lib/migrate.js"
+        },
+        "./runtime": {
+          "types": "./lib/types/runtime.d.ts",
+          "default": "./lib/runtime.js"
+        },
+        "./migrate-e2": {
+          "types": "./lib/types/migrate/e2-cli.d.ts",
+          "default": "./lib/migrate/e2-cli.js"
+        },
+        "./rows/merge": {
+          "types": "./lib/types/rows/merge.d.ts",
+          "default": "./lib/rows/merge.js"
+        },
+        "./rows/memory": {
+          "types": "./lib/types/rows/memory.d.ts",
+          "default": "./lib/rows/memory.js"
+        },
+        "./rows/review": {
+          "types": "./lib/types/rows/review.d.ts",
+          "default": "./lib/rows/review.js"
+        },
+        "./rows/skills": {
+          "types": "./lib/types/rows/skills.d.ts",
+          "default": "./lib/rows/skills.js"
+        },
+        "./package.json": "./package.json",
+        "./rows/curator": {
+          "types": "./lib/types/rows/curator.d.ts",
+          "default": "./lib/rows/curator.js"
+        },
+        "./locale/*.json": "./locale/*.json",
+        "./rows/maintenance": {
+          "types": "./lib/types/rows/maintenance.d.ts",
+          "default": "./lib/rows/maintenance.js"
+        },
+        "./rows/skill-health": {
+          "types": "./lib/types/rows/skill-health.d.ts",
+          "default": "./lib/rows/skill-health.js"
+        },
+        "./rows/skill-search": {
+          "types": "./lib/types/rows/skill-search.d.ts",
+          "default": "./lib/rows/skill-search.js"
+        },
+        "./rows/skill-authoring": {
+          "types": "./lib/types/rows/skill-authoring.d.ts",
+          "default": "./lib/rows/skill-authoring.js"
+        },
+        "./rows/evolution-approval": {
+          "types": "./lib/types/rows/evolution-approval.d.ts",
+          "default": "./lib/rows/evolution-approval.js"
+        }
+      },
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.75.0.tgz",
+      "_integrity": "sha512-Qtavk2JAa8e5EKWgRuCrccQEUAmGr8Awr8QNLCgNGWyKeTS0RZ2SkxPZ36/QyAYgLfcnc3p1G5HrBlpCtoQnhA==",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/evolution"
+      },
+      "_npmVersion": "12.0.2",
+      "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+      "directories": {},
+      "_nodeVersion": "26.13.1",
+      "dependencies": {
+        "yaml": "^2.4.2",
+        "minisearch": "^7.2.0",
+        "@deepseek-ai/dsh-error": "0.3.0-rc.4",
+        "@deepseek-ai/schemastery": "^3.20.1",
+        "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.4"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "typescript": "^6.0.3",
+        "@deepseek-ai/cordis": "^4.2.1"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.75.0_1797907547033_0.4589279762417413",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.76.0": {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.76.0",
+      "license": "MIT",
+      "_id": "@lmzhen/dsh-evolution@0.76.0",
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "bin": {
+        "evolve-migrate": "lib/migrate.js"
+      },
+      "dsh": {
+        "client": {
+          "inject": [
+            "@deepseek-ai/dsh-client-ui-sidebar",
+            "@deepseek-ai/dsh-client-ui-layout",
+            "@deepseek-ai/dsh-client-locale",
+            "@deepseek-ai/dsh-client-ui-renderer",
+            "@deepseek-ai/dsh-api-session-controller"
+          ],
+          "platform": "web"
+        }
+      },
+      "dist": {
+        "shasum": "488e5ba5159aa4349b254f7d111bfd876b05525f",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.76.0.tgz",
+        "fileCount": 316,
+        "integrity": "sha512-3zfvusF0exv0UVP6cHFTjveglunYwMLkJ3MjG8oevQvsnOgpk+Dgvl+ECI5SuoqxKTa4U1apDUga5bNwtHLLmQ==",
+        "signatures": [
+          {
+            "sig": "MEYCIQDKpjAyzVYhaKZgcyPQUM41sDyfAEVNSpiDnIPeWuLJJgIhAKu9vYndKnQ/qJ/XeTi5p7vTt7Kg/jPVOQsLx+owZrTb",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "sig": "MEYCIQD+xjz15Tjyp4vsddAPAUf/bd7B6HyzwMH9wz9MiYfuLAIhALVEMhOyB13FgqRMyTtKnsCdt0Q51bHbBK7hMRwN5JTY",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.76.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 2993505
+      },
+      "main": "lib/index.js",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.76.0.tgz",
+      "types": "lib/types/index.d.ts",
+      "engines": {
+        "dsh": "0.3.0-rc.4",
+        "node": "^24.22.3 || >=26.13.1"
+      },
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./client": {
+          "types": "./lib/types/client/index.d.ts",
+          "default": "./lib/client.js"
+        },
+        "./migrate": {
+          "types": "./lib/types/migrate.d.ts",
+          "default": "./lib/migrate.js"
+        },
+        "./runtime": {
+          "types": "./lib/types/runtime.d.ts",
+          "default": "./lib/runtime.js"
+        },
+        "./migrate-e2": {
+          "types": "./lib/types/migrate/e2-cli.d.ts",
+          "default": "./lib/migrate/e2-cli.js"
+        },
+        "./rows/merge": {
+          "types": "./lib/types/rows/merge.d.ts",
+          "default": "./lib/rows/merge.js"
+        },
+        "./rows/memory": {
+          "types": "./lib/types/rows/memory.d.ts",
+          "default": "./lib/rows/memory.js"
+        },
+        "./rows/review": {
+          "types": "./lib/types/rows/review.d.ts",
+          "default": "./lib/rows/review.js"
+        },
+        "./rows/skills": {
+          "types": "./lib/types/rows/skills.d.ts",
+          "default": "./lib/rows/skills.js"
+        },
+        "./package.json": "./package.json",
+        "./rows/curator": {
+          "types": "./lib/types/rows/curator.d.ts",
+          "default": "./lib/rows/curator.js"
+        },
+        "./locale/*.json": "./locale/*.json",
+        "./rows/maintenance": {
+          "types": "./lib/types/rows/maintenance.d.ts",
+          "default": "./lib/rows/maintenance.js"
+        },
+        "./rows/skill-health": {
+          "types": "./lib/types/rows/skill-health.d.ts",
+          "default": "./lib/rows/skill-health.js"
+        },
+        "./rows/skill-search": {
+          "types": "./lib/types/rows/skill-search.d.ts",
+          "default": "./lib/rows/skill-search.js"
+        },
+        "./rows/skill-authoring": {
+          "types": "./lib/types/rows/skill-authoring.d.ts",
+          "default": "./lib/rows/skill-authoring.js"
+        },
+        "./rows/evolution-approval": {
+          "types": "./lib/types/rows/evolution-approval.d.ts",
+          "default": "./lib/rows/evolution-approval.js"
+        }
+      },
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.76.0.tgz",
+      "_integrity": "sha512-3zfvusF0exv0UVP6cHFTjveglunYwMLkJ3MjG8oevQvsnOgpk+Dgvl+ECI5SuoqxKTa4U1apDUga5bNwtHLLmQ==",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/evolution"
+      },
+      "_npmVersion": "12.0.2",
+      "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+      "directories": {},
+      "_nodeVersion": "26.13.1",
+      "dependencies": {
+        "yaml": "^2.4.2",
+        "minisearch": "^7.2.0",
+        "@deepseek-ai/dsh-error": "0.3.0-rc.4",
+        "@deepseek-ai/schemastery": "^3.20.1",
+        "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.4"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "typescript": "^6.0.3",
+        "@deepseek-ai/cordis": "^4.2.1"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/dsh-evolution_0.76.0_1798001134356_0.2381291473034961",
+        "host": "s3://npm-registry-packages-npm-production"
+      }
+    },
+    "0.77.0": {
+      "_id": "@lmzhen/dsh-evolution@0.77.0",
+      "bin": {
+        "evolve-migrate": "lib/migrate.js"
+      },
+      "dsh": {
+        "client": {
+          "inject": [
+            "@deepseek-ai/dsh-client-ui-sidebar",
+            "@deepseek-ai/dsh-client-ui-layout",
+            "@deepseek-ai/dsh-client-locale",
+            "@deepseek-ai/dsh-client-ui-renderer",
+            "@deepseek-ai/dsh-api-session-controller",
+            "@deepseek-ai/dsh-client-ui-primitives"
+          ],
+          "platform": "web"
+        }
+      },
+      "bugs": {
+        "url": "https://github.com/lmzhen/dsh-evolution/issues"
+      },
+      "dist": {
+        "shasum": "276635e33fea357c5cdc8ce45461ad445534632e",
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.77.0.tgz",
+        "fileCount": 329,
+        "integrity": "sha512-n48BmnYElCTImnfE42ZIp4NiwhvKtnXB/jh692cKyQ7P4qVth3o/tecgEPWXEgOOVO3Kp6pEO0Eaa83Kyob5Eg==",
+        "signatures": [
+          {
+            "sig": "MEUCIGFyVXSbIGlHUAXw42iE/cSMrgyWUZi3ZfpB/37I8LK3AiEAuv+Nt1ASpEkMXQTuQt+A3oJh5jeu5dAzfvgczc4MjVk=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+            "sig": "MEYCIQCBKj35o2TGUZYPCXMKHnrK8BKUQZSgs3Za8bXEso+lDQIhAJiOaJ114yShOJIJ9dMY726oMQNTfJGt1s2HW9aFTQG8"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.77.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 3133849
+      },
+      "main": "lib/index.js",
+      "name": "@lmzhen/dsh-evolution",
+      "type": "module",
+      "_from": "file:/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.77.0.tgz",
+      "types": "lib/types/index.d.ts",
+      "engines": {
+        "dsh": "0.3.0-rc.4",
+        "node": "^24.22.3 || >=26.13.1"
+      },
+      "exports": {
+        ".": {
+          "types": "./lib/types/index.d.ts",
+          "default": "./lib/index.js"
+        },
+        "./client": {
+          "types": "./lib/types/client/index.d.ts",
+          "default": "./lib/client.js"
+        },
+        "./migrate": {
+          "types": "./lib/types/migrate.d.ts",
+          "default": "./lib/migrate.js"
+        },
+        "./runtime": {
+          "types": "./lib/types/runtime.d.ts",
+          "default": "./lib/runtime.js"
+        },
+        "./migrate-e2": {
+          "types": "./lib/types/migrate/e2-cli.d.ts",
+          "default": "./lib/migrate/e2-cli.js"
+        },
+        "./rows/merge": {
+          "types": "./lib/types/rows/merge.d.ts",
+          "default": "./lib/rows/merge.js"
+        },
+        "./rows/memory": {
+          "types": "./lib/types/rows/memory.d.ts",
+          "default": "./lib/rows/memory.js"
+        },
+        "./rows/review": {
+          "types": "./lib/types/rows/review.d.ts",
+          "default": "./lib/rows/review.js"
+        },
+        "./rows/skills": {
+          "types": "./lib/types/rows/skills.d.ts",
+          "default": "./lib/rows/skills.js"
+        },
+        "./package.json": "./package.json",
+        "./rows/curator": {
+          "types": "./lib/types/rows/curator.d.ts",
+          "default": "./lib/rows/curator.js"
+        },
+        "./locale/*.json": "./locale/*.json",
+        "./rows/maintenance": {
+          "types": "./lib/types/rows/maintenance.d.ts",
+          "default": "./lib/rows/maintenance.js"
+        },
+        "./rows/skill-health": {
+          "types": "./lib/types/rows/skill-health.d.ts",
+          "default": "./lib/rows/skill-health.js"
+        },
+        "./rows/skill-search": {
+          "types": "./lib/types/rows/skill-search.d.ts",
+          "default": "./lib/rows/skill-search.js"
+        },
+        "./rows/skill-authoring": {
+          "types": "./lib/types/rows/skill-authoring.d.ts",
+          "default": "./lib/rows/skill-authoring.js"
+        },
+        "./rows/evolution-approval": {
+          "types": "./lib/types/rows/evolution-approval.d.ts",
+          "default": "./lib/rows/evolution-approval.js"
+        }
+      },
+      "license": "MIT",
+      "version": "0.77.0",
+      "_npmUser": {
+        "name": "GitHub Actions",
+        "email": "npm-oidc-no-reply@github.com",
+        "trustedPublisher": {
+          "id": "github",
+          "oidcConfigId": "0bd9e933-7069-4895-8ea2-e55aff6c3445"
+        }
+      },
+      "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+      "_resolved": "/home/runner/work/dsh-evolution/dsh-evolution/dist/lmzhen-dsh-evolution-0.77.0.tgz",
+      "_integrity": "sha512-n48BmnYElCTImnfE42ZIp4NiwhvKtnXB/jh692cKyQ7P4qVth3o/tecgEPWXEgOOVO3Kp6pEO0Eaa83Kyob5Eg==",
+      "repository": {
+        "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+        "type": "git",
+        "directory": "packages/evolution"
+      },
+      "_npmVersion": "12.0.2",
+      "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+      "directories": {},
+      "maintainers": [
+        {
+          "name": "lmzhen",
+          "email": "klxxsh34@gmail.com"
+        }
+      ],
+      "_nodeVersion": "26.13.1",
+      "dependencies": {
+        "yaml": "^2.4.2",
+        "minisearch": "^7.2.0",
+        "@deepseek-ai/dsh-error": "0.3.0-rc.4",
+        "@deepseek-ai/schemastery": "^3.20.1",
+        "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.4"
+      },
+      "publishConfig": {
+        "access": "public"
+      },
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "typescript": "^6.0.3",
+        "@deepseek-ai/cordis": "^4.2.1"
+      },
+      "_npmOperationalInternal": {
+        "host": "s3://npm-registry-packages-npm-production",
+        "tmp": "tmp/dsh-evolution_0.77.0_1798038543908_0.23795482754746689"
+      }
+    }
+  },
+  "time": {
+    "created": "2026-08-17T08:18:19.636Z",
+    "modified": "2026-12-23T15:09:04.333Z",
+    "0.1.0-rc.1": "2026-08-17T08:18:20.298Z",
+    "0.1.0-rc.2": "2026-08-19T13:17:46.068Z",
+    "0.1.0-rc.3": "2026-08-19T14:51:09.054Z",
+    "0.70.0": "2026-12-16T01:43:06.682Z",
+    "0.70.1": "2026-12-16T06:01:45.902Z",
+    "0.71.0": "2026-12-18T16:36:06.894Z",
+    "0.71.1": "2026-12-18T17:56:46.487Z",
+    "0.72.0": "2026-12-20T11:17:21.735Z",
+    "0.72.1": "2026-12-20T13:11:53.448Z",
+    "0.72.2": "2026-12-20T14:42:05.083Z",
+    "0.73.0": "2026-12-21T02:36:53.526Z",
+    "0.74.0": "2026-12-21T14:23:05.876Z",
+    "0.75.0": "2026-12-22T02:45:47.127Z",
+    "0.76.0": "2026-12-23T04:45:34.475Z",
+    "0.77.0": "2026-12-23T15:09:04.024Z"
+  },
+  "bugs": {
+    "url": "https://github.com/lmzhen/dsh-evolution/issues"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+  "repository": {
+    "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+    "type": "git",
+    "directory": "packages/evolution"
+  },
+  "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+  "maintainers": [
+    {
+      "name": "lmzhen",
+      "email": "klxxsh34@gmail.com"
+    }
+  ],
+  "readme": "# @lmzhen/dsh-evolution\n\nEvolution 1.0（架构代称）的运行时、行实现与工作台：在 DeepSeek Harness（DSH）里维护技能、记忆、复核、写入审批、技能合并、生命周期整理、维护扫描与健康诊断。\n\n> 当前包版本：0.77.0（原生适配 DSH `0.3.0-rc.4`；发布记录见 [docs/developer/release-runbook.md](../../docs/developer/release-runbook.md)）；旧 0.69.1 线已冻结。本包是 **3 包家族**的运行时核心，通常不单独安装，而是安装 `@lmzhen/dsh-evolution-all`（完整）或 `@lmzhen/dsh-evolution-host`（宿主自动化）。\n\n## 安装\n\nDSH profile 安装请优先从 npm 安装 bundle：\n\n```bash\ndsh plugin --profile web add @lmzhen/dsh-evolution-all\n# 或仅宿主自动化（二者互斥，先卸 all 再装 host）\ndsh plugin --profile web add @lmzhen/dsh-evolution-host\n```\n\n- `@lmzhen/dsh-evolution-all`：runtime + 10 个能力行 + 客户端工作台（12 装载行，1 个 bare root）。\n- `@lmzhen/dsh-evolution-host`：仅宿主自动化（8 装载行，不加载客户端；无工作台/设置面板）。\n- 本包 `@lmzhen/dsh-evolution`：runtime 与全部行模块、迁移 CLI（`lib/migrate.js`）。依赖 `@deepseek-ai/dsh-atomic-write`、`@deepseek-ai/dsh-error`、`@deepseek-ai/schemastery`、`minisearch`、`yaml`。\n\n要求：Node `^24.22.3 || >=26.13.1`；DSH 平台线 `0.3.0-rc.4`。\n\n## 能力\n\n- **技能**：`skill_manage` / `skill_search` 模型工具、工作台技能列表/详情/历史/恢复、支持文件、`/evolution skills health|refresh`。工作台正文与历史正文默认以平台 `MarkdownText` 预览、可切原文；版本差异默认“改动预览”（按自包含 Markdown 片段列出新增/修改/删除、位置、改动处与章节摘要；引用/脚注等整项按原样显示），可切“两版正文”上下堆叠两版正文或“原文”逐行差异；首版有可渲染正文时默认“整篇新增”，否则默认“原文”。显示上限、保守规则与已知限制见 `docs/features.md` 的“工作台与设置”一节及 `audits/skill-changes-preview/`（0.77.0；阅读与改动预览的已知限制见 `docs/features.md` 与 `audits/0.77.0/`）。\n- **记忆**：`memory` 模型工具（`memory` / `user` 两份）、工作台记忆查看/编辑；记忆经 systemPrompt 注入，不提供 `/evolution memory` 命令。\n- **复核与审批**：复核视图、写入策略、`/evolution pending|approve|reject`；审批开启时写入落待批 Proposal（`/graph edit` 等），支持 approve/reject/undo/stale 语义。\n- **合并**：`/evolution merge`、候选预筛与历史；`merge_stage` 模型工具已按 DCR-12 退役，`merge pair --target --mode` 经 live-session `merge.author` Job 生成待批 Proposal（无平台 subagent/会话返回 `NEEDS_LIVE_SESSION`，不伪造）。\n- **整理**：`/evolution curator run` 确定性运行（stale/归档/合并候选/报告）、`restore|consolidate` 命令、60s 自动 tick（受 enabled/autoStart/间隔/暂停门控）、平台 `llm` 接线后的 LLM 提名（无端口时 `NEEDS_LIVE_SESSION`）。\n- **维护与健康**：`/evolution maintain [--timeout=<ms> | --facts]`、`maintain status|report|handoff|cancel`、13 项健康信号与诊断视图；`maintenance_probe` 模型工具已按 DCR-12 退役，读能力由 `skill_manage inspect`/Diagnosis 承接。\n- **迁移**：`evolve-migrate plan|stage|verify|switch|rollback`（bin 入口为 `lib/migrate.js`）将旧 1.0 `home.db` 单向量导入 E2 Vault（根外备份/校验/切换/回滚）；旧 0.69 `migrate home`/`legacy-*` 已按 DCR-21 删除。\n\n## 数据与回滚\n\n- 状态：E2 Vault `state.db` + 物化内容树（技能/记忆/备份）；写路径单一：`Intent → ChangeSet → 授权 → Commit | PendingChange`。旧 1.0 `home.db` 只由离线迁移器读取。\n- 迁移先 `plan` 只读预检，再 `stage`（根外备份 + manifest）、`verify`、`switch --receipt`；需要回滚执行 `rollback --receipt`，receipt/备份篡改会拒绝。详见仓库 `docs/migration.md`。\n- 旧 0.69.1 旧迁移管线已删除；旧 1.0 数据请只通过 `evolve-migrate` 迁移。\n\n## 边界（诚实说明）\n\n- 已接线：`/evolution learn|review` live-agent 注入、review aux（平台 llm + 回合消息快照 + 父工具目录）、curator 自动 tick 与平台 llm 提名/restore/consolidate、merge pair 平台 llm 作者+AuxModel 二次复核+待批 Proposal、记忆自动注入、maintenance handoff 注入、approval.restage、offload/condense。仍未接：merge 独立 live-session Job 记录；未接时返回明确 typed 错误/说明，不会伪造。\n- 桌面端未做真机验收（按用户 2026-11-18 Web-only 口径 waived，见 DCR-G6-1）；Web 端已通过 fresh registry 真机验收。\n- 发布记录与门禁证据：仓库 `docs/developer/verification.md`、`docs/developer/release-runbook.md`；本轮发布证据在仓库审计台账（`full-code-audit-2026-12-15/40-round12-release-record.md`）。\n\n## 仓库与问题\n\n- 源码/文档：<https://github.com/lmzhen/dsh-evolution>\n- 问题反馈：<https://github.com/lmzhen/dsh-evolution/issues>\n\n## License\n\nMIT\n\n",
+  "readmeFilename": "README.md"
+}

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "version": "0.77.0",
+  "scope": "@lmzhen",
+  "platformLine": {
+    "version": "0.3.0-rc.4",
+    "floor": "0.3.0-rc.4",
+    "cohort": [
+      "0.3.0-rc.4"
+    ]
+  },
+  "publishOrder": [
+    "@lmzhen/dsh-evolution",
+    "@lmzhen/dsh-evolution-all",
+    "@lmzhen/dsh-evolution-host"
+  ],
+  "packages": [
+    {
+      "dir": "evolution",
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.77.0",
+      "tarball": "lmzhen-dsh-evolution-0.77.0.tgz",
+      "size": 837735,
+      "sha256": "b526394b5a0e97147d26d6e641050db1fe19ebd677796be93e285e1141883f39"
+    },
+    {
+      "dir": "evolution-all",
+      "name": "@lmzhen/dsh-evolution-all",
+      "version": "0.77.0",
+      "tarball": "lmzhen-dsh-evolution-all-0.77.0.tgz",
+      "size": 5186,
+      "sha256": "890a2ba912b6f48d55f422c82b80c10154ffe667d9c49c7e879733210fbd4136"
+    },
+    {
+      "dir": "evolution-host",
+      "name": "@lmzhen/dsh-evolution-host",
+      "version": "0.77.0",
+      "tarball": "lmzhen-dsh-evolution-host-0.77.0.tgz",
+      "size": 3998,
+      "sha256": "6d0913bf63b788141c7c62518fdb97b30e7154a89c117ea8dac63b72a540994e"
+    }
+  ],
+  "audit": {
+    "violations": 0
+  }
+}

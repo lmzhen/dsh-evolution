@@ -24,7 +24,7 @@ ws.addEventListener('message', (ev) => {
 })
 const send = (method, params = {}) => new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })) })
 const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error('eval failed: ' + JSON.stringify(r.exceptionDetails).slice(0, 300)); return r.result?.value }
-const closeModalIfAny = async () => { const info = await ev(`(()=>{const ds=[...document.querySelectorAll('[role="dialog"],[aria-modal="true"]')].filter(e=>e.offsetParent!==null); if(!ds.length) return {found:false}; const d=ds[0]; const btn=[...d.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'').length>0 || b.textContent.trim()==='' || b.textContent.trim()==='×'); if(btn){ btn.click(); return {found:true,clicked:true} } return {found:true,clicked:false} })()`); if (info.found) await sleep(400); return info.found }
+const closeModalIfAny = async () => { const info = await ev(`(()=>{const ds=[...document.querySelectorAll('[role="dialog"],[aria-modal="true"]')].filter(e=>e.offsetParent!==null); if(!ds.length) return {found:false}; const d=ds[0]; const btns=[...d.querySelectorAll('button')]; const btn=btns.find(b=>/知道了|开始使用|关闭|继续|好的|稍后|不再|确定|Got it|Close|Continue|OK/i.test(b.textContent.trim())) || btns.find(b=>(b.getAttribute('aria-label')||'').length>0 || b.textContent.trim()==='' || b.textContent.trim()==='×') || btns[btns.length-1]; if(btn){ btn.click(); return {found:true,clicked:true,text:btn.textContent.trim().slice(0,30)} } return {found:true,clicked:false} })()`); if (info.found) await sleep(400); return info.found }
 const shot = async (name) => { await sleep(250); const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(SHOTS + '\\' + name, Buffer.from(r.data, 'base64')); console.log('SHOT', name) }
 const results = []; let fails = 0
 const record = (name, value) => { results.push({ name, ...value }); if (!value.ok) fails += 1; console.log((value.ok ? 'PASS ' : 'FAIL ') + name + ' ' + JSON.stringify(value).slice(0, 700)) }
@@ -49,7 +49,7 @@ await send('Page.enable'); await send('Runtime.enable'); await send('Network.ena
 await ev(`(()=>{window.__lt=[];window.__ltError=null;try{new PerformanceObserver((l)=>{for(const e of l.getEntries()) window.__lt.push(Math.round(e.duration))}).observe({entryTypes:['longtask']});const t=performance.now();while(performance.now()-t<70){} }catch(e){window.__ltError=String(e)}return true})()`); await sleep(400)
 await waitText('能力进化', 60000); await clickText('能力进化'); await sleep(1200); await waitText('技能库', 30000); await clickText('技能库'); await sleep(1200)
 await waitFor(`[...document.querySelectorAll('button.evo-skill-row')].some(e=>e.querySelector('.evo-skill-name')?.textContent==='changes-edit')`, 90000)
-for (let i = 0; i < 10; i++) { if (!(await closeModalIfAny())) break; await sleep(300) }
+for (let i = 0; i < 20; i++) { if (!(await closeModalIfAny())) break; await sleep(350) }
 await selectSkill('changes-edit')
 
 // 1) changes-edit: defaults, cards, modes, requests, focus/scroll/close
@@ -72,6 +72,7 @@ record('edit.source', { ok: d.diff && d.toggles[2]?.[1] === 'true' && dReq.lengt
 rBefore = requests.length
 await toggle(0, '改动预览'); await sleep(500); d = await rowInfo(0); dReq = requests.slice(rBefore)
 record('edit.cacheBack', { ok: d.scroll && d.toggles[0]?.[1] === 'true' && dReq.length === 0, req: dReq })
+for (let i = 0; i < 20; i++) { if (!(await closeModalIfAny())) break; await sleep(350) }
 const closeInfo = await ev(`(()=>{const r=${rowExpr(0)}; const b=[...r.querySelectorAll('.evo-reading-bar button')].find(x=>x.textContent.trim()==='收起比较'); if(!b)return {clicked:false}; b.click(); return {clicked:true} })()`); await sleep(700)
 const afterClose = await ev(`({active:(document.activeElement?.textContent||'').trim(), bar:!!${rowExpr(0)}?.querySelector('.evo-reading-bar')})`)
 record('edit.closeFocus', { ok: closeInfo.clicked && !afterClose.bar && afterClose.active === '与上一版比较', ...afterClose })

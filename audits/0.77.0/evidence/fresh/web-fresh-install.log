@@ -1,0 +1,16 @@
+dsh: initialized profile web at D:\dsh\_lab\evolution-1.0\home-web-077-accept\profiles\web
+Progress: resolved 1, reused 0, downloaded 0, added 0
+[WARN] Issues with peer dependencies found. Run "pnpm peers check" to list them.
+
+dependencies:
++ @lmzhen/dsh-evolution-all 0.77.0
+
+Packages: +9
++++++++++
+Progress: resolved 9, reused 7, downloaded 0, added 7
+Progress: resolved 9, reused 9, downloaded 0, added 9
+Progress: resolved 9, reused 9, downloaded 0, added 9, done
+Added 2 entries to minimumReleaseAgeExclude in pnpm-workspace.yaml (set minimumReleaseAgeStrict to true to gate these updates with a prompt):
+  @lmzhen/dsh-evolution-all@0.77.0
+  @lmzhen/dsh-evolution@0.77.0
+Done in 2.6s using pnpm v11.17.0
