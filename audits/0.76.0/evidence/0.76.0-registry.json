@@ -1,0 +1,29 @@
+[
+  {
+    "name": "@lmzhen/dsh-evolution",
+    "version": "0.76.0",
+    "integrity": "sha512-3zfvusF0exv0UVP6cHFTjveglunYwMLkJ3MjG8oevQvsnOgpk+Dgvl+ECI5SuoqxKTa4U1apDUga5bNwtHLLmQ==",
+    "shasum": "488e5ba5159aa4349b254f7d111bfd876b05525f",
+    "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.76.0.tgz",
+    "provenance": true,
+    "predicateType": "https://slsa.dev/provenance/v1"
+  },
+  {
+    "name": "@lmzhen/dsh-evolution-all",
+    "version": "0.76.0",
+    "integrity": "sha512-+QVyMFC7xZ9PRkFU0x84hlBJSx0LtM5r3Vs/QwJ50DGk2dOYgkZy51OVu7692gXTXIqieAOSbiqkfg/w7c7c2g==",
+    "shasum": "c6d497cd69f4b1b1d555485eb3a68a714889e31d",
+    "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution-all/-/dsh-evolution-all-0.76.0.tgz",
+    "provenance": true,
+    "predicateType": "https://slsa.dev/provenance/v1"
+  },
+  {
+    "name": "@lmzhen/dsh-evolution-host",
+    "version": "0.76.0",
+    "integrity": "sha512-5Wee6VahTxLSEhWPnGyYfzaD6Ybbs51d4eMdQlaz+ZSJn+m6yKfCuE3peowJygiv5B/QBo7T+XIm276wjD1R2A==",
+    "shasum": "b1a6dbf10697b4d7103e29be7f0b3279f67a8319",
+    "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution-host/-/dsh-evolution-host-0.76.0.tgz",
+    "provenance": true,
+    "predicateType": "https://slsa.dev/provenance/v1"
+  }
+]

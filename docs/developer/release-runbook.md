@@ -1,5 +1,18 @@
 # 发布 Runbook
 
+## 0.76.0 正式发布结果
+
+**0.76.0 已发布**（2026-12-23）。GitHub Actions [run 51247511171](https://github.com/lmzhen/dsh-evolution/actions/runs/51247511171) 整体 `success`：`build + verify release` job `158298597085` 成功，`publish to npm (OIDC trusted publishing)` job `158300981870` 成功；`npm-publish` environment id `20016144300`、deployment `8780788599` 按用户“根治完成后发布新版本”的指令批准。三包以 OIDC trusted publishing 发布，npm `0.76.0` 可见且带 SLSA provenance v1。
+
+- 本版为**纯插件侧根治** Issue #34（替换文件工具/dsh-ops 的 support 读证据）、#35（citation 扫描把代码符号/尖括号文档误报 dangling）与 PR #36（aux review assistant prefix 缺 model source）；平台线保持 DSH `0.3.0-rc.4`，未依赖或修改上游。研究结论先存档于 [issue triage](../../audits/issue-triage/2026-12-23-ISSUES-34-35-PR-36.md)（`49f72aefc`），实现为 `61d13a726` + 复核后修正 `75c04933d`。
+- 发布提交：`c71bc274eb3b44304d0128e183c7b477a9a620b7`（`evolution-1.0`）；annotated tag `v0.76.0` → tag object `6ef6205f69142fbc8448d229aa52a360a05c4437`；发布成功后未移动。`expiry-registry` 的 `migrate-v1-e2` 从 0.76.0 续期至 0.77.0（零 waiver）；freeze ledger 以 0.76.0 重基线 122 files。
+- CI 工件：`evolution-dist` id `17627601858`（zip `812,946 B`，digest `sha256:48e5aff76cb298cbe96e04878170999eea4c8789b3ec94dc0210d28aed5fa812`）；`evolution-gates` id `17627910302`（zip `3,598 B`，digest `sha256:144c9d29b0f5205df1e3a9998018e9c0610a299a2c89a9f2fbb2348fac71e50d`）。
+- 测试与门禁：本地 Windows **610/610 pass**；CI Linux/Node 26.13.1 **610 tests / 608 pass / 0 fail / 2 skipped**；G01–G08 **8/8 PASS**（G05 live anchors 11 @ `0.3.0-rc.4`；G06 259 implemented / 95 deleted；G07 25/25 anchors；G08 3/3 tarballs）。独立复核两轮：首轮 P1=3/P2=5 全部修复，第二轮 **P0=0 / P1=0 可发布**（见 [INDEPENDENT-REVIEW.md](../../audits/0.76.0/INDEPENDENT-REVIEW.md)）。
+- **公共 npm fresh install（真实 rc.4 CLI）通过**：隔离 `DSH_HOME=home-public-076`，安装 `@lmzhen/dsh-evolution-all@0.76.0` 成功（resolved 9 / reused 7 / downloaded 2 / added 9）；runtime/all 均 0.76.0；`--dump-config` 退出 0。
+- **GitHub 已致谢回复并处理**：Issue #34/#35 已回复并 `completed` 关闭；PR #36 已致谢说明等价修复已落地（assistant 带 id/model source、user 请求输入保持无 id/source）并关闭未合并原分支。
+- **如实记录/未声称**：本机未安装真实 dsh-ops，格式对照 `T-Auto/dsh-ops@HEAD` 源码构造真实 fixture（含 inspect 可逆转义、compact `[Base]`+`N|text`、多文件/空文件/截断）；未做真实模型 live aux review E2E；未在 0.76.0 重做 seeded UI 截图/CUA/桌面安装器验收；未重启/改动默认 `D:\dsh-homes\desktop` 与运行中 host。残留两项 P2（混合 complete+partial compact 整批保守拒绝；`(empty file)` 结果级判定）记入下一批，不阻断发布。
+- 完整记录：[0.76.0 发布证据](../../audits/0.76.0/RELEASE-EVIDENCE.md)、`audits/0.76.0/evidence/`（CI gates、registry、fresh 日志）。
+
 ## 0.75.0 正式发布结果
 
 **0.75.0 已发布**（2026-12-22）。GitHub Actions [run 50955438200](https://github.com/lmzhen/dsh-evolution/actions/runs/50955438200) 整体 `success`：`build + verify release` job `157304850358` 成功，`publish to npm (OIDC trusted publishing)` job `157306743929` 成功；`npm-publish` environment id `20016144300`、deployment `8745735209` 由 `lmzhen` 按用户“上传到 git，并走 CI 发布新版本”的指令批准。三包按 runtime → all → host 发布，npm `latest=0.75.0`，OIDC provenance 成功。

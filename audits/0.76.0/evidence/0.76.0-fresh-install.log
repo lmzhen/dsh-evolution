@@ -1,0 +1,29 @@
+dsh: initialized profile web at D:\dsh\_lab\evolution-1.0\r96-rc4-build\home-public-076\profiles\web
+
+   ╭──────────────────────────────────────────╮
+   │                                          │
+   │   Update available! 11.17.0 → 12.30.1.   │
+   │   Changelog: https://pnpm.io/v/12.30.1   │
+   │     To update, run: pnpm add -g pnpm     │
+   │                                          │
+   ╰──────────────────────────────────────────╯
+
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Progress: resolved 5, reused 0, downloaded 0, added 0
+Progress: resolved 8, reused 0, downloaded 0, added 0
+[WARN] Issues with peer dependencies found. Run "pnpm peers check" to list them.
+
+dependencies:
++ @lmzhen/dsh-evolution-all 0.76.0
+
+Packages: +9
++++++++++
+Progress: resolved 9, reused 6, downloaded 0, added 3
+Progress: resolved 9, reused 7, downloaded 1, added 7
+Progress: resolved 9, reused 7, downloaded 1, added 8
+Progress: resolved 9, reused 7, downloaded 2, added 8
+Progress: resolved 9, reused 7, downloaded 2, added 9, done
+Added 2 entries to minimumReleaseAgeExclude in pnpm-workspace.yaml (set minimumReleaseAgeStrict to true to gate these updates with a prompt):
+  @lmzhen/dsh-evolution-all@0.76.0
+  @lmzhen/dsh-evolution@0.76.0
+Done in 14.7s using pnpm v11.17.0

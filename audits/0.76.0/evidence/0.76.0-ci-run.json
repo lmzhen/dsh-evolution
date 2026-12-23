@@ -1,0 +1,58 @@
+{
+  "version": "0.76.0",
+  "run_id": 51247511171,
+  "run_url": "https://github.com/lmzhen/dsh-evolution/actions/runs/51247511171",
+  "head_sha": "c71bc274eb3b44304d0128e183c7b477a9a620b7",
+  "ref": "v0.76.0",
+  "tag_object": "6ef6205f69142fbc8448d229aa52a360a05c4437",
+  "status": "completed",
+  "conclusion": "success",
+  "created_at": "2026-12-23T04:30:19Z",
+  "updated_at": "2026-12-23T04:45:53Z",
+  "jobs": [
+    {
+      "id": 158298597085,
+      "name": "build + verify release",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-23T04:30:27Z",
+      "completed_at": "2026-12-23T04:35:00Z"
+    },
+    {
+      "id": 158300981870,
+      "name": "publish to npm (OIDC trusted publishing)",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-23T04:38:11Z",
+      "completed_at": "2026-12-23T04:45:53Z"
+    }
+  ],
+  "ci_unit_tests": {
+    "tests": 610,
+    "pass": 608,
+    "fail": 0,
+    "skipped": 2,
+    "note": "Linux skips the optional platform-source lane."
+  },
+  "ci_gates": "G01-G08 8/8 PASS (see 0.76.0-gates-ci.json)",
+  "artifacts": [
+    {
+      "name": "evolution-gates",
+      "id": 17627910302,
+      "size_in_bytes": 3598,
+      "digest": "sha256:144c9d29b0f5205df1e3a9998018e9c0610a299a2c89a9f2fbb2348fac71e50d"
+    },
+    {
+      "name": "evolution-dist",
+      "id": 17627601858,
+      "size_in_bytes": 812946,
+      "digest": "sha256:48e5aff76cb298cbe96e04878170999eea4c8789b3ec94dc0210d28aed5fa812"
+    }
+  ],
+  "publish_approval": {
+    "environment": "npm-publish",
+    "environment_id": 20016144300,
+    "deployment_id": 8780788599,
+    "note": "Approved via GitHub pending_deployments after build success, under the user's request to release a new version."
+  }
+}
