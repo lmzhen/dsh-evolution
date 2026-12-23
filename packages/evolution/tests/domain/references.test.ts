@@ -394,3 +394,13 @@ test('issue #35: code identifiers and angle-bracket docs in support files are ne
   const angle = indexReferences({ content: 'See <references/guide.md>.\n', file: 'SKILL.md', files: ['references/guide.md'] })
   assert.deepEqual(angle.dangling, [])
 })
+
+test('markdown reference definitions, nested image links and footnotes keep accurate destinations', () => {
+  const ref = indexReferences({ content: '[guide]: <./guide.md>\n[missing]: <./missing.md>\n[^1]: setup.py runs the build\n', file: 'references/notes.md', files: ['references/notes.md', 'references/guide.md'] })
+  assert.deepEqual(ref.refs.filter((item) => item.kind === 'citation').map((item) => `${item.raw}->${item.target}`), ['./guide.md->references/guide.md', './missing.md->references/missing.md'])
+  assert.deepEqual(ref.dangling.map((item) => item.target), ['references/missing.md'])
+  assert.equal(ref.refs.some((item) => item.raw === 'setup.py' && item.kind === 'citation'), false, 'footnote labels are not reference definitions')
+  const nested = indexReferences({ content: '[![alt](./missing.png)](./page.md)\n', file: 'references/notes.md', files: ['references/notes.md'] })
+  assert.deepEqual(nested.refs.filter((item) => item.kind === 'citation').map((item) => item.target), ['references/missing.png', 'references/page.md'])
+  assert.deepEqual(nested.dangling.map((item) => item.target), ['references/missing.png', 'references/page.md'])
+})

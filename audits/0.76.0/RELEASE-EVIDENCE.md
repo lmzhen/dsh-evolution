@@ -14,7 +14,7 @@
 
 - 研究结论先行存档：[issue triage 报告](../issue-triage/2026-12-23-ISSUES-34-35-PR-36.md)（提交 `49f72aefc`，先于代码修复提交）。
 - 根治实现提交：`61d13a726`（`fix: root-cause fixes for support-read evidence, citation scanning and aux review messages`）。
-- 单元测试：`node --test "packages/evolution/tests/**/*.test.ts"` → **608/608 pass，0 fail**（版本 bump 前；bump 后复跑见下文/CI）。
+- 单元测试：`node --test "packages/evolution/tests/**/*.test.ts"` → **610/610 pass，0 fail**（0.76.0 版本 bump + 复核修复后的完整套件；首轮 608/608 后新增真实 dsh-ops 格式与 Markdown 边界回归）。
 - 静态/契约/发布门禁（隔离 overlay `upstream-rc4`，`prepare-release --version 0.76.0` 后）：**G01–G08 8/8 PASS**
   - G01 budget：0 violation（1 pending section，为预期）
   - G02 structure：0 violation；G03 generated：0 violation
@@ -22,10 +22,10 @@
   - G05 platform-contract：11 live anchors @ `0.3.0-rc.4`，rows 12/8，client envelope=true
   - G06 parity：259 implemented / 95 deleted / 0 pending / 0 violation（`supportReadToolNames` 退役）
   - G07 mutations：25/25 anchors killed
-  - G08 release-artifacts：3/3 tarballs；`evolution` 800882 B、`evolution-all` 5284 B、`evolution-host` 4092 B；文件数 316/13/13
+  - G08 release-artifacts：3/3 tarballs；`evolution` 802104 B、`evolution-all` 5284 B、`evolution-host` 4092 B；文件数 316/13/13
 - Freeze/assets（0.76.0）：`check-freeze` 122/122 checked，changed/missing/approved 为空；`check-assets` approved 为空（退休资产仅既有列表，无新增资产变更）。
 - 发布准备：版本 0.76.0（root + 3 package manifests + `FAMILY_VERSION` + `release-common` + `gen-registry.familyVersion` + workflow label）；`expiry-registry` 续期至 0.77.0；freeze ledger 以 0.76.0 工作树重基线（122 files）。
-- 独立复核：见 `audits/0.76.0/` 复核记录（待补）。
+- 独立复核：第 1 轮发现 #34 的 3 个 P1（dsh-ops 可逆转义、多文件整体判歧义、compact 缩进/`[Base]` 路径）与 5 个 P2；已全部修复并加入真实格式回归，详见 [INDEPENDENT-REVIEW.md](./INDEPENDENT-REVIEW.md)。第 2 轮复验结论待补。
 
 ## CI / npm / fresh 验收
 
@@ -33,6 +33,6 @@
 
 ## 未验证 / 边界
 
-- 仓库内没有 dsh-ops 插件源码；#34 回归以 issue 描述/常见 banner+行号形态构造 fixture，采用通用完整行号解析 + DB 内容/hash 精确匹配。真实 dsh-ops 的完整结果若格式不同，仍会被内容证明拒绝（不会误记）；需以真实样本补 adapter 才可扩展识别。
+- 本机未安装/未运行真实 dsh-ops；#34 回归对照 `T-Auto/dsh-ops@HEAD` 的 `src/projections/native/{render,line-encoding,ranges}.ts` 真实输出格式构造 fixture（inspect `N | text` + reversible escapes notice、compact `N|text` + `[Base]` + `=== FILE: "basename"`、complete/notice、空文件），采用完整行号解析 + DB 内容/hash 精确匹配。真实 dsh-ops 其他格式若无法完整证明会被拒绝（不会误记）。
 - 未做真实模型 live aux review E2E；PR #36 的 rc.4 `forAdapter` 契约由真实上游源码路径分析 + mock 边界单测证明。
 - 未重启/修改用户当前运行的 host；未发布前不声称 registry 已可见。

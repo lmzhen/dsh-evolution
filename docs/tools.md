@@ -52,7 +52,7 @@
 
 **审批**：`evolution-approval.enabled=true` 且（来源是后台复核，或 `evolution-approval.stageForeground` 未关）时，写计划落 `proposal`（`pending:true`，内容内联在计划里）。批准后只应用存储的计划并重新校验 CAS/读证据/保护；`evolution-approval.stageForeground=false` 时前台写不进入待批。`extract` 的两步在审批开启时受 `requiresApprovalForExtract` 约束。
 
-**读证据（模型来源）**：覆盖、局部 patch、删除与改支撑文件前，模型 actor 必须持有该资源当前版本的精确读证据（`skill:<id>` / `support:<id>:<rel>`），由 `skill`/`/name` 或受支持的文件读工具把结果 hash 对齐后写入内存账本；否则 `READ_REQUIRED`，版本已变 `STALE`。写入成功后会记录 write-observed 证据，供后续写与审计使用。新建不需要读证据。模型 actor 不能读私有的 `registrations` 或伪造证据；证据只存在内存账本与计划 `inputs`，不落独立表。
+**读证据（模型来源）**：覆盖、局部 patch、删除与改支撑文件前，模型 actor 必须持有该资源当前版本的精确读证据（`skill:<id>` / `support:<id>:<rel>`），由 `skill`/`/name` 或任意能完整返回当前内容的文件工具结果（完整重建并逐字节/hash 对齐，不按工具名白名单）写入内存账本；否则 `READ_REQUIRED`，版本已变 `STALE`。写入成功后会记录 write-observed 证据，供后续写与审计使用。新建不需要读证据。模型 actor 不能读私有的 `registrations` 或伪造证据；证据只存在内存账本与计划 `inputs`，不落独立表。
 
 **错误汇总**：`UNKNOWN_ACTION`、`PLAN_INVALID`（`args-shape`/`args-missing`/`args-type`/`args-missing` 等）、`SKILL_NOT_FOUND`、`SKILL_ALREADY_EXISTS`、`SKILL_NAME_MISMATCH`、`SKILL_EDIT_NOT_FOUND`、`SKILL_INVALID`、`BUDGET_EXCEEDED`、`READ_REQUIRED`、`STALE`、`SUPPORT_CHANGED`、`PROTECTED`、`PROTECTION_UNKNOWN`、`THREAT_BLOCKED`、`EXTRACT_OWNER_GAP`、`EXTRACT_TARGET_MISSING`、`SKILL_CONFIRM_DECLINED`、`SKILL_CONFIRM_TIMED_OUT`、`FEEDBACK_UNAVAILABLE`、`MEMORY_NOTE_TOO_LONG`、`NOOP`（部分 noop 以成功文本返回，不抛错）。
 
@@ -136,7 +136,7 @@
 平台 `session/event` 由 `rows/skill-authoring` 挂的单一监听器消费（`platform/tool-events.ts` + `platform/tool-evidence.ts`），唯一归一化：
 
 - native：`tool/call` + `tool/result`（`message.content`/`isError`/`meta`）；PTC：`tool/ptc-dispatch-start` + `tool/ptc-dispatch`（`subCallId`/`rootCallId`）；`/name` 显式调用：`user/message` 且 `source.kind === 'skill-invocation'`（正文是渲染后的 `<skill_content>` 信封）。一次 dispatch 只结算一个信号；start/settle 成对与重放结算不重复计数；跟踪表有界（默认 4096，最旧优先淘汰）；监听器失败不影响宿主。
-- 技能读证据：仅当 `skill` 工具结果或 `/name` 调用里的 `<skill_instructions>`/`<skill_content>` 正文与当前 provider 正文（或 DB 发布正文）**hash 相等**时，才记 `skill:<id>` 证据与 `view` 计数；失败、截断、无信封、hash 不等一律不记。支撑文件读证据不依赖工具名：任意成功工具结果的参数/meta/banner 路径映射到 `skills/<id>/<rel>` 后，结果必须完整重建出 DB 当前支撑内容（原始文本、平台 `read` 信封/meta，或完整的行号视图）并逐字节/hash 相等才记 `support:<id>:<rel>` 证据与 `support` 计数；片段、截断、多目标歧义、二进制、失败、越界、不等均不记。
+- 技能读证据：仅当 `skill` 工具结果或 `/name` 调用里的 `<skill_instructions>`/`<skill_content>` 正文与当前 provider 正文（或 DB 发布正文）**hash 相等**时，才记 `skill:<id>` 证据与 `view` 计数；失败、截断、无信封、hash 不等一律不记。支撑文件读证据不依赖工具名：任意成功工具结果的参数/meta/banner 路径映射到 `skills/<id>/<rel>` 后，结果必须完整重建出 DB 当前支撑内容（原始文本、平台 `read` 信封/meta、完整行号视图及其可逆转义/compact `[Base]`+`=== FILE`+`N|text` 等 dsh-ops 视图）并逐字节/hash 相等才记 `support:<id>:<rel>` 证据与 `support` 计数；一个结果可同时为多个各自匹配的 support 文件记证据；片段、截断、同内容多路径歧义、二进制、失败、越界、不等均不记。
 - 写证据：模型 actor 的提交写记为 write-observed；人工批准后为计划原 actor 记 write-observed（命令与合并审批同理）；外部编辑导入记 `external.import`/`external.delete`；记忆注入证据只在渲染结果等于 canonical DB 内容且无过滤/超限/external 漂移时记（evolution-memory systemPrompt section 自动注入时写 `memory.inject`）。
 - usage 与证据分离：usage 通过 `home.state` 的单条 B 事务写 `usage` 表，review 通道不算用户需求；`sessionScoped` 探针（家族工具：`memory`、`skill_manage`、`skill_search`、`skill`）不通过时跳过 usage 并记 `usage.scoped-probe-miss`；`review.sessionScoped=true` 时同一探针不通过也会跳过该会话的自动复核并记 `review.scoped-probe-miss`（手动命令/工作台不受影响）。读不写 DB、不取 home 锁；证据只在内存账本，需要时随待批计划写入 `inputs`。
 - 不伪造：任何 hash 不匹配、服务失败、缺端口路径都不记证据、不记 usage、不返回“已完成”；诊断只进内存 sink，重启即清。

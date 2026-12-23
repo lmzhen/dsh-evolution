@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { sha256Hex } from '../../src/shared/content.ts'
+import { observeSupportRead } from '../../src/shared/support-read.ts'
 import {
   ToolDispatchNormalizer,
   attachToolEvents,
@@ -442,4 +443,78 @@ test('attachToolEvents: subscribes session/event via the row effect, contains li
   // no on(): no-op disposer
   const noop = attachToolEvents({}, { handleEvent: () => {} })
   assert.doesNotThrow(() => noop())
+})
+
+test('issue #34 real dsh-ops views: reversible escapes, compact multi-file [Base], same-content ambiguity and empty file', () => {
+  const encode = (value: string): string => value.replace(/[\\\r\n\t\x00-\x1f\x7f]/g, (ch) => ch === '\\' ? '\\\\' : JSON.stringify(ch).slice(1, -1))
+  const inspectView = (path: string, lines: string[]): string => {
+    const escaped = lines.filter((line) => encode(line) !== line).length
+    return [
+      `=== FILE: ${path} (Lines ${lines.length === 0 ? 'none' : `1-${lines.length}`} of ${lines.length}) ===`,
+      `[Notice: revision=${'a'.repeat(64)}; bytes=64; complete=true; TruncatedBy: none.]`,
+      ...(lines.length === 0 ? ['(empty file)'] : lines.map((line, index) => `${index + 1} | ${encode(line)}`)),
+      ...(escaped > 0 ? [`[Notice: ${escaped} rendered line(s) use reversible escapes; ops_edit_file matches oldText as raw bytes first, then as this displayed form decoded.]`] : []),
+      `[Notice: ${lines.length} items displayed; complete=true; TruncatedBy: none.]`,
+    ].join('\n')
+  }
+  const base = 'D:\\home\\skills\\alpha\\scripts'
+  const rawEsc = 'print("a\\nb")\tvalue\n'
+  const a = 'def f():\n    return 1\n'
+  const b = '    if ok:\n        pass\n'
+  const files = new Map<string, string>([
+    ['scripts/esc.py', rawEsc],
+    ['scripts/a.py', a],
+    ['scripts/b.py', b],
+    ['scripts/empty.py', ''],
+  ])
+  const readSupport = (skillId: string, rel: string): { hash: string; text: string } | null => {
+    if (skillId !== 'alpha') return null
+    const text = files.get(rel)
+    return text === undefined ? null : { hash: sha256Hex(text), text }
+  }
+  const esc = observeSupportRead({ arguments: { path: `${base}\\esc.py`, view: 'text' }, meta: undefined, resultText: inspectView(`${base}\\esc.py`, [rawEsc.slice(0, -1)]), skillsRoot: 'D:/home/skills', readSupport })
+  assert.deepEqual(esc.matches.map((entry) => `${entry.target.skillId}:${entry.target.rel}`), ['alpha:scripts/esc.py'])
+  assert.deepEqual(esc.ambiguous, [])
+  const empty = observeSupportRead({ arguments: { path: 'D:/home/skills/alpha/scripts/empty.py' }, meta: undefined, resultText: inspectView('D:/home/skills/alpha/scripts/empty.py', []), skillsRoot: 'D:/home/skills', readSupport })
+  assert.deepEqual(empty.matches.map((entry) => `${entry.target.skillId}:${entry.target.rel}`), ['alpha:scripts/empty.py'])
+  const compact = [
+    `[Base: ${JSON.stringify(base)}]`,
+    `=== FILE: ${JSON.stringify('a.py')} (Lines 1-2 of 2) ===`,
+    '1|def f():',
+    '2|    return 1',
+    `[revision=${'b'.repeat(64)}; end of file; complete=true]`,
+    `=== FILE: ${JSON.stringify('b.py')} (Lines 1-2 of 2) ===`,
+    '1|    if ok:',
+    '2|        pass',
+    `[revision=${'c'.repeat(64)}; end of file; complete=true]`,
+    '[Notice: 2/2 requested ranges returned.]',
+  ].join('\n')
+  const multi = observeSupportRead({ arguments: { files: [{ path: 'scripts/a.py' }, { path: 'scripts/b.py' }] }, meta: undefined, resultText: compact, skillsRoot: 'D:/home/skills', readSupport })
+  assert.deepEqual(multi.matches.map((entry) => `${entry.target.skillId}:${entry.target.rel}`), ['alpha:scripts/a.py', 'alpha:scripts/b.py'])
+  assert.deepEqual(multi.ambiguous, [])
+  // event-level: one multi-file result records evidence + usage for every complete file
+  const multiRecorder = makeRecorder({ readSupport })
+  native(multiRecorder.recorder, 'opsm', 'ops_read_files', { files: [{ path: 'scripts/a.py' }, { path: 'scripts/b.py' }] }, resultEvent('opsm', compact))
+  assert.deepEqual(multiRecorder.evidence.map((entry) => entry.resource), ['support:alpha:scripts/a.py', 'support:alpha:scripts/b.py'])
+  assert.deepEqual(multiRecorder.support.map((entry) => entry.rel), ['scripts/a.py', 'scripts/b.py'])
+  // same-content ambiguity: identical content under two candidate paths cannot be attributed → neither is recorded
+  const twin = 'same body\n'
+  const twinRead = (skillId: string, rel: string): { hash: string; text: string } | null => skillId === 'alpha' && (rel === 'scripts/a.py' || rel === 'scripts/b.py') ? { hash: sha256Hex(twin), text: twin } : null
+  const twinView = [
+    `[Base: ${JSON.stringify(base)}]`,
+    `=== FILE: ${JSON.stringify('a.py')} (Lines 1-1 of 1) ===`, '1|same body', `[revision=${'d'.repeat(64)}; end of file; complete=true]`,
+    `=== FILE: ${JSON.stringify('b.py')} (Lines 1-1 of 1) ===`, '1|same body', `[revision=${'e'.repeat(64)}; end of file; complete=true]`,
+  ].join('\n')
+  const ambiguous = observeSupportRead({ arguments: { files: [{ path: 'scripts/a.py' }, { path: 'scripts/b.py' }] }, meta: undefined, resultText: twinView, skillsRoot: 'D:/home/skills', readSupport: twinRead })
+  assert.deepEqual(ambiguous.matches, [])
+  assert.deepEqual([...ambiguous.ambiguous].sort(), ['alpha:scripts/a.py', 'alpha:scripts/b.py'])
+  const twinRecorder = makeRecorder({ readSupport: twinRead })
+  native(twinRecorder.recorder, 'opst', 'ops_read_files', { files: [{ path: 'scripts/a.py' }, { path: 'scripts/b.py' }] }, resultEvent('opst', twinView))
+  assert.equal(twinRecorder.evidence.length, 0)
+  assert.equal(twinRecorder.diagnostics.some((entry) => entry.code === 'tool-events.support-read-ambiguous'), true)
+  // compact continuation / incomplete notice rejects even if some numbered lines happen to match
+  const incomplete = compact.replace('[revision=' + 'b'.repeat(64) + '; end of file; complete=true]', '[revision=' + 'b'.repeat(64) + '; more lines; nextOffset=3]')
+  const partial = observeSupportRead({ arguments: { path: `${base}\\a.py` }, meta: undefined, resultText: incomplete, skillsRoot: 'D:/home/skills', readSupport })
+  assert.deepEqual(partial.matches, [])
+  assert.equal(partial.ambiguous.length, 0)
 })

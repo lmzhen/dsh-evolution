@@ -65,7 +65,7 @@ function readWindowMetaOf(meta: unknown): ReadWindowMeta | null {
 }
 
 const TRUNCATED_LINE_RE = /\.\.\. \(line truncated to \d+ chars\)$/
-const TRUNCATION_MARKERS = /(?:output capped|showing lines \d+-\d+|use offset\s*=|\.\.\. \(line truncated|\(truncated)/i
+const TRUNCATION_MARKERS = /(?:display incomplete|output capped|showing lines \d+-\d+|use offset\s*=|line truncated|\(truncated\)|complete\s*=\s*false|more lines;\s*nextOffset\s*=|truncatedBy:\s*(?!none\b)[a-z-]+)/i
 
 /** Candidate raw texts reconstructed from one complete numbered read window. */
 function readWindowCandidates(window: ReadWindowMeta): string[] | null {
@@ -161,12 +161,27 @@ function collectPathStrings(value: unknown, out: string[], depth: number, allStr
 }
 
 function collectTextPathHints(resultText: string, skillsRoot: string, out: string[]): void {
-  for (const match of resultText.slice(0, 4096).matchAll(/<path>([^\n<]+)<\/path>/g)) out.push(match[1] ?? '')
+  const head = resultText.slice(0, 16384)
+  for (const match of head.matchAll(/<path>([^\n<]+)<\/path>/g)) out.push(match[1] ?? '')
+  let base: string | null = null
+  const baseMatch = /^\[Base: ("(?:[^"\\]|\\.)*")\]\s*$/m.exec(head)
+  if (baseMatch !== null) {
+    try { base = JSON.parse(baseMatch[1] ?? '') as string } catch { base = null }
+  }
+  for (const match of head.matchAll(/^=== FILE: (.+?) \((?:Lines|Hex)\b[^\n]*\) ===\s*$/gm)) {
+    const rawSpec = (match[1] ?? '').trim()
+    let spec = rawSpec
+    if (rawSpec.startsWith('"')) {
+      try { spec = JSON.parse(rawSpec) as string } catch { spec = rawSpec }
+    }
+    if (base !== null && spec !== '' && !/^[A-Za-z]:[\\/]/.test(spec) && !spec.startsWith('/') && !spec.startsWith('\\\\')) spec = `${base}/${spec}`
+    if (spec !== '') out.push(spec)
+  }
   const root = skillsRoot.replace(/\\/g, '/').replace(/\/+$/, '')
-  const scan = resultText.slice(0, 2048).replace(/\\/g, '/')
+  const scan = head.replace(/\\/g, '/')
   for (const probe of root !== '' ? [root + '/'] : []) {
     let at = scan.indexOf(probe)
-    while (at !== -1 && out.length < 32) {
+    while (at !== -1 && out.length < 48) {
       const rest = scan.slice(at)
       const token = /^[^\s"'<>|)\]}]+/.exec(rest)?.[0] ?? ''
       if (token !== '') out.push(token)
@@ -174,7 +189,6 @@ function collectTextPathHints(resultText: string, skillsRoot: string, out: strin
     }
   }
   for (const match of scan.matchAll(/(?:^|[\s"'<>(\[])((?:\.\.?\/)*(?:skills\/)[A-Za-z0-9._/-]+)/g)) out.push(match[1] ?? '')
-  for (const match of scan.matchAll(/(?:^|[\s"'<>(\[])((?:\.\.?\/)+[A-Za-z0-9._-]+\/[A-Za-z0-9._/-]+)/g)) out.push(match[1] ?? '')
 }
 
 function collectPaths(input: { readonly arguments: unknown; readonly meta: unknown; readonly resultText: string; readonly skillsRoot: string }): SupportTarget[] {
@@ -199,49 +213,100 @@ function collectPaths(input: { readonly arguments: unknown; readonly meta: unkno
   return out
 }
 
-const NUMBERED_LINE_RES = [
-  /^\s*(\d+):\s?(.*)$/,
-  /^\s*(\d+)\t(.*)$/,
-  /^\s*(\d+)\s*\|\s?(.*)$/,
-  /^\s*(\d+)→(.*)$/,
-]
+const COLON_LINE_RE = /^\s*(\d+):\s?(.*)$/
+const TAB_LINE_RE = /^\s*(\d+)\t(.*)$/
+const PIPE_LINE_RE = /^\s*(\d+)\s*\|(.*)$/
+const ARROW_LINE_RE = /^\s*(\d+)→(.*)$/
 
-function parseNumberedLine(line: string): { number: number; text: string } | null {
-  for (const re of NUMBERED_LINE_RES) {
-    const match = re.exec(line)
-    if (match !== null) return { number: Number(match[1]), text: match[2] ?? '' }
+function parseNumberedLine(line: string): { readonly number: number; readonly texts: readonly string[] } | null {
+  let match = COLON_LINE_RE.exec(line)
+  if (match !== null) return { number: Number(match[1]), texts: [match[2] ?? ''] }
+  match = TAB_LINE_RE.exec(line)
+  if (match !== null) return { number: Number(match[1]), texts: [match[2] ?? ''] }
+  match = PIPE_LINE_RE.exec(line)
+  if (match !== null) {
+    const rest = match[2] ?? ''
+    const variants = [rest]
+    if (rest.startsWith(' ')) variants.push(rest.slice(1))
+    return { number: Number(match[1]), texts: [...new Set(variants)] }
   }
+  match = ARROW_LINE_RE.exec(line)
+  if (match !== null) return { number: Number(match[1]), texts: [match[2] ?? ''] }
   return null
 }
 
+/** Decode dsh-ops' reversible display escapes (backslash, tab/CR/control via JSON escapes). */
+function decodeReversible(rendered: string): string {
+  let out = ''
+  for (let index = 0; index < rendered.length; index += 1) {
+    const ch = rendered[index]!
+    if (ch !== '\\') { out += ch; continue }
+    const next = rendered[index + 1]
+    if (next === undefined) { out += '\\'; continue }
+    if (next === '\\') { out += '\\'; index += 1; continue }
+    if (next === 't') { out += '\t'; index += 1; continue }
+    if (next === 'r') { out += '\r'; index += 1; continue }
+    if (next === 'n') { out += '\n'; index += 1; continue }
+    if (next === 'b') { out += '\b'; index += 1; continue }
+    if (next === 'f') { out += '\f'; index += 1; continue }
+    if (next === 'u' && /^[0-9a-fA-F]{4}$/.test(rendered.slice(index + 2, index + 6))) {
+      out += String.fromCharCode(parseInt(rendered.slice(index + 2, index + 6), 16))
+      index += 5
+      continue
+    }
+    out += '\\' + next
+    index += 1
+  }
+  return out
+}
+
+function lineVariantMatches(parsed: { readonly texts: readonly string[] }, dbLine: string, reversible: boolean): boolean {
+  for (const text of parsed.texts) {
+    const direct = text.endsWith('\r') ? [text, text.slice(0, -1)] : [text]
+    if (direct.includes(dbLine)) return true
+    if (reversible) {
+      const decoded = decodeReversible(text)
+      if (decoded === dbLine || (decoded.endsWith('\r') && decoded.slice(0, -1) === dbLine)) return true
+    }
+  }
+  return false
+}
+
+function emptyReadMarker(resultText: string): boolean {
+  return /(?:^|\n)\s*\(empty file\)\s*(?:$|\n)/.test(resultText) || /Lines none of 0\b/.test(resultText)
+}
+
 /**
- * Reconstruct raw content from a generic banner + line-numbered complete view. The numbered
- * block must cover 1..N where N equals the DB text line count and each reconstructed line
- * must equal the DB line. Absence of an end marker is allowed only when the exact line block
- * proves completeness by matching the current DB text; truncation/capping markers always reject.
+ * Reconstruct raw content from a generic banner + line-numbered complete view (official colon
+ * views and dsh-ops inspect/read_files views: N | text, N|text, reversible escapes, compact
+ * [Base] + basename headers). The numbered block must cover 1..N equal to the DB text line
+ * count, line by line. Only non-numbered notice lines are checked for truncation, so file
+ * content mentioning "(truncated)" is not misclassified. Absence of an end marker is allowed
+ * only when the exact line block matches the current DB text.
  */
 export function numberedViewCandidates(resultText: string, expectedText: string): string[] {
-  if (TRUNCATION_MARKERS.test(resultText)) return []
+  const rawLines = resultText.replace(/\r\n/g, '\n').split('\n')
+  const noticeLines = rawLines.filter((line) => parseNumberedLine(line) === null)
+  if (noticeLines.some((line) => TRUNCATION_MARKERS.test(line))) return []
+  const reversible = noticeLines.some((line) => /rendered line\(s\) use reversible escapes/i.test(line))
   const expectedLines = expectedText.replace(/\r\n/g, '\n').split('\n')
   const hasTrailing = expectedLines.length > 0 && expectedLines[expectedLines.length - 1] === ''
   const dbLines = hasTrailing ? expectedLines.slice(0, -1) : expectedLines
   if (dbLines.length === 0) return []
-  const rawLines = resultText.replace(/\r\n/g, '\n').split('\n')
   for (let start = 0; start < rawLines.length; start += 1) {
     const first = parseNumberedLine(rawLines[start] ?? '')
-    if (first === null || first.number !== 1 || first.text !== dbLines[0]) continue
-    const parsed: Array<{ number: number; text: string }> = [first]
+    if (first === null || first.number !== 1) continue
+    if (!lineVariantMatches(first, dbLines[0]!, reversible)) continue
+    let count = 1
     let cursor = start + 1
-    while (cursor < rawLines.length && parsed.length < dbLines.length) {
+    while (cursor < rawLines.length && count < dbLines.length) {
       const next = parseNumberedLine(rawLines[cursor] ?? '')
-      if (next === null) break
-      if (next.number !== parsed.length + 1 || next.text !== dbLines[parsed.length]) break
-      parsed.push(next)
+      if (next === null || next.number !== count + 1) break
+      if (!lineVariantMatches(next, dbLines[count]!, reversible)) break
+      count += 1
       cursor += 1
     }
-    if (parsed.length !== dbLines.length) continue
-    const complete = textCandidates(parsed.map((line) => line.text))
-    if (complete.includes(expectedText)) return complete
+    if (count === dbLines.length) return [expectedText]
   }
   return []
 }
@@ -255,28 +320,42 @@ export interface SupportReadObservationInput {
 }
 
 export interface SupportReadObservation {
-  readonly match: { readonly target: SupportTarget; readonly hash: string; readonly text: string } | null
+  readonly matches: ReadonlyArray<{ readonly target: SupportTarget; readonly hash: string; readonly text: string }>
   readonly ambiguous: readonly string[]
 }
 
 /**
- * Decide whether one successful tool result proves the model saw the complete current content
- * of a support file. Tool names are irrelevant. A match requires one unambiguous target whose
- * current DB text equals a complete candidate from the official/raw or generic numbered view.
+ * Decide which current support files a successful tool result completely proved. Tool names are
+ * irrelevant. Each target gets its own evidence/usage; only targets sharing the same content
+ * hash (cannot attribute which file was read) are withheld as ambiguous. Partial, truncated,
+ * escaped-but-undecodable, out-of-root and empty/unmarked results never match.
  * @param input - tool arguments/meta/result text, skills root and current DB support lookup.
- * @returns the unique matching target or an ambiguity list; never guesses a partial read.
+ * @returns unique matches plus any same-content ambiguity list; never guesses a partial read.
  */
 export function observeSupportRead(input: SupportReadObservationInput): SupportReadObservation {
   const targets = collectPaths(input)
-  if (targets.length === 0) return { match: null, ambiguous: [] }
-  const matches: Array<{ readonly target: SupportTarget; readonly hash: string; readonly text: string }> = []
+  if (targets.length === 0) return { matches: [], ambiguous: [] }
+  const official = supportReadCandidates(input.resultText, input.meta).candidates
+  const matched: Array<{ readonly target: SupportTarget; readonly hash: string; readonly text: string }> = []
   for (const target of targets) {
     const current = input.readSupport(target.skillId, target.rel)
     if (current === null) continue
-    const candidates = [...supportReadCandidates(input.resultText, input.meta).candidates, ...numberedViewCandidates(input.resultText, current.text)]
+    const empty = current.text === '' && emptyReadMarker(input.resultText) ? [''] : []
+    const candidates = [...official, ...numberedViewCandidates(input.resultText, current.text), ...empty]
     if (!candidates.some((candidate) => candidate === current.text && sha256Hex(candidate) === current.hash)) continue
-    matches.push({ target, hash: current.hash, text: current.text })
+    matched.push({ target, hash: current.hash, text: current.text })
   }
-  if (matches.length === 1) return { match: matches[0] ?? null, ambiguous: [] }
-  return { match: null, ambiguous: matches.map((m) => `${m.target.skillId}:${m.target.rel}`) }
+  const groups = new Map<string, Array<{ readonly target: SupportTarget; readonly hash: string; readonly text: string }>>()
+  for (const entry of matched) {
+    const group = groups.get(entry.hash) ?? []
+    group.push(entry)
+    groups.set(entry.hash, group)
+  }
+  const matches: Array<{ readonly target: SupportTarget; readonly hash: string; readonly text: string }> = []
+  const ambiguous: string[] = []
+  for (const group of groups.values()) {
+    if (group.length > 1) ambiguous.push(...group.map((entry) => `${entry.target.skillId}:${entry.target.rel}`))
+    else if (group[0] !== undefined) matches.push(group[0])
+  }
+  return { matches, ambiguous }
 }

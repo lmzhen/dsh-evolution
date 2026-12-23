@@ -134,11 +134,11 @@ interface MarkdownLineScan {
 function scanMarkdownLine(line: string): MarkdownLineScan {
   const destinations: Array<{ start: number; end: number }> = []
   const code: Array<{ start: number; end: number }> = []
-  const refDef = /^\s{0,3}\[[^\]]+\]:\s*(<([^>]*)>|([^\s]+))/.exec(line)
+  const refDef = /^\s{0,3}\[(?!\^)[^\]]+\]:\s*(<([^>]*)>|([^\s]+))/.exec(line)
   if (refDef !== null) {
     const raw = refDef[2] ?? refDef[3] ?? ''
     if (raw !== '') {
-      const start = refDef.index + refDef[0].length - raw.length - (refDef[2] !== undefined ? 2 : 0)
+      const start = refDef.index + refDef[0].length - raw.length - (refDef[2] !== undefined ? 1 : 0)
       destinations.push({ start, end: start + raw.length })
     }
   }
@@ -208,7 +208,15 @@ function scanMarkdownLine(line: string): MarkdownLineScan {
             if (c === '(') pdepth += 1
             else if (c === ')') { if (pdepth === 0) break; pdepth -= 1 }
           }
-          if (q < line.length) { i = q + 1; continue }
+          if (q < line.length) {
+            if (j > open + 1) {
+              const inner = scanMarkdownLine(line.slice(open + 1, j))
+              for (const dest of inner.destinations) destinations.push({ start: dest.start + open + 1, end: dest.end + open + 1 })
+              for (const span of inner.code) code.push({ start: span.start + open + 1, end: span.end + open + 1 })
+            }
+            i = q + 1
+            continue
+          }
         }
       }
       i = open + 1

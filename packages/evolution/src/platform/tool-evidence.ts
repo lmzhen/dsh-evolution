@@ -201,14 +201,15 @@ function recordSupportReadImpl(ops: Ops, input: SupportReadInput): boolean {
       },
     })
     if (observed.ambiguous.length > 0) record({ code: 'tool-events.support-read-ambiguous', detail: observed.ambiguous.join(', ') })
-    const match = observed.match
-    if (match === null) return false
-    try {
-      deps.recordEvidence?.(input.actor, `support:${match.target.skillId}:${match.target.rel}`, match.hash, [`skills/${match.target.skillId}/${match.target.rel}`], 'tool.file')
-    } catch (error) {
-      record({ code: 'tool-events.evidence-failed', detail: `support:${match.target.skillId}:${match.target.rel}: ${errorDetail(error)}` })
+    if (observed.matches.length === 0) return false
+    for (const match of observed.matches) {
+      try {
+        deps.recordEvidence?.(input.actor, `support:${match.target.skillId}:${match.target.rel}`, match.hash, [`skills/${match.target.skillId}/${match.target.rel}`], 'tool.file')
+      } catch (error) {
+        record({ code: 'tool-events.evidence-failed', detail: `support:${match.target.skillId}:${match.target.rel}: ${errorDetail(error)}` })
+      }
+      observeUsage(ops, 'support', match.target.skillId, match.target.rel, input.sessionId, input.actor)
     }
-    observeUsage(ops, 'support', match.target.skillId, match.target.rel, input.sessionId, input.actor)
     return true
   } catch (error) {
     record({ code: 'tool-events.read-failed', detail: `support: ${errorDetail(error)}` })
