@@ -1,0 +1,36 @@
+? Verifying lockfile against supply-chain policies (26 entries)...
+Progress: resolved 1, reused 0, downloaded 0, added 0
+[WARN] Issues with peer dependencies found. Run "pnpm peers check" to list them.
+
+Packages: +6 -19
+++++++-------------------
+Progress: resolved 9, reused 3, downloaded 0, added 0
+Progress: resolved 9, reused 5, downloaded 0, added 0
+Progress: resolved 9, reused 6, downloaded 0, added 0
+[WARN] Request took 10977ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-ui
+[WARN] Request took 10986ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-skill-discovery
+[WARN] Request took 11006ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-client-kit
+[WARN] Request took 11043ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-merge-engine
+[WARN] Request took 11046ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-merge-ui
+[WARN] Request took 11065ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-merge
+[WARN] Request took 11065ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-skill-health
+[WARN] Request took 11075ms: https://registry.npmjs.org/minisearch
+[WARN] Request took 11111ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-maintenance
+[WARN] Request took 11097ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-all
+[WARN] Request took 11144ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-activity
+[WARN] Request took 11128ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-commands
+[WARN] Request took 11131ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-core
+[WARN] Request took 11137ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-curator
+[WARN] Request took 11149ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-approval
+[WARN] Request took 11176ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-review
+[WARN] Request took 11192ms: https://registry.npmjs.org/@lmzhen%2Fdsh-evolution-host
+Progress: resolved 9, reused 6, downloaded 0, added 1
+[WARN] Request took 11556ms: https://registry.npmjs.org/zod
+✓ Lockfile passes supply-chain policies (26 entries in 12s)
+Progress: resolved 9, reused 6, downloaded 0, added 5
+Progress: resolved 9, reused 6, downloaded 0, added 6
+Progress: resolved 9, reused 6, downloaded 0, added 6, done
+Added 2 entries to minimumReleaseAgeExclude in pnpm-workspace.yaml (set minimumReleaseAgeStrict to true to gate these updates with a prompt):
+  @lmzhen/dsh-evolution-all@0.76.0
+  @lmzhen/dsh-evolution@0.76.0
+Done in 14.3s using pnpm v11.17.0

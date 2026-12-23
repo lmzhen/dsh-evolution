@@ -1,0 +1,19 @@
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@deepseek-ai/dsh@0.3.0-rc.4',
+npm warn EBADENGINE   required: { node: '^24.22.3 || >=26.13.1' },
+npm warn EBADENGINE   current: { node: 'v26.4.0', npm: '12.0.2' }
+npm warn EBADENGINE }
+npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+npm warn cleanup Failed to remove some directories [
+npm warn cleanup   [
+npm warn cleanup     'C:\\Users\\limengzhen\\AppData\\Roaming\\npm\\node_modules\\@deepseek-ai\\.dsh-MLt6tUEp',
+npm warn cleanup     [Error: EPERM: operation not permitted, unlink 'C:\Users\limengzhen\AppData\Roaming\npm\node_modules\@deepseek-ai\.dsh-MLt6tUEp\node_modules\@koromix\koffi-win32-x64\win32_x64\koffi.node'] {
+npm warn cleanup       errno: -4048,
+npm warn cleanup       code: 'EPERM',
+npm warn cleanup       syscall: 'unlink',
+npm warn cleanup       path: 'C:\\Users\\limengzhen\\AppData\\Roaming\\npm\\node_modules\\@deepseek-ai\\.dsh-MLt6tUEp\\node_modules\\@koromix\\koffi-win32-x64\\win32_x64\\koffi.node'
+npm warn cleanup     }
+npm warn cleanup   ]
+npm warn cleanup ]
+
+changed 663 packages in 6m

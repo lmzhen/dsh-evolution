@@ -40,6 +40,7 @@
   - Issue #34：已回复并 `completed` 关闭 — https://github.com/lmzhen/dsh-evolution/issues/34#issuecomment-7979847693
   - Issue #35：已回复并 `completed` 关闭 — https://github.com/lmzhen/dsh-evolution/issues/35#issuecomment-7979850394
   - PR #36：已致谢说明已落地等价修复与 user 请求消息契约修正，并关闭（未合并原分支）— https://github.com/lmzhen/dsh-evolution/pull/36#issuecomment-7979853283
+- **发布后运维（2026-12-23）**：按用户指令将运行中的 3080 在线升级到 global DSH `0.3.0-rc.4` + `@lmzhen/dsh-evolution-all@0.76.0`（真实 home `D:\dsh\_lab\audit3\web-registry-0691`；旧平台 rc.2 / 插件 0.69.1；已备份、停止/重启 3080，升级后 10/10 Workbench 页面与 14/14 API 探针通过，3081/3120/桌面端未动）。记录见 [LIVE-3080-UPGRADE.md](./LIVE-3080-UPGRADE.md)。
 
 ## 未验证 / 边界
 

@@ -1,0 +1,61 @@
+{
+  "timestamp": "2026-12-23T14:37:16+08:00",
+  "port": 3080,
+  "hostPid": 241544,
+  "hostStart": "2026-12-23T14:28:13+08:00",
+  "home": "D:\\dsh\\_lab\\audit3\\web-registry-0691",
+  "globalDsh": "0.3.0-rc.4",
+  "nodeVersion": "v26.4.0",
+  "nodeEngineWarning": "rc.4 declares node ^24.22.3 || >=26.13.1; system Node is v26.4.0 (npm EBADENGINE warning). Host boots and passes all checks, but upgrading Node to a supported version is recommended.",
+  "profileDependencies": {
+    "@lmzhen/dsh-evolution-all": "^0.76.0"
+  },
+  "profileBundles": [
+    "@deepseek-ai/dsh-base",
+    "@deepseek-ai/dsh-web-app",
+    "@lmzhen/dsh-evolution-all"
+  ],
+  "installedLmzhen": [
+    "@lmzhen/dsh-evolution@0.76.0",
+    "@lmzhen/dsh-evolution-all@0.76.0"
+  ],
+  "old069InLockfile": 0,
+  "backups": {
+    "root": "D:\\dsh\\_lab\\upgrade-3080-20261223",
+    "homeBackup": "D:\\dsh\\_lab\\upgrade-3080-20261223\\home-backup",
+    "homeBackupFiles": 2609,
+    "homeBackupBytes": 18509082,
+    "globalDshBackup": "D:\\dsh\\_lab\\upgrade-3080-20261223\\global-dsh-0.3.0-rc.2",
+    "globalDshBackupFiles": 43317,
+    "globalDshBackupBytes": 676729938
+  },
+  "preservation": {
+    "sessionFileBeforeAfterSame": true,
+    "cordisPatchBeforeAfterSame": true,
+    "workspaceJsonBeforeAfterSame": true,
+    "legacyCuratorStateBeforeAfterSame": true,
+    "credentialsFile": "platform-managed auth store rewritten at startup; backup retained (not inspected/copied into repo)",
+    "evolutionStateDb": "newly created fresh by 0.76.0 (old home had no 1.0 state.db); legacy merge/leases/reports dirs preserved"
+  },
+  "otherHosts": {
+    "3081": 200936,
+    "3120": 44492,
+    "53925": 218516
+  },
+  "browserWarmAcceptance": {
+    "pages": 10,
+    "loading": 0,
+    "failed": false,
+    "runtimeExceptions": 0,
+    "consoleErrors": 0,
+    "apiResponses": 12,
+    "apiStatuses": [200]
+  },
+  "apiFinalProbe": {
+    "ops": 14,
+    "allOk": true
+  },
+  "hostLeftRunning": true,
+  "rollbackExecuted": false
+}
+

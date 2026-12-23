@@ -1,0 +1,45 @@
+{
+  "timestamp": "2026-12-23T14:20:33.3298822+08:00",
+  "port": 3080,
+  "hostPid": 22488,
+  "hostStart": "2026-12-15T16:36:27.867078+08:00",
+  "home": "D:\\dsh\\_lab\\audit3\\web-registry-0691",
+  "profileDeps": {
+    "@lmzhen/dsh-evolution-all": "^0.69.1"
+  },
+  "profileBundles": [
+    "@deepseek-ai/dsh-base",
+    "@deepseek-ai/dsh-web-app",
+    "@lmzhen/dsh-evolution-all"
+  ],
+  "installed": [
+    "@lmzhen/dsh-evolution-activity@0.69.1",
+    "@lmzhen/dsh-evolution-all@0.69.1",
+    "@lmzhen/dsh-evolution-approval@0.69.1",
+    "@lmzhen/dsh-evolution-client-kit@0.69.1",
+    "@lmzhen/dsh-evolution-commands@0.69.1",
+    "@lmzhen/dsh-evolution-core@0.69.1",
+    "@lmzhen/dsh-evolution-curator@0.69.1",
+    "@lmzhen/dsh-evolution-host@0.69.1",
+    "@lmzhen/dsh-evolution-maintenance@0.69.1",
+    "@lmzhen/dsh-evolution-memory@0.69.1",
+    "@lmzhen/dsh-evolution-merge@0.69.1",
+    "@lmzhen/dsh-evolution-merge-engine@0.69.1",
+    "@lmzhen/dsh-evolution-merge-ui@0.69.1",
+    "@lmzhen/dsh-evolution-platform@0.69.1",
+    "@lmzhen/dsh-evolution-review@0.69.1",
+    "@lmzhen/dsh-evolution-skill-discovery@0.69.1",
+    "@lmzhen/dsh-evolution-skill-health@0.69.1",
+    "@lmzhen/dsh-evolution-tool-skill-manage@0.69.1",
+    "@lmzhen/dsh-evolution-ui@0.69.1"
+  ],
+  "globalDsh": "0.3.0-rc.2",
+  "globalDshPath": "C:\\Users\\limengzhen\\AppData\\Roaming\\npm\\node_modules\\@deepseek-ai\\dsh",
+  "nodeVersion": "v26.4.0",
+  "sessions": "sessions\\--D-dsh--\\session-b794d568-7b32-4cea-85a4-ed2f49c3d1d7\\session.v4.jsonl.zstd",
+  "otherHosts": {
+    "3081": 200936,
+    "53925": 218516,
+    "3120": 44492
+  }
+}
