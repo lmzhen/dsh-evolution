@@ -1,8 +1,8 @@
 # 版本差异「改动预览」— 块级改动渲染设计方案
 
-- 版本：**v3.1**（v1→v2 Round 1；v2→v3 Round 2；v3→v3.1 Round 3；见 `REVIEW-ROUND-1/2/3.md`）
-- 日期：2026-12-23；基线源码 `e90dc4f81`；设计文档上一版 `87ce1617e`；平台 `@deepseek-ai/dsh@0.3.0-rc.4`
-- 状态：v3.1 待**窄范围 delta 复核**（只审 Round 3 阻断项与新增反例；通过后实施）；此前不写实现代码。v3.1 阅读功能已实现并隔离验收、**未发布**；包版本仍 0.76.0；3080 仍运行旧 0.76.0。
+- 版本：**v3.2**（v1→v2 Round 1；v2→v3 Round 2；v3→v3.1 Round 3；v3.1→v3.2 Round 3 delta 复核；§13 为本轮修订并**优先于前文冲突表述**）
+- 日期：2026-12-23；基线源码 `e90dc4f81`；设计文档上一版 `d8e9dce76`；平台 `@deepseek-ai/dsh@0.3.0-rc.4`
+- 状态：v3.2 待**极窄 delta 回查**（仅核 §13 是否闭合 delta 阻断项）；通过后实施。已实现并验收的是 `e90dc4f81` 阅读功能（未发布）；本设计尚未实施；包版本仍 0.76.0；3080 仍运行旧 0.76.0。
 - 源码相对本仓库；上游源码相对 `D:\dsh\_lab\evolution-1.0\r96-rc4-build\upstream-rc4`。
 
 ## 1. 目标、基线、用户假设
@@ -274,4 +274,78 @@ export interface HistoryDiffData { /* existing… */ changes?: HistoryChangesDat
 - v1（2026-12-23）：初稿；Round 1 三透镜 `adopt with changes`。
 - v2：Round 1 修订；Round 2 三透镜 `adopt with changes`。
 - v3：Round 2 修订；Round 3 三透镜：产品 `sound with fixes`、协议/架构 `adopt with changes`（无拒绝）。
-- v3.1：Round 3 修订：A″-refs 删除定义/引用层；`hasList`；`\[`/`$$`/围栏 info/转义；位置重写（HTML 块/首内容/按侧/heading/首行/C#）；全局 moved 抵消/单对原始 gap/DP；空行 0 卡；`whitespaceOnly`；focus 上限/多 run/表头/长卡折叠；`strictRoot` 全分支/hidden per field/metaDiffHidden 前缀；摘要独立/删除 onlyMeta、onlyOtherSettings；`两版正文`；fallback 全 source/missing 仅 source/统计改写；首版 non-render 默认 source；`PreviewSingle` regionLabel/firstVersionInfoHint；HTML 白名单；`DEFAULT_DIFF_MODES`；`changePreview` required；DCR 账本更正；lab 差分；测试/种子/限制全量更新。待 delta 窄复核。
+- v3.1：Round 3 修订：A″-refs 删除定义/引用层；`hasList`；`\[`/`$$`/围栏 info/转义；位置重写（HTML 块/首内容/按侧/heading/首行/C#）；全局 moved 抵消/单对原始 gap/DP；空行 0 卡；`whitespaceOnly`；focus 上限/多 run/表头/长卡折叠；`strictRoot` 全分支/hidden per field/metaDiffHidden 前缀；摘要独立/删除 onlyMeta、onlyOtherSettings；`两版正文`；fallback 全 source/missing 仅 source/统计改写；首版 non-render 默认 source；`PreviewSingle` regionLabel/firstVersionInfoHint；HTML 白名单；`DEFAULT_DIFF_MODES`；`changePreview` required；DCR 账本更正；lab 差分；测试/种子/限制全量更新。
+- v3.2（Round 3 delta 复核修订；本 §13 优先于前文冲突处）：见 §13。
+
+## 13. v3.2 — delta 复核修订（优先于前文）
+
+以下为 Round 3 三位 delta 评审（协议/架构/产品均 `sound with fixes`）的局部规则修正；不改 DTO 结构（仅加 `bodyChanged` 字段）、不改接缝/预算主体，仅修正片段器/位置/引用掩码/首版判定/noBody/文案与种子，之后做一次极窄 delta 回查。
+
+### 13.1 片段器（协议/架构 delta B1/B2）
+
+1. **列表项判定包含 bare 标记**：`isListLine = /^ {0,3}([-+*]|\d+[.)])(?:[ \t]+|$)/`（`1.`、`10.`、`-`、`-\tx` 空项也置 `hasList`）；空行合并仍 `hasList && (下一非空行为列表项 || 以 ≥2 空格/tab 缩进)`；补 `1.\n\n  1. 乙`、`10.\n\n1. a`、`-\n\n-\tx` 反例。
+2. **保护开行不再用 hasList 任意缩进**：围栏、`$$`、`\[`、HTML 注释/pre/script/style/textarea/CDATA/PI/声明、脚注定义的开行一律只认 `^ {0,3}`（顶层）；列表内 4+ 空格的缩进块由 `hasList` 的“跨空行并入”整段保留（渲染等同整篇），不再开跨空行保护态。避免把列表内缩进代码里的假 ```` ``` ````/`$$`/`<pre>`/`<!--` 当保护到 EOF（B2a）。
+3. **列表内围栏容器感知**：`^ {0,3}` 围栏开行若此时 `hasList` 且缩进 >0 → 记 `listFence`，`openIndent` = 开行缩进；闭合要求同字符、长度≥open、行尾仅空白、缩进列在 `[openIndent, openIndent+3]`；顶层围栏闭合缩进 ≤3。若保护中遇到缩进**小于**当前 `openIndent` 的围栏行（如列表内 2 空格围栏遇到 col0 ```` ``` ````）：不闭合，按**新的开行**处理（替换状态；col0 即顶层开行，未闭合到 EOF）→ 与平台“列表内 code + 顶层未闭合 fence”一致（B2b）；遇到 indent > `openIndent+3` 的围栏行视为内容。
+4. **`$$`**：开行（≤3 空格）`$$` run 恰为 2，去掉开头 `$$` 与尾随空白后本行不含 `$$`；**向前 lookahead 找到合法闭合行才开**（否则不开，不吞尾）；闭合行：trim 后尾部 `$` run 恰为 2，其前连续反斜杠数为**偶数**（`\\$$` 闭合、`\$$` 不闭；`$$$` 不闭）；`$$ 表示…`/`$$` 无闭合→不开；单行 `$$a+b$$ is formula.` 不开。
+5. **`\[`**：开行（≤3 空格）`\[`，去掉开头后本行无 `\]` 且不再出现第二个 `\[`；**lookahead 找到合法闭合行才开**；闭合：trim 后以 `]` 结尾，其前连续反斜杠数为**奇数**（`\]`/`\\\]` 闭；`\\]` 不闭）；无闭合→不开。
+6. **脚注保护态（B2）**：
+   - 空行：仅当其后首个非空行**不以 ≥4 空格/tab 缩进**时才结束脚注态/片段；否则并入空白与后续行。
+   - 非空行：仅当它是**新的跨空行保护起点**（围栏开行 / `$$` 开行 / `\[` 开行 / HTML 注释或 pre|script|style|textarea / CDATA / PI / 声明 / 新的 `^ {0,3}\[\^n\]:` 定义）才结束当前脚注段并按新起点重新分派；其余非空行（含惰性续行 `second`、`> q`、`1. a`、`===`/`---`、缩进 `<pre>`/`$$`/`\[` 等）留在脚注内；列表项行照常置 `hasList`；嵌套 `[^n]:` 另起片段。补 `[^1]: first\nsecond\n\n    third`、`[^1]: note\n1. a\n\n1. b`、`[^1]: note\n```\ncode\n\nmore\n````、`[^1]: a\nb\n===\n\n    x`、`[^1]: a\nb\n---\n\n    x`。
+7. 片段/位置共用同一份 **line facts**（`scan.ts` 导出/内部共享）：每行 `protected`（fence/math/HTML 原始块/脚注）、`htmlBlock`（type 1–7）、`atx`、`setextUnderline`；位置扫描不再另写一套 HTML/setext 规则。
+
+### 13.2 位置（协议/架构 delta B3、产品 delta 建议）
+
+1. **HTML 块精确类型**（位置与 refs/html 探针均用）：
+   - type 1 `<!--` 到 `-->`；type 2 `<pre|script|style|textarea` 到闭合标签；type 3 `<![CDATA[` 到 `]]>`；type 4 `^ {0,3}<\?` 到 `?>`；type 5 `^ {0,3}<!`（非注释/CDATA）到 `>`：均**只消费到闭符所在整行**（`<!-- c -->\n## 安装` 的 `## 安装` 正常建栈）。
+   - type 6：行首 `^ {0,3}<(blocktag)(\s|>|$)`（blocktag 列表：address/article/aside/base/basefont/blockquote/body/caption/center/col/colgroup/dd/details/dialog/dir/div/dl/dt/fieldset/figcaption/figure/footer/form/frame/frameset/h1-h6/head/header/hr/html/iframe/legend/li/link/main/menu/menuitem/nav/noframes/ol/optgroup/option/p/param/search/section/summary/table/tbody/td/tfoot/th/thead/title/tr/track/ul）→ 到空行。
+   - type 7：整行仅一个完整开/闭标签（`<tag ...>` 或 `</tag>`，其后仅空白；tag 不是 pre/script/style/textarea）→ 到空行。
+   - 非块标签带文本 `<span>text`、`<b>粗体`、`<https://x>` 自动链接、`<string>` 不是 HTML 块；`<div>\n## h\n</div>`、`<b>\n## h\n</b>` 是 HTML 块。
+2. **setext 判定**：首非空行为 paragraph-like（非 fence/quote/list/indent≥4/HTML 块/ATX），且其后的下划线行 `^ {0,3}(=+|-+)\s*$` 之前只有段落行（无 ATX/list/quote/HTML/空行中断）才 `startsSetext=true`；`> q\n---`、`- a\n---`、fence 首行 → false；`a\nb\n---` → true（首内容段不标开头）。
+3. **段首连续标题串**：段首若有多行连续列 0 ATX 后才出现正文（`## 安装\n### 步骤\n改`、`## A\n## B\ntext`），`section` = 处理完这段**段首连续标题串**后的栈路径（安装 › 步骤 / B）；其后段内再出现的标题只更新栈、不改本段 section。`headingOnly`（全部非空行为 ATX）：`section`=首个标题 pop 后父路径、`heading:true`；`start` 仅首个非标题内容段（entry stack 空、非 setext-start、非 headingOnly）。
+4. **`heading` 口径**：removed 取旧侧 `headingOnly`；added 取新侧 `headingOnly`；modified **仅两侧都 headingOnly** 才 `heading:true`；`涉及章节` 跳过 `heading:true`；modified 只取新侧位置（section/start），不回头取旧。
+5. **路径截断保留叶节点**：从当前节向上取整段，总长 ≤240（超出在左侧加 `… › `，保留最近的父/当前节）；单段 ≤120。
+6. 补测：`<!-- c -->\n## 安装`、`<pre>x</pre>\n## 安装`、`<span>text\n## 安装`、`<b>粗体\n## 安装`、`<https://x>\n## 安装`、`<div>\n## h\n</div>`、`<b>\n## h\n</b>`、`> q\n---`、`- a\n---`、`a\nb\n---`、`## 安装\n### 步骤\n改`、`## A\n## B\ntext`、长路径保留叶。
+
+### 13.3 refs/plain 掩码与文案（产品 delta 1、协议 N2/N4、架构 B1）
+
+1. **`maskForRefs(segment)`**（仅探测用）依次掩掉：
+   - 围栏代码块（与 scan 同 fence 规则，含内容）；
+   - 缩进代码行（行首 ≥4 空格或 tab；`<pre>` 块整段到 `</pre>`）；
+   - 数学：块级 `$$…$$`/`\[…\]`（与 scan 同 lookahead/奇偶规则）、行内 `$$…$$`、`$…$`（不跨行、成对）、`\(…\)`；
+   - HTML 注释 `<!--…-->`、HTML 标签 `<[^>]*>`（含属性）、自动链接 `<scheme:…>`/`<email>`；
+   - 合法 inline link/image：`!?[text](dest)`，dest 非空、无空白/控制字符、括号配对（可含一层平衡括号、转义），不含 title（`[x](url "t")` 保守 plain；`[x]()` 非空 dest 拒）；匹配为 `![` 也要 `!` 前缀一致。
+   - 剩余掩码文本若含 `[` 或 `![` → `plain refs`；否则 markdown。代码内 `dp[i][j]`/`[^1]`、缩进代码 `Click loc=[x, y]`、`\[…\]`/`$a[x]$` 不 plain；任务列表/`[注意]`/失效 inline/带 title inline/普通方括号 plain（已接受保守面）。
+   - **行内代码匹配**仅在段内、以空行/块为界；反引号 run 等长配对，未闭合 backtick 当字面（不掩），拿不准退 plain 优先；补 `` `a``b` [t](url) ``、跨空行反引号+定义在段外反例。
+2. **`plainRefs` 文案**（8 语）：`这一项含方括号写法或引用/脚注，这里按原样显示；可在「两版正文」或「原文」查看排版（长文只显示前一部分）。`（不再断言只是引用/脚注；长文 hedge）。
+3. **长 plain modified 也折叠改前**：`isLongModified` 对 `markdown` 与 `plain` 都生效：旧全文（含 `<pre>`）放 `<details>`，默认显示新；added/removed 不变；omitted 不折叠。
+4. **HTML 提示**：仅小写标签或长度>1 的已知元素标签（`<p>`/`<div>`/`<details>` 提示；`<P>`/`<Promise<P>>`/`<string>`/`<https://…>`/注释/PI/CDATA/声明不提示）；文案 `这里含 HTML 或尖括号标签，按原样显示`。
+5. **切片 2 门槛可操作**：`evidence/refs-cases.json` 冻结 R2/R3 引用反例；真实语料（当前库+历史）中 ref/footnote 改动卡占比 ≥10% 或用户明确要求；块上下文/定义收集反例全绿 + 独立评审；DTO 不变、客户端零改动；首选平台同源解析/行映射而非再手写 defs。
+
+### 13.4 noBody / 原文空框 / `bodyChanged`（产品 delta 2、协议 N3）
+
+1. DTO `ready` 增 `bodyChanged: boolean`（`oldDoc.body !== newDoc.body`；LF 规范化后比较；纯 CRLF 差异为 false）。
+2. 客户端原文：`hasDiff && d.hunks.every(h => h.oldText==='' && h.newText==='') && (d.linesAdded>0 || d.linesRemoved>0)` → 显示 `reader.blankOnlyDiff` = `这处只增删了空行或换行，逐行内容看不出差别；行数变化已计入上方。`（不再空 `<pre>`）；否则正常 `DiffSource`。
+3. 摘要：
+   - 新增 `changes.bodyFormatOnly` = `正文只调整了空行或格式；引用块/代码块等的范围可能随之变化。`；当 `totalChanges===0 && changes.length===0 && !reordered && bodyChanged` 时输出（可同时有 meta/other/unavailable/truncated/hidden 句；不再被 meta 吞掉）。
+   - `noBody` 仅当 `totalChanges===0 && changes.length===0 && !reordered && !bodyChanged && metaChanges.length===0 && !metaOtherChanged && !metaUnavailable`：`改动预览里没有可见变化（可能只改了技能信息的写法/格式）；逐行差异请看原文`。
+   - `blankOnlyDiff`（原文占位）与 `bodyFormatOnly` 可同屏；补 `A\n\nB→A\nB`、`## H\n\ntext→## H\ntext`、紧↔松、`> q\n\ncont→> q\ncont`、meta+空行、frontmatter 格式 only 的测试；旧 30 项/新验收断言原文不为空框。
+4. `large` 文案改 `这一项较长，这里没有展开全文；原文和两版正文也可能只显示前一部分。`（focus/excerpt 仍显示在上方；omitted+whitespaceOnly 只显示空白提示+此句，无“只显示摘录”）。
+5. `focusPartial` = `改动处（只摘录了一部分）`；`metaUnavailable` = `开头的技能信息这里没法比较（格式有问题），有没有变化请到原文查看；其他设置也一样。`；`wholeCompareNote` 写“每版最多显示前 2 万字；长文只显示前一部分”；`missing` 去重：`fallbackMissing` = `上一版内容缺失，无法比较；下面按整篇新增显示。`、`missingStat` = `按整篇新增显示：+{added} 行（长文只显示前一部分）`；`parse-failed` 用 `changes.fallbackParse` = `这里无法显示改动预览，请到「原文」查看（长文只显示前一部分）。`（两版正文可能只有 noRenderBody，不指它）；`missing` 先于 `hunks===0` 判定（`missing + hunks 0` 仍显示 missing 提示/仅原文）。
+
+### 13.5 首版归类用 `history.body`（产品 delta 3、协议 N1）
+
+- 首版使用专用 `FirstVersionDiff`（`VersionDiff` 在 `against===undefined` 时返回它；非首版不请求 body）：同时 `useQuery(q.skillDiff)` + `useQuery(q.skillBody)`；`kind = classifyDisplayBody(body.display)`（与 `PreviewSingle` 同源）；`resolveDiffModes({against:null, hunks, firstBodyKind: kind})`：available `['new','source']`；default `kind==='render' ? 'new' : 'source'`；body loading → LoadingBlock，failed → FailureBlock；首版 new 显示 `PreviewSingle`（同一 `q.skillBody` 缓存，无额外请求；`regionLabel=reader.newOnly`；`firstVersionInfoHint` 在 render 时显示）；首版 non-render 默认 source（原文/统计），`整篇新增` 可切→noRenderBody；空 raw（hunks=0）仍无 tabs + noBody（`FirstVersionDiff` 仍先取 body，请求=1 diff+1 body；可接受并验收）。请求：首版任何情况 = 1 diff + 1 body（冷缓存）；首版 new 无 raw 统计。
+- `reader.firstVersionInfoHint` = `开头的技能信息请看原文（过长只显示前一部分）。`；由 `PreviewSingle` 在 `kind==='render'` 时与 `firstVersionNote` 一起渲染。
+- 种子：51 行 frontmatter（如 flyai 形态）、40/45 行边界、长 frontmatter-only → 默认 `整篇新增`（render）或 `原文`（non-render），不得因 hunk 窗口误判；补单测/真机。
+
+### 13.6 其余 delta 非阻断项采纳
+
+- `heading` 口径见 §13.2.4；`涉及` 用对应侧 section（removed old，其余 new），跳过 `heading:true`/空/开头；en 用 `Sections`（“涉及章节”），不称 Chapters。
+- `focus` >400 行/超 cells 回退：若 `oldMid/newMid` 首 240 码点相同（看不到差异），改为取**首个不同行**的字符级公共前后缀窗口（前后各 24 码点，≤240，`clipped:true`）；保证摘录能看出差异；补测试。
+- 摘要 `summarizeChanges(t, data)` 签名：纯函数接收 `Translate` 与 ready data，返回 `{texts: string[], locations: string[], ...flags}`（组件直接渲染 texts；flat 测试用 `makeT(lang)` 枚举 8 语）；`reader.changes`/`reader.newOnly` 列入新增文案键清单；`changes.field.*` 只经 `FIELD_KEYS` 字面映射；`firstVersionInfoHint` 绑定见 §13.5。
+- 20 卡性能门槛：真机 longtask 目标**无 >200ms 任务**（记录实际值；超出先优化/下调 `maxChanges` 并回评审）；服务端 1000 段/200k P95 目标 ≤1s（记录）。
+- 相似度测试用真实长度文本：`[A,B,C]→[B,A,C edited]` 中 `C` 与 `C edited` 若单字符则 sim=0（按规则 removed+added）；要测 modified 请用 `C 段落原文`→`C 段落改写后` 等；`→[B,A,D]` 的 D 与 C 不相似才 2 卡；标题+正文重写需正文相似才 modified，完全重写按 removed+added；种子/单测钉死实际期望；`[A,B]→[B',A]` 预期新增 B'（开头）+删除 B、无 reorder 提示，写入限制。
+- 设计口径统一：“已实现并验收的是 `e90dc4f81` 阅读功能（未发布）；本设计尚未实施；0.77.0 未发布；3080 仍 0.76.0。”
+- 验收种子补充：任务列表/`[注意]`/titled link/invalid inline、缩进代码 `[x, y]`、`\[…\]` 与含 `[` 的 `$…$`、51 行 frontmatter 首版、noBody→原文非空框、`## 安装\n### 步骤\n改`、`## A\n## B\ntext`、meta+空行、missing+空 raw、parse-failed 进两版正文（notice 指原文）、`[^1]: first\nsecond\n\n    third`、`1.\n\n  1. 乙`、`10.\n\n1. a`、`> q\n\ncont`、`Promise<P>`/`<P>` 不提示、`<details>` 提示；en/de/ru 与 390 compare 截图如不可做则列未验证（发布前补）。
+- 测试/验收组织：扫描器/位置/focus/diff 边角放 domain spec + lab oracle（mdast+gfm + 平台 math 探针；真机 MarkdownText DOM）；真机聚焦默认路径与风险卡；新 spec 若近 1000 行按 position/refs/meta 拆。
+
