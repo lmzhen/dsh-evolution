@@ -1,0 +1,47 @@
+RES modalDismissed {"ok":true}
+SHOT 01-main-preview.png
+RES mainPreview {"ok":true,"md":true,"h1":"发布前核对","h2Count":2,"h1Style":{"size":"18px","line":"25.2px","color":"rgb(15, 17, 21)","family":"-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif"},"h2Style":{"size":"16px","line":"22.4px","color":"rgb(15, 17, 21)","family":"-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif"},"titleStyle":{"size":"20px","line":"28px","color":"rgb(27, 33, 27)","family":"\"Segoe UI\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif"},"pStyle":{"size":"14px","line":"24px","color":"rgb(15, 17, 21)","family":"-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica 
+SHOT 02-main-source.png
+RES mainSource {"ok":true,"preStart":"# 发布前核对\n\n这是 **当前版本（v10）**，带 `行内代码` 和 [相对链接](references/checklist.md) 以及 [外部链接](h","hasFrontmatter":false,"toggle":[["原文","true"],["预览","false"]],"reqDelta":0}
+SHOT 03-long-main-preview.png
+RES longMainPreview {"ok":true,"md":true,"mdChars":19944,"warn":["只显示前 19946 / 共 27628 字；后面的内容这里看不到。"],"warnAbove":true,"h1":"长篇技能","h1Size":"18px","toggle":[["原文","false"],["预览","true"]]}
+RES longMainSource {"ok":true,"note":"正文较长，只显示前 19946 / 共 27628 字。","preChars":19946,"toggle":[["原文","true"],["预览","false"]]}
+SHOT 04-edge-main.png
+RES edgeMain {"ok":true,"md":false,"noRender":true,"toggle":[["原文","false"],["预览","true"]]}
+RES edgeSource {"ok":true,"start":"---\nname: reading-edge\ndescription: \"只有技"}
+RES rows {"count":9,"rows":[{"i":0,"name":"v10","summary":"v9 final rich body","buttons":["与上一版比较","查看这一版正文"]},{"i":1,"name":"v9","summary":"v8 whitespace only","buttons":["与上一版比较","查看这一版正文","回退"]},{"i":2,"name":"v8","summary":"v7 long B","buttons":["与上一版比较","查看这一版正文","回退"]},{"i":3,"name":"v7","summary":"v6 long A","buttons":["与上一版比较","查看这一版正文","回退"]},{"i":4,"name":"v6","summary":"v5 malformed unclosed","buttons":["与上一版比较","查看这一版正文","回退"]},{"i":5,"name":"v5","summary":"v4 frontmatter only","buttons":["与上一版比较","查看这一版正文","回退"]},{"i":6,"name":"v4","summary":"v3 metadata only","buttons":["与上一版比较","查看这一版正文","回退"]},{"i":7,"name":"v3","summary":"v2 pure insertion","buttons":["与上一版比较","查看这一版正文","回退"]},{"i":8,"name":"v2","summary":"v1 first rich body","buttons":["查看整篇新增","查看这一版正文","回退"]}]}
+RES firstSource {"ok":true,"stat":"这是第一版，整篇都是新增：+36 / −0 行","del":0,"add":36,"topBarButtons":["原文","整篇对照","收起比较"],"expanded":[["查看整篇新增","true"],["查看这一版正文","false"]],"closeAtTop":true}
+SHOT 05-first-compare.png
+RES firstCompare {"ok":true,"note":true,"sides":1,"titles":["这一版 v2"],"md":1,"region":{"role":"region","label":"整篇对照","tab":"0"},"wholeNote":false}
+RES pureInsertSource {"ok":true,"stat":"v14 与 v13 比较：+4 / −0 行","del":0,"add":4,"truncated":false}
+SHOT 06-pure-insert-compare.png
+RES pureInsertCompare {"ok":true,"titles":["上一版 v13","这一版 v14"],"sides":2,"md":2,"wholeNote":true,"close":["原文","整篇对照","收起比较"],"scroll":{"clientHeight":387,"scrollHeight":387,"maxHeight":"561.4px","overflowY":"auto"},"bodyRequests":2,"allRequests":19}
+RES compareCloseVisibility {"ok":true,"barTop":217,"barBottom":246,"viewport":802,"visible":true,"scrollTop":0,"scrollClientHeight":387,"scrollHeight":387,"maxHeight":"561.4px","nextRowExists":true}
+RES cacheReuse {"ok":true,"delta":0}
+SHOT 07-metadata-compare.png
+RES metadataCompare {"ok":true,"same":true,"md":0}
+SHOT 08-frontmatter-compare.png
+RES frontmatterCompare {"ok":true,"titles":["上一版 v4","这一版 v5"],"md":1,"noRenderCount":1,"sides":2}
+SHOT 09-malformed-compare.png
+RES malformedCompare {"ok":true,"md":0,"noRenderCount":2,"sides":2,"yamlShown":false}
+SHOT 10-long-A-compare.png
+RES longACompare {"ok":true,"md":1,"sides":2,"noRender":true,"truncWarn":["只显示前 19946 / 共 27628 字；后面的内容这里看不到。"],"scroll":{"clientHeight":559,"scrollHeight":17276}}
+SHOT 11-same-partial.png
+RES samePartial {"ok":true,"note":true,"md":1,"sides":1,"titles":["这一版 v16"],"warn":["只显示前 19947 / 共 23010 字；后面的内容这里看不到。"],"scroll":{"clientHeight":559,"scrollHeight":20563},"longTasksObs":true}
+RES longCompareScroll {"ok":true,"visible":true,"barTop":64,"barBottom":94,"scrollTop":20004,"scrollClientHeight":559,"scrollHeight":20563,"maxHeight":"561.4px","nextRowExists":true}
+SHOT 12-empty-side-compare.png
+RES whitespaceCompare {"ok":true,"md":1,"sides":2,"noBody":1}
+SHOT 13-version-body-preview.png
+RES versionBodyPreview {"ok":true,"md":true,"toggles":[["原文","false"],["预览","true"]],"closeTop":true}
+RES versionBodySource {"ok":true,"preStart":"# 发布前核对\n\n这是 **第一段**，带 `行内代码` 和","md":false,"closeTop":true}
+RES versionBodyFrontmatter {"ok":true,"md":false,"noRender":true,"toggle":2}
+SHOT 14-narrow-800-main.png
+RES narrow800 {"ok":true,"innerWidth":800,"docScrollWidth":800,"workbenchScrollWidth":744,"workbenchClientWidth":744,"detail":{"left":56,"right":795,"width":739},"overflow":false}
+SHOT 15-dark-main.png
+RES dark {"ok":true,"dark":"rgb(21, 21, 23)","textColor":"rgb(249, 250, 251)","h1Color":"rgb(249, 250, 251)"}
+SHOT 16-font16-main.png
+RES font16 {"ok":true,"h1":20.3,"h2":18,"title":22.5,"h1BelowTitle":true,"overflow":false,"docFont":"16px"}
+RES console {"ok":true,"errors":[]}
+RES requests {"total":34,"counts":{"overview":1,"history.skills":1,"approval.pending":1,"merge.view":1,"skills.detail":5,"history.versions":5,"history.diff":8,"history.body":12}}
+RES longTasks {"items":[52]}
+DONE failures=

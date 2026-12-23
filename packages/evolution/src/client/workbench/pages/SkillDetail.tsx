@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import type { HistoryVersionsData, SkillDetailData, VersionRow } from '../../../shared/contract.ts'
+import { API_LIMITS, type HistoryVersionsData, type SkillDetailData, type VersionRow } from '../../../shared/contract.ts'
 import { formatDateTime, timeAgoText } from '../../core/format.ts'
 import { q } from '../../core/queries.ts'
 import { historyUndo, skillsArchive, skillsPin, skillsRestore, skillsUnpin } from '../../models/commands.ts'
@@ -11,6 +11,8 @@ import { Pill, TechDetails, cx } from '../../ui/primitives/index.tsx'
 import { useCommands, useQuery, useUi } from '../hooks.tsx'
 import { useLang, useT } from '../runtime.tsx'
 import { FailureBlock, LoadingBlock } from '../StateBlocks.tsx'
+import { BodyReader, PreviewDiff } from './SkillDetailReading.tsx'
+import { ReadingToggle } from '../../ui/markdown/ReadingToggle.tsx'
 
 export interface SkillDetailProps { readonly name: string; readonly row: SkillRow | undefined; readonly narrow: boolean; readonly focusSeq: number; readonly refreshToken: number; readonly onBack: () => void }
 type Notice = { readonly tone: 'ok' | 'error'; readonly text: string }
@@ -121,7 +123,7 @@ function BodyAndSupport(props: { readonly t: Translate; readonly data: SkillDeta
   const { t, data } = props
   return (
     <>
-      <div className="evo-detail-section"><h3>{t('正文')}</h3><p className="evo-hint">{t('这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。')}</p><pre className="evo-codeblock">{data.body.display}</pre>{data.body.truncated ? <p className="evo-tiny">{t('正文较长，只显示前 {shown} / 共 {total} 字。', { shown: data.body.shown, total: data.body.total })}</p> : null}<TechDetails title={t('技术详情')}>{t('写入工具：skill_manage（正文与附带文件由模型工具更新）')}</TechDetails></div>
+      <div className="evo-detail-section"><h3>{t('正文')}</h3><p className="evo-hint">{t('这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。')}</p><BodyReader body={data.body} variant="main" /><TechDetails title={t('技术详情')}>{t('写入工具：skill_manage（正文与附带文件由模型工具更新）')}</TechDetails></div>
       <div className="evo-detail-section"><h3>{t('附带文件')}</h3>{data.support.length === 0 ? <p className="evo-hint">{t('没有附带文件。')}</p> : <ul className="evo-entry-list">{data.support.map((s) => <li key={s.path} className="evo-entry"><span className="evo-mono">{s.path}</span>{s.chars !== undefined ? <span className="evo-tiny"> · {t('{n} 字符', { n: s.chars })}</span> : null}{s.readable === false ? <Pill tone="danger">{t('不可读')}</Pill> : null}</li>)}</ul>}</div>
     </>
   )
@@ -129,7 +131,13 @@ function BodyAndSupport(props: { readonly t: Translate; readonly data: SkillDeta
 interface HistoryProps { readonly t: Translate; readonly name: string; readonly rows: HistoryVersionsData | undefined; readonly versions: ReturnType<typeof useQuery<string, HistoryVersionsData>>; readonly list: readonly VersionRow[]; readonly supportList: readonly VersionRow[]; readonly open: { readonly v: number; readonly mode: 'diff' | 'body' } | null; readonly patchSkills: (patch: Partial<{ readonly openVersion: { readonly v: number; readonly mode: 'diff' | 'body' } | null }>) => void; readonly busy: string | null; readonly armedUndo: number | null; readonly onUndo: (v: VersionRow) => void; readonly retryVersions: () => void }
 function SkillHistory(props: HistoryProps): ReactNode {
   const { t, list, open } = props
+  const limit = API_LIMITS.maxListLimit
   const previousOf = (v: VersionRow): number | undefined => { const lower = list.filter((x) => x.v < v.v); return lower.length === 0 ? undefined : lower[0]!.v }
+  useEffect(() => {
+    if (open === null || open.mode !== 'diff') return
+    const row = list.find((x) => x.v === open.v)
+    if (row !== undefined && previousOf(row) === undefined && list.length >= limit) props.patchSkills({ openVersion: null })
+  }, [open, list, limit, props.patchSkills])
   const renderRow = (v: VersionRow): ReactNode => {
     const current = isCurrentVersion(v, list); const previous = previousOf(v); const source = versionSourceOf(t, v)
     return (
@@ -137,11 +145,11 @@ function SkillHistory(props: HistoryProps): ReactNode {
         <div className="evo-version-head"><span className="evo-version-name">v{v.v}</span>{current ? <Pill tone="ok">{t('当前')}</Pill> : null}<span className="evo-version-meta">{versionActionLabel(t, v)} · {timeAgoText(t, v.at)}</span>{source === undefined ? null : <span className="evo-version-source">{source}</span>}</div>
         <p className="evo-version-summary">{versionSummary(t, v)}</p>
         <div className="evo-version-actions">
-          {previous !== undefined ? <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'diff' ? 'true' : 'false'} onClick={() => props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'diff' ? null : { v: v.v, mode: 'diff' } })}>{t('与上一版比较')}</Button> : null}
+          {previous !== undefined ? <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'diff' ? 'true' : 'false'} onClick={() => props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'diff' ? null : { v: v.v, mode: 'diff' } })}>{t('与上一版比较')}</Button> : list.length < limit ? <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'diff' ? 'true' : 'false'} onClick={() => props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'diff' ? null : { v: v.v, mode: 'diff' } })}>{t('reader.viewFirstDiff')}</Button> : null}
           <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'body' ? 'true' : 'false'} onClick={() => props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'body' ? null : { v: v.v, mode: 'body' } })}>{t('查看这一版正文')}</Button>
           {v.undoable && !current ? <Button type="button" size="sm" variant="ghost" loading={props.busy === 'history.undo:'} onClick={() => props.onUndo(v)}>{props.armedUndo === v.v ? t('确认回退') : t('回退')}</Button> : null}
         </div>
-        {open?.v === v.v && open.mode === 'diff' && previous !== undefined ? <div><VersionDiff name={props.name} v={v.v} against={previous} /><div className="evo-version-actions"><Button type="button" size="sm" variant="ghost" onClick={() => props.patchSkills({ openVersion: null })}>{t('收起比较')}</Button></div></div> : null}
+        {open?.v === v.v && open.mode === 'diff' && (previous !== undefined || list.length < limit) ? <VersionDiff name={props.name} v={v.v} against={previous} onClose={() => props.patchSkills({ openVersion: null })} /> : null}
         {open?.v === v.v && open.mode === 'body' ? <VersionBody name={props.name} v={v.v} onClose={() => props.patchSkills({ openVersion: null })} /> : null}
       </div>
     )
@@ -171,14 +179,38 @@ function SkillHistory(props: HistoryProps): ReactNode {
     </div>
   )
 }
-function VersionDiff(props: { readonly name: string; readonly v: number; readonly against: number }): ReactNode {
+function DiffSource(props: { readonly hunk: { readonly oldText: string; readonly newText: string }; readonly index: number; readonly t: Translate }): ReactNode {
+  const { hunk, index, t } = props
+  return (
+    <pre className="evo-diff" aria-label={t('第 {n} 处差异', { n: index + 1 })}>
+      {hunk.oldText === '' ? null : hunk.oldText.split('\n').map((line, j) => <span key={'o' + j} className="evo-del">- {line}{'\n'}</span>)}
+      {hunk.newText === '' ? null : hunk.newText.split('\n').map((line, j) => <span key={'n' + j} className="evo-add">+ {line}{'\n'}</span>)}
+    </pre>
+  )
+}
+function VersionDiff(props: { readonly name: string; readonly v: number; readonly against?: number | undefined; readonly onClose: () => void }): ReactNode {
   const t = useT()
-  const diff = useQuery(q.skillDiff, { name: props.name, v: props.v, against: props.against })
+  const [mode, setMode] = useState<'source' | 'compare'>('source')
+  const diff = useQuery(q.skillDiff, props.against === undefined ? { name: props.name, v: props.v } : { name: props.name, v: props.v, against: props.against })
   if (diff.snapshot.data === undefined && diff.snapshot.status === 'loading') return <LoadingBlock />
   if (diff.snapshot.data === undefined && diff.snapshot.status === 'failed' && diff.snapshot.failure !== undefined) return <FailureBlock failure={diff.snapshot.failure} onRetry={() => diff.retry()} />
   const d = diff.snapshot.data
   if (d === undefined) return null
-  return <div><p className="evo-tiny">{t('v{v} 与 v{against} 比较：+{added} / −{removed} 行', { v: props.v, against: props.against, added: d.linesAdded, removed: d.linesRemoved })}</p>{d.hunks.length === 0 ? <p className="evo-hint">{t('这两个版本的正文没有差异。')}</p> : d.hunks.map((h, i) => <pre key={i} className="evo-diff" aria-label={t('第 {n} 处差异', { n: i + 1 })}>{h.oldText.split('\n').map((line, j) => <span key={'o' + j} className="evo-del">- {line}{'\n'}</span>)}{h.newText.split('\n').map((line, j) => <span key={'n' + j} className="evo-add">+ {line}{'\n'}</span>)}</pre>)}{d.truncated ? <p className="evo-tiny">{t('差异较长，只显示前一部分。')}</p> : null}</div>
+  const first = d.against === null
+  const hasDiff = d.hunks.length > 0
+  const stat = first ? t('reader.firstVersionStat', { added: d.linesAdded, removed: d.linesRemoved }) : t('v{v} 与 v{against} 比较：+{added} / −{removed} 行', { v: props.v, against: d.against ?? props.against ?? 0, added: d.linesAdded, removed: d.linesRemoved })
+  const options = [{ value: 'source' as const, label: t('reader.source') }, { value: 'compare' as const, label: t('reader.compare') }]
+  return (
+    <div>
+      <div className="evo-reading-bar">
+        {hasDiff ? <ReadingToggle label={t('reader.modeLabel')} value={mode} options={options} onChange={setMode} /> : null}
+        <Button type="button" size="sm" variant="ghost" onClick={props.onClose}>{t('收起比较')}</Button>
+      </div>
+      <p className="evo-tiny">{stat}</p>
+      {mode === 'compare' && hasDiff ? <PreviewDiff name={props.name} v={props.v} against={d.against} /> : hasDiff ? d.hunks.map((h, i) => <DiffSource key={i} hunk={h} index={i} t={t} />) : first ? <p className="evo-hint">{t('reader.noBody')}</p> : <p className="evo-hint">{t('这两个版本的正文没有差异。')}</p>}
+      {hasDiff && mode === 'source' && d.truncated ? <p className="evo-tiny">{t('差异较长，只显示前一部分。')}</p> : null}
+    </div>
+  )
 }
 function VersionBody(props: { readonly name: string; readonly v: number; readonly onClose: () => void }): ReactNode {
   const t = useT()
@@ -187,5 +219,5 @@ function VersionBody(props: { readonly name: string; readonly v: number; readonl
   if (body.snapshot.data === undefined && body.snapshot.status === 'failed' && body.snapshot.failure !== undefined) return <FailureBlock failure={body.snapshot.failure} onRetry={() => body.retry()} />
   const d = body.snapshot.data
   if (d === undefined) return null
-  return <div><pre className="evo-codeblock">{d.display}</pre>{d.truncated ? <p className="evo-tiny">{t('只显示前 {shown} / 共 {total} 字。', { shown: d.shown, total: d.total })}</p> : null}<div className="evo-version-actions"><Button type="button" size="sm" variant="ghost" onClick={props.onClose}>{t('收起正文')}</Button></div></div>
+  return <BodyReader body={d} variant="version" onClose={props.onClose} closeLabel={t('收起正文')} />
 }

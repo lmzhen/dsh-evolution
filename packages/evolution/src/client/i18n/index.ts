@@ -8,6 +8,7 @@ import { targetRows } from './catalog/target.ts'
 import { pagesRows } from './catalog/pages.ts'
 import { errorsRows } from './catalog/errors.ts'
 import { overrideRows } from './catalog/overrides.ts'
+import { readingRows } from './catalog/reading.ts'
 import { LOCALES, isLang, normalizeLang, type Lang, type Localized, type MessageParams } from './rows.ts'
 
 export { LOCALES, isLang, normalizeLang }
@@ -18,6 +19,7 @@ export const CATALOG = {
   ...errorsRows,
   ...targetRows,
   ...pagesRows,
+  ...readingRows,
   ...overrideRows,
 } as const
 

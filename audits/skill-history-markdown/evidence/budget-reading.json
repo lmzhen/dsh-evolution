@@ -1,0 +1,827 @@
+{
+  "schemaVersion": 1,
+  "gate": "verify-budget",
+  "root": "D:\\dsh\\dsh-evolution-1.0",
+  "layout": "flat",
+  "packageRoot": "D:\\dsh\\dsh-evolution-1.0\\packages\\evolution",
+  "scriptsRoot": "D:\\dsh\\dsh-evolution-1.0\\packages\\scripts",
+  "scanner": "typescript-ast",
+  "typescript": {
+    "source": "--typescript:D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript",
+    "path": "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript\\lib\\typescript.js",
+    "explicit": "--typescript",
+    "searched": [
+      "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript",
+      "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript\\lib\\typescript.js",
+      "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript\\lib\\typescript.cjs"
+    ],
+    "errors": []
+  },
+  "limits": {
+    "src": {
+      "runtime": 43000,
+      "kernel": 4000,
+      "shared": 2712,
+      "domain": 30000,
+      "platform": 4000,
+      "rows": 1500,
+      "vault": 2600,
+      "change": 5000,
+      "diagnosis": 2200,
+      "jobs": 1000,
+      "client": 10000,
+      "migrate": 2500,
+      "total": 50000,
+      "files": 380,
+      "singleFile": 600
+    },
+    "functions": {
+      "max": 100,
+      "applyRow": 200,
+      "ge200": 0,
+      "ge80": 30
+    },
+    "tests": {
+      "lines": 55000,
+      "specs": 450,
+      "maxSpec": 1000,
+      "meta": 0
+    },
+    "generated": {
+      "files": 30,
+      "lines": 3000,
+      "maxFile": 1000,
+      "expectedLocales": 24,
+      "expectedPatches": 2,
+      "expectedTotal": 26
+    },
+    "scripts": {
+      "files": 30,
+      "lines": 8000
+    },
+    "gates": {
+      "rows": 12
+    },
+    "docs": {
+      "files": 80,
+      "lines": 10000
+    },
+    "packages": {
+      "expected": 3,
+      "max": 3
+    }
+  },
+  "items": [
+    {
+      "id": "src.kernel",
+      "label": "kernel handwritten",
+      "actual": 641,
+      "limit": 4000,
+      "remaining": 3359,
+      "status": "ok"
+    },
+    {
+      "id": "src.shared",
+      "label": "shared handwritten",
+      "actual": 2649,
+      "limit": 2712,
+      "remaining": 63,
+      "status": "ok"
+    },
+    {
+      "id": "src.domain",
+      "label": "domain handwritten",
+      "actual": 17868,
+      "limit": 30000,
+      "remaining": 12132,
+      "status": "ok"
+    },
+    {
+      "id": "src.platform",
+      "label": "platform handwritten",
+      "actual": 3885,
+      "limit": 4000,
+      "remaining": 115,
+      "status": "ok"
+    },
+    {
+      "id": "src.rows",
+      "label": "rows handwritten",
+      "actual": 1492,
+      "limit": 1500,
+      "remaining": 8,
+      "status": "ok"
+    },
+    {
+      "id": "src.client",
+      "label": "client handwritten",
+      "actual": 7830,
+      "limit": 10000,
+      "remaining": 2170,
+      "status": "ok"
+    },
+    {
+      "id": "src.migrate",
+      "label": "migrate handwritten",
+      "actual": 1665,
+      "limit": 2500,
+      "remaining": 835,
+      "status": "ok"
+    },
+    {
+      "id": "src.vault",
+      "label": "vault handwritten",
+      "actual": 1996,
+      "limit": 2600,
+      "remaining": 604,
+      "status": "ok"
+    },
+    {
+      "id": "src.change",
+      "label": "change handwritten",
+      "actual": 2466,
+      "limit": 5000,
+      "remaining": 2534,
+      "status": "ok"
+    },
+    {
+      "id": "src.diagnosis",
+      "label": "diagnosis handwritten",
+      "actual": 1496,
+      "limit": 2200,
+      "remaining": 704,
+      "status": "ok"
+    },
+    {
+      "id": "src.jobs",
+      "label": "jobs handwritten",
+      "actual": 840,
+      "limit": 1000,
+      "remaining": 160,
+      "status": "ok"
+    },
+    {
+      "id": "src.root",
+      "label": "root entries (index.ts/runtime.ts)",
+      "actual": 22,
+      "limit": null,
+      "remaining": null,
+      "status": "info"
+    },
+    {
+      "id": "src.other",
+      "label": "unknown src locations",
+      "actual": 0,
+      "limit": null,
+      "remaining": null,
+      "status": "ok"
+    },
+    {
+      "id": "src.runtime",
+      "label": "runtime total",
+      "actual": 33355,
+      "limit": 43000,
+      "remaining": 9645,
+      "status": "ok"
+    },
+    {
+      "id": "src.total",
+      "label": "handwritten total",
+      "actual": 42850,
+      "limit": 50000,
+      "remaining": 7150,
+      "status": "ok"
+    },
+    {
+      "id": "src.files",
+      "label": "handwritten files",
+      "actual": 267,
+      "limit": 380,
+      "remaining": 113,
+      "status": "ok"
+    },
+    {
+      "id": "src.maxFile",
+      "label": "largest file (vault/vault.ts)",
+      "actual": 598,
+      "limit": 600,
+      "remaining": 2,
+      "status": "ok"
+    },
+    {
+      "id": "fn.total",
+      "label": "functions total",
+      "actual": 3840,
+      "limit": null,
+      "remaining": null,
+      "status": "info"
+    },
+    {
+      "id": "fn.ge80",
+      "label": "functions >=80 lines",
+      "actual": 28,
+      "limit": 30,
+      "remaining": 2,
+      "status": "ok"
+    },
+    {
+      "id": "fn.over100",
+      "label": "non-apply functions >100 lines",
+      "actual": 0,
+      "limit": 0,
+      "remaining": 0,
+      "status": "ok"
+    },
+    {
+      "id": "fn.ge200",
+      "label": "functions >=200 lines",
+      "actual": 0,
+      "limit": 0,
+      "remaining": 0,
+      "status": "ok"
+    },
+    {
+      "id": "fn.applyRowMax",
+      "label": "apply*/rows max (apply)",
+      "actual": 160,
+      "limit": 200,
+      "remaining": 40,
+      "status": "ok"
+    },
+    {
+      "id": "tests.lines",
+      "label": "tests lines (tests/**/*.ts)",
+      "actual": 22924,
+      "limit": 55000,
+      "remaining": 32076,
+      "status": "ok"
+    },
+    {
+      "id": "tests.specs",
+      "label": "spec files",
+      "actual": 134,
+      "limit": 450,
+      "remaining": 316,
+      "status": "ok"
+    },
+    {
+      "id": "tests.maxSpec",
+      "label": "largest spec (platform/skill-provider.test.ts)",
+      "actual": 922,
+      "limit": 1000,
+      "remaining": 78,
+      "status": "ok"
+    },
+    {
+      "id": "tests.meta",
+      "label": "meta/gate tests",
+      "actual": 0,
+      "limit": 0,
+      "remaining": 0,
+      "status": "ok"
+    },
+    {
+      "id": "tests.declared",
+      "label": "declared test cases (static, info)",
+      "actual": 614,
+      "limit": null,
+      "remaining": null,
+      "status": "info",
+      "note": "runtime pass/fail count is reported by run-gates (node --test)"
+    },
+    {
+      "id": "generated.files",
+      "label": "generated files",
+      "actual": 26,
+      "limit": 30,
+      "remaining": 4,
+      "status": "ok"
+    },
+    {
+      "id": "generated.lines",
+      "label": "generated lines",
+      "actual": 289,
+      "limit": 3000,
+      "remaining": 2711,
+      "status": "ok"
+    },
+    {
+      "id": "generated.maxFile",
+      "label": "largest generated file (packages/evolution-all/cordis.patch.yml)",
+      "actual": 81,
+      "limit": 1000,
+      "remaining": 919,
+      "status": "ok"
+    },
+    {
+      "id": "scripts.files",
+      "label": "scripts files",
+      "actual": 29,
+      "limit": 30,
+      "remaining": 1,
+      "status": "ok"
+    },
+    {
+      "id": "scripts.lines",
+      "label": "scripts lines (code + JSON)",
+      "actual": 7404,
+      "limit": 8000,
+      "remaining": 596,
+      "status": "ok"
+    },
+    {
+      "id": "gates.rows",
+      "label": "gate rows (gates.json)",
+      "actual": 12,
+      "limit": 12,
+      "remaining": 0,
+      "status": "ok"
+    },
+    {
+      "id": "docs.files",
+      "label": "active docs files",
+      "actual": 13,
+      "limit": 80,
+      "remaining": 67,
+      "status": "ok"
+    },
+    {
+      "id": "docs.lines",
+      "label": "active docs lines",
+      "actual": 1614,
+      "limit": 10000,
+      "remaining": 8386,
+      "status": "ok"
+    },
+    {
+      "id": "packages.count",
+      "label": "release packages",
+      "actual": 3,
+      "limit": 3,
+      "remaining": 0,
+      "status": "ok",
+      "note": "found: evolution, evolution-all, evolution-host; expected 3"
+    }
+  ],
+  "source": {
+    "buckets": {
+      "kernel": {
+        "files": 5,
+        "lines": 641
+      },
+      "shared": {
+        "files": 21,
+        "lines": 2649
+      },
+      "domain": {
+        "files": 78,
+        "lines": 17868
+      },
+      "platform": {
+        "files": 20,
+        "lines": 3885
+      },
+      "rows": {
+        "files": 12,
+        "lines": 1492
+      },
+      "client": {
+        "files": 82,
+        "lines": 7830
+      },
+      "migrate": {
+        "files": 9,
+        "lines": 1665
+      },
+      "vault": {
+        "files": 10,
+        "lines": 1996
+      },
+      "change": {
+        "files": 13,
+        "lines": 2466
+      },
+      "diagnosis": {
+        "files": 6,
+        "lines": 1496
+      },
+      "jobs": {
+        "files": 9,
+        "lines": 840
+      },
+      "root": {
+        "files": 2,
+        "lines": 22
+      },
+      "other": {
+        "files": 0,
+        "lines": 0
+      }
+    },
+    "total": {
+      "lines": 42850,
+      "files": 267
+    },
+    "runtime": 33355,
+    "maxFile": {
+      "file": "vault/vault.ts",
+      "layer": "vault",
+      "lines": 598
+    },
+    "over600": [],
+    "largest": [
+      {
+        "file": "vault/vault.ts",
+        "layer": "vault",
+        "lines": 598
+      },
+      {
+        "file": "platform/routes.ts",
+        "layer": "platform",
+        "lines": 584
+      },
+      {
+        "file": "domain/review/service.ts",
+        "layer": "domain",
+        "lines": 573
+      },
+      {
+        "file": "domain/skills/replay.ts",
+        "layer": "domain",
+        "lines": 572
+      },
+      {
+        "file": "vault/store.ts",
+        "layer": "vault",
+        "lines": 572
+      },
+      {
+        "file": "platform/commands.ts",
+        "layer": "platform",
+        "lines": 564
+      },
+      {
+        "file": "domain/review/executor.ts",
+        "layer": "domain",
+        "lines": 559
+      },
+      {
+        "file": "change/vault-home.ts",
+        "layer": "change",
+        "lines": 551
+      },
+      {
+        "file": "domain/history.ts",
+        "layer": "domain",
+        "lines": 533
+      },
+      {
+        "file": "domain/ops/maintenance.ts",
+        "layer": "domain",
+        "lines": 517
+      }
+    ],
+    "generatedTs": 0
+  },
+  "functions": {
+    "scanner": "typescript-ast",
+    "total": 3840,
+    "ge80": 28,
+    "ge100": 2,
+    "over100Count": 0,
+    "ge200": 0,
+    "max": {
+      "file": "rows/review.ts",
+      "name": "apply",
+      "kind": "FunctionDeclaration",
+      "startLine": 75,
+      "endLine": 234,
+      "lines": 160
+    },
+    "applyRowMax": {
+      "name": "apply",
+      "file": "rows/review.ts",
+      "lines": 160
+    },
+    "over100": [],
+    "ge200List": [],
+    "ge80List": [
+      {
+        "file": "rows/review.ts",
+        "line": 75,
+        "name": "apply",
+        "lines": 160
+      },
+      {
+        "file": "rows/runtime.ts",
+        "line": 43,
+        "name": "apply",
+        "lines": 108
+      },
+      {
+        "file": "change/vault-proposal-view.ts",
+        "line": 83,
+        "name": "proposalPlanView",
+        "lines": 99
+      },
+      {
+        "file": "client/workbench/pages/Maintenance.tsx",
+        "line": 59,
+        "name": "MaintenancePage",
+        "lines": 98
+      },
+      {
+        "file": "platform/review-aux.ts",
+        "line": 45,
+        "name": "createReviewPorts",
+        "lines": 98
+      },
+      {
+        "file": "client/workbench/pages/Merge.tsx",
+        "line": 35,
+        "name": "MergePage",
+        "lines": 97
+      },
+      {
+        "file": "domain/curator/scan.ts",
+        "line": 61,
+        "name": "scanCurator",
+        "lines": 97
+      },
+      {
+        "file": "domain/ops/maintenance.ts",
+        "line": 409,
+        "name": "run",
+        "lines": 97
+      },
+      {
+        "file": "migrate/v1-source.ts",
+        "line": 133,
+        "name": "readV1Home",
+        "lines": 96
+      },
+      {
+        "file": "diagnosis/reference-citations.ts",
+        "line": 134,
+        "name": "scanMarkdownLine",
+        "lines": 95
+      },
+      {
+        "file": "domain/skills/archive-service.ts",
+        "line": 184,
+        "name": "planArchive",
+        "lines": 95
+      },
+      {
+        "file": "domain/review/executor.ts",
+        "line": 507,
+        "name": "runReview",
+        "lines": 93
+      },
+      {
+        "file": "client/models/diagnostics.ts",
+        "line": 37,
+        "name": "buildRunChecks",
+        "lines": 90
+      },
+      {
+        "file": "client/workbench/pages/Curator.tsx",
+        "line": 93,
+        "name": "CuratorPage",
+        "lines": 90
+      },
+      {
+        "file": "domain/skills/consolidate-plan.ts",
+        "line": 225,
+        "name": "planConsolidate",
+        "lines": 87
+      },
+      {
+        "file": "vault/vault.ts",
+        "line": 437,
+        "name": "#materializeLocked",
+        "lines": 86
+      },
+      {
+        "file": "client/workbench/pages/Review.tsx",
+        "line": 14,
+        "name": "ReviewPage",
+        "lines": 85
+      },
+      {
+        "file": "vault/disk.ts",
+        "line": 130,
+        "name": "readReconcileDisk",
+        "lines": 85
+      },
+      {
+        "file": "client/workbench/hooks.tsx",
+        "line": 59,
+        "name": "useCommands",
+        "lines": 84
+      },
+      {
+        "file": "change/authorizer.ts",
+        "line": 144,
+        "name": "checkProbeChanges",
+        "lines": 83
+      },
+      {
+        "file": "client/workbench/pages/Approval.tsx",
+        "line": 52,
+        "name": "ApprovalPage",
+        "lines": 83
+      },
+      {
+        "file": "domain/skills/skill-write-service.ts",
+        "line": 222,
+        "name": "execute",
+        "lines": 82
+      },
+      {
+        "file": "change/authorizer.ts",
+        "line": 62,
+        "name": "assertNewContent",
+        "lines": 81
+      },
+      {
+        "file": "migrate/v1-migration.ts",
+        "line": 346,
+        "name": "switchV1Migration",
+        "lines": 81
+      },
+      {
+        "file": "migrate/v1-migration.ts",
+        "line": 433,
+        "name": "rollbackV1Switch",
+        "lines": 81
+      },
+      {
+        "file": "platform/node-io.ts",
+        "line": 58,
+        "name": "createNodeVaultIo",
+        "lines": 81
+      },
+      {
+        "file": "client/workbench/pages/Memory.tsx",
+        "line": 12,
+        "name": "MemoryPage",
+        "lines": 80
+      },
+      {
+        "file": "client/workbench/settings/SettingsPage.tsx",
+        "line": 12,
+        "name": "SettingsPage",
+        "lines": 80
+      }
+    ],
+    "top": [
+      {
+        "file": "rows/review.ts",
+        "line": 75,
+        "name": "apply",
+        "lines": 160,
+        "applyOrRow": true
+      },
+      {
+        "file": "rows/runtime.ts",
+        "line": 43,
+        "name": "apply",
+        "lines": 108,
+        "applyOrRow": true
+      },
+      {
+        "file": "change/vault-proposal-view.ts",
+        "line": 83,
+        "name": "proposalPlanView",
+        "lines": 99,
+        "applyOrRow": false
+      },
+      {
+        "file": "client/workbench/pages/Maintenance.tsx",
+        "line": 59,
+        "name": "MaintenancePage",
+        "lines": 98,
+        "applyOrRow": false
+      },
+      {
+        "file": "platform/review-aux.ts",
+        "line": 45,
+        "name": "createReviewPorts",
+        "lines": 98,
+        "applyOrRow": false
+      },
+      {
+        "file": "client/workbench/pages/Merge.tsx",
+        "line": 35,
+        "name": "MergePage",
+        "lines": 97,
+        "applyOrRow": false
+      },
+      {
+        "file": "domain/curator/scan.ts",
+        "line": 61,
+        "name": "scanCurator",
+        "lines": 97,
+        "applyOrRow": false
+      },
+      {
+        "file": "domain/ops/maintenance.ts",
+        "line": 409,
+        "name": "run",
+        "lines": 97,
+        "applyOrRow": false
+      },
+      {
+        "file": "migrate/v1-source.ts",
+        "line": 133,
+        "name": "readV1Home",
+        "lines": 96,
+        "applyOrRow": false
+      },
+      {
+        "file": "diagnosis/reference-citations.ts",
+        "line": 134,
+        "name": "scanMarkdownLine",
+        "lines": 95,
+        "applyOrRow": false
+      }
+    ]
+  },
+  "tests": {
+    "root": "D:\\dsh\\dsh-evolution-1.0\\packages\\evolution\\tests",
+    "lines": 22924,
+    "files": 143,
+    "specs": 134,
+    "maxSpec": {
+      "file": "platform/skill-provider.test.ts",
+      "lines": 922
+    },
+    "meta": 0,
+    "declaredTests": 614,
+    "notes": []
+  },
+  "generated": {
+    "status": "complete",
+    "files": 26,
+    "lines": 289,
+    "allowed": 26,
+    "forbidden": [],
+    "locales": 24,
+    "patches": 2,
+    "maxFile": {
+      "file": "packages/evolution-all/cordis.patch.yml",
+      "kind": "patch",
+      "allowed": true,
+      "lines": 81
+    },
+    "expected": 26
+  },
+  "scripts": {
+    "root": "D:\\dsh\\dsh-evolution-1.0\\packages\\scripts",
+    "files": 29,
+    "lines": 7404,
+    "codeFiles": 24,
+    "jsonFiles": 4,
+    "otherFiles": 1,
+    "fallback": false
+  },
+  "gates": {
+    "path": "packages/scripts/gates.json",
+    "rows": 12,
+    "pending": [],
+    "implemented": [
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G05",
+      "G06",
+      "G07",
+      "G08",
+      "G09",
+      "G10",
+      "G11",
+      "G12"
+    ]
+  },
+  "docs": {
+    "status": "present",
+    "files": 13,
+    "lines": 1614
+  },
+  "packages": {
+    "dirs": [
+      "evolution",
+      "evolution-all",
+      "evolution-host"
+    ],
+    "count": 3,
+    "expected": 3,
+    "status": "ok"
+  },
+  "pending": [],
+  "cannotDecide": [],
+  "violations": [],
+  "exit": 0
+}

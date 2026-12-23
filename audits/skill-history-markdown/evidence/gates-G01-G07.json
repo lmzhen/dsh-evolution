@@ -1,0 +1,786 @@
+{
+  "schemaVersion": 1,
+  "gate": "run-gates",
+  "root": "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4",
+  "layout": "overlay",
+  "registry": "packages/evolution/scripts/gates.json",
+  "filter": {
+    "only": [
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G05",
+      "G06",
+      "G07"
+    ],
+    "lanes": [],
+    "allowPending": false,
+    "skipTests": false,
+    "skipDocLinks": false,
+    "typescript": "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript",
+    "typescriptEnvSet": true
+  },
+  "releaseArgs": {},
+  "rows": [
+    {
+      "id": "G01",
+      "name": "verify-budget",
+      "status": "PASS",
+      "exit": 0,
+      "ms": 1449,
+      "summary": {
+        "verdict": "PASS",
+        "scanner": "typescript-ast",
+        "buckets": {
+          "kernel": {
+            "files": 5,
+            "lines": 641
+          },
+          "shared": {
+            "files": 21,
+            "lines": 2649
+          },
+          "domain": {
+            "files": 78,
+            "lines": 17868
+          },
+          "platform": {
+            "files": 20,
+            "lines": 3885
+          },
+          "rows": {
+            "files": 12,
+            "lines": 1492
+          },
+          "client": {
+            "files": 82,
+            "lines": 7830
+          },
+          "migrate": {
+            "files": 9,
+            "lines": 1665
+          },
+          "vault": {
+            "files": 10,
+            "lines": 1996
+          },
+          "change": {
+            "files": 13,
+            "lines": 2466
+          },
+          "diagnosis": {
+            "files": 6,
+            "lines": 1496
+          },
+          "jobs": {
+            "files": 9,
+            "lines": 840
+          },
+          "root": {
+            "files": 2,
+            "lines": 22
+          },
+          "other": {
+            "files": 0,
+            "lines": 0
+          }
+        },
+        "functions": {
+          "scanner": "typescript-ast",
+          "total": 3840,
+          "ge80": 28,
+          "over100": 0,
+          "ge200": 0,
+          "applyRowMax": 160,
+          "max": 160
+        },
+        "tests": {
+          "specs": 134,
+          "lines": 22924,
+          "declared": 614,
+          "maxSpec": 922
+        },
+        "scripts": {
+          "files": 29,
+          "lines": 7404,
+          "root": "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\packages\\evolution\\scripts",
+          "fallback": false
+        },
+        "generated": {
+          "status": "complete",
+          "files": 26,
+          "lines": 289,
+          "allowed": 26,
+          "forbidden": [],
+          "locales": 24,
+          "patches": 2,
+          "maxFile": {
+            "file": "packages/evolution/evolution-all/cordis.patch.yml",
+            "kind": "patch",
+            "allowed": true,
+            "lines": 81
+          },
+          "expected": 26
+        },
+        "typescript": {
+          "source": "--typescript:D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript",
+          "path": "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript\\lib\\typescript.js",
+          "explicit": "--typescript",
+          "searched": [
+            "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript",
+            "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript\\lib\\typescript.js",
+            "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript\\lib\\typescript.cjs"
+          ],
+          "errors": []
+        },
+        "pending": [
+          "active docs not written yet (docs/**/*.md); docs budget (<=80 md / <=10,000 lines) cannot be evaluated"
+        ],
+        "cannotDecide": [],
+        "violations": []
+      }
+    },
+    {
+      "id": "G02",
+      "name": "verify-structure",
+      "status": "PASS",
+      "exit": 0,
+      "ms": 1712,
+      "summary": {
+        "verdict": "PASS",
+        "rules": [
+          {
+            "id": "R01",
+            "title": "import-matrix",
+            "checked": 1254,
+            "violations": 0
+          },
+          {
+            "id": "R02",
+            "title": "platform-boundary",
+            "checked": 5,
+            "violations": 0
+          },
+          {
+            "id": "R03",
+            "title": "domain-purity",
+            "checked": 62,
+            "violations": 0
+          },
+          {
+            "id": "R04",
+            "title": "export-whitelist",
+            "checked": 1,
+            "violations": 0
+          },
+          {
+            "id": "R05",
+            "title": "no-barrel",
+            "checked": 267,
+            "violations": 0
+          },
+          {
+            "id": "R06",
+            "title": "row-plan",
+            "checked": 3,
+            "violations": 0
+          },
+          {
+            "id": "R07",
+            "title": "generated-artifacts",
+            "checked": 0,
+            "violations": 0
+          },
+          {
+            "id": "R08",
+            "title": "dynamic-access",
+            "checked": 0,
+            "violations": 0
+          },
+          {
+            "id": "R09",
+            "title": "policy-leaf",
+            "checked": 9,
+            "violations": 0
+          }
+        ],
+        "exports": {
+          "keys": 17,
+          "expected": 17,
+          "missing": [],
+          "extra": [],
+          "forbidden": [],
+          "entries": [
+            {
+              "key": ".",
+              "built": true
+            },
+            {
+              "key": "./runtime",
+              "built": true
+            },
+            {
+              "key": "./rows/memory",
+              "built": true
+            },
+            {
+              "key": "./rows/skills",
+              "built": true
+            },
+            {
+              "key": "./rows/skill-authoring",
+              "built": true
+            },
+            {
+              "key": "./rows/skill-search",
+              "built": true
+            },
+            {
+              "key": "./rows/skill-health",
+              "built": true
+            },
+            {
+              "key": "./rows/review",
+              "built": true
+            },
+            {
+              "key": "./rows/evolution-approval",
+              "built": true
+            },
+            {
+              "key": "./rows/curator",
+              "built": true
+            },
+            {
+              "key": "./rows/merge",
+              "built": true
+            },
+            {
+              "key": "./rows/maintenance",
+              "built": true
+            },
+            {
+              "key": "./client",
+              "built": true
+            },
+            {
+              "key": "./migrate",
+              "built": true
+            },
+            {
+              "key": "./migrate-e2",
+              "built": true
+            }
+          ]
+        },
+        "rows": {
+          "plan": {
+            "all": 12,
+            "host": 8,
+            "capability": 10
+          },
+          "all": 12,
+          "allPresent": true,
+          "host": 8,
+          "hostPresent": true
+        },
+        "imports": {
+          "files": 267,
+          "edges": 1184,
+          "value": 799,
+          "typeOnly": 385,
+          "platformPackages": [
+            "platform/config-schema.ts:19 @deepseek-ai/schemastery",
+            "platform/node-io.ts:5 @deepseek-ai/dsh-atomic-write",
+            "platform/node-io.ts:80 @deepseek-ai/dsh-atomic-write"
+          ],
+          "domainKernelType": 60,
+          "crossDomain": 142
+        },
+        "generated": {
+          "files": 0,
+          "allowed": [],
+          "forbidden": []
+        },
+        "dynamic": [],
+        "policy": {
+          "files": 5,
+          "kernelType": [
+            {
+              "file": "domain/policy/ports.ts",
+              "line": 5,
+              "target": "kernel/home.ts",
+              "symbols": [
+                "HomeKernel"
+              ]
+            },
+            {
+              "file": "domain/policy/protection.ts",
+              "line": 5,
+              "target": "kernel/read.ts",
+              "symbols": [
+                "HomeReader"
+              ]
+            },
+            {
+              "file": "domain/policy/read-ledger.ts",
+              "line": 7,
+              "target": "kernel/plan.ts",
+              "symbols": [
+                "Actor",
+                "InputRef"
+              ]
+            },
+            {
+              "file": "domain/policy/read-ledger.ts",
+              "line": 8,
+              "target": "kernel/home.ts",
+              "symbols": [
+                "ReadEvidence",
+                "ReadEvidenceView"
+              ]
+            }
+          ]
+        },
+        "pending": [],
+        "cannotDecide": [],
+        "violations": []
+      }
+    },
+    {
+      "id": "G03",
+      "name": "verify-generated",
+      "status": "PASS",
+      "exit": 0,
+      "ms": 512,
+      "summary": {
+        "verdict": "PASS",
+        "violations": [],
+        "pending": []
+      }
+    },
+    {
+      "id": "G04",
+      "name": "verify-expiry",
+      "status": "PASS",
+      "exit": 0,
+      "ms": 396,
+      "summary": {
+        "verdict": "PASS",
+        "violations": [],
+        "pending": []
+      }
+    },
+    {
+      "id": "G05",
+      "name": "verify-platform-contract",
+      "status": "PASS",
+      "exit": 0,
+      "ms": 4078,
+      "summary": {
+        "verdict": "PASS",
+        "anchors": {
+          "source": "platform-source",
+          "verifiedAgainstSource": true,
+          "checks": 12,
+          "expectedVersion": "0.3.0-rc.4"
+        },
+        "manifests": {
+          "familyVersion": "0.76.0",
+          "packages": 3
+        },
+        "rows": {
+          "all": 12,
+          "host": 8,
+          "capability": 10
+        },
+        "client": {
+          "envelope": true,
+          "inject": 6,
+          "files": 82
+        },
+        "deferred": [
+          "tool-event normalizer (normalizeToolEvent / ToolDispatchNormalizer)",
+          "settings/configForms platform port",
+          "approval/userQuestions platform use",
+          "subagent/ptc-review platform use",
+          "HTTP exact routes (connection.fetch registry)",
+          "client UI registration (workbench/settings/locale)"
+        ],
+        "pending": [],
+        "cannotDecide": [],
+        "violations": []
+      }
+    },
+    {
+      "id": "G06",
+      "name": "verify-parity",
+      "status": "PASS",
+      "exit": 0,
+      "ms": 1117,
+      "summary": {
+        "verdict": "PASS",
+        "parity": {
+          "requirements": 360,
+          "implemented": 259,
+          "equivalent": 6,
+          "deleted": 95,
+          "pending": 0,
+          "violations": 0,
+          "byGroup": {
+            "C1.commands": {
+              "implemented": 25,
+              "deleted": 4,
+              "pending": 0
+            },
+            "C1.topLevel": {
+              "implemented": 1,
+              "deleted": 1,
+              "pending": 0
+            },
+            "C1.tools": {
+              "implemented": 3,
+              "deleted": 2,
+              "pending": 0
+            },
+            "C1.actions": {
+              "implemented": 13,
+              "deleted": 0,
+              "pending": 0
+            },
+            "C1.routes": {
+              "implemented": 3,
+              "deleted": 0,
+              "pending": 0
+            },
+            "C1.routes.old": {
+              "implemented": 18,
+              "deleted": 2,
+              "pending": 0
+            },
+            "C1.rows.old": {
+              "implemented": 0,
+              "deleted": 32,
+              "pending": 0
+            },
+            "C2.namespaces": {
+              "implemented": 0,
+              "deleted": 12,
+              "pending": 0
+            },
+            "C1.rows.target": {
+              "implemented": 14,
+              "deleted": 0,
+              "pending": 0
+            },
+            "C2.switches": {
+              "implemented": 56,
+              "deleted": 5,
+              "pending": 0
+            },
+            "C2.params": {
+              "implemented": 88,
+              "deleted": 11,
+              "pending": 0
+            },
+            "C2.extras": {
+              "implemented": 10,
+              "deleted": 26,
+              "pending": 0
+            },
+            "C1.errors": {
+              "implemented": 2,
+              "deleted": 0,
+              "pending": 0
+            },
+            "C1.locale": {
+              "implemented": 26,
+              "deleted": 0,
+              "pending": 0
+            },
+            "C2.cards": {
+              "implemented": 1,
+              "deleted": 0,
+              "pending": 0
+            },
+            "C1.ui": {
+              "implemented": 5,
+              "deleted": 0,
+              "pending": 0
+            }
+          }
+        },
+        "pending": [],
+        "pendingItems": [],
+        "cannotDecide": [],
+        "violations": []
+      }
+    },
+    {
+      "id": "G07",
+      "name": "verify-mutations",
+      "status": "PASS",
+      "exit": 0,
+      "ms": 70533,
+      "summary": {
+        "verdict": "PASS",
+        "mutations": {
+          "anchors": 25,
+          "killed": 25,
+          "failed": 0,
+          "behaviour": 14,
+          "gate": 11,
+          "budget": 30,
+          "expected": 25,
+          "totalMs": 60324,
+          "tsArg": "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript"
+        },
+        "anchors": [
+          {
+            "id": "platform.with-lock-busy",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 3317
+          },
+          {
+            "id": "policy.read-evidence-stale",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 783
+          },
+          {
+            "id": "policy.protection-bundled",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 2821
+          },
+          {
+            "id": "policy.protection-protected-name",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 1338
+          },
+          {
+            "id": "vault.commit-cas",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 2476
+          },
+          {
+            "id": "migration.receipt-validation",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 3292
+          },
+          {
+            "id": "policy.threat-block",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 741
+          },
+          {
+            "id": "domain.extract-approval",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 3788
+          },
+          {
+            "id": "domain.extract-cs11-baseline",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 2839
+          },
+          {
+            "id": "domain.archive-markers",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 3083
+          },
+          {
+            "id": "domain.provider-publish-filter",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 2445
+          },
+          {
+            "id": "domain.search-limit",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 2728
+          },
+          {
+            "id": "domain.skill-doc-bom",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 1480
+          },
+          {
+            "id": "domain.memory-noop",
+            "kind": "behaviour",
+            "gate": null,
+            "status": "killed",
+            "ms": 2663
+          },
+          {
+            "id": "gate.f1-generated-code",
+            "kind": "gate",
+            "gate": "structure",
+            "status": "killed",
+            "ms": 3664,
+            "deltas": [
+              "GENERATED_CODE:0->1"
+            ]
+          },
+          {
+            "id": "gate.f3-dynamic-eval",
+            "kind": "gate",
+            "gate": "structure",
+            "status": "killed",
+            "ms": 1837,
+            "deltas": [
+              "DYNAMIC_CODE_EXEC:0->1"
+            ]
+          },
+          {
+            "id": "gate.f4-policy-leaf",
+            "kind": "gate",
+            "gate": "structure",
+            "status": "killed",
+            "ms": 1865,
+            "deltas": [
+              "POLICY_LEAF_IMPORT:0->1"
+            ]
+          },
+          {
+            "id": "gate.structure-import-matrix",
+            "kind": "gate",
+            "gate": "structure",
+            "status": "killed",
+            "ms": 1825,
+            "deltas": [
+              "IMPORT_EDGE:0->1"
+            ]
+          },
+          {
+            "id": "gate.f2-fn-over-100",
+            "kind": "gate",
+            "gate": "budget",
+            "status": "killed",
+            "ms": 3088,
+            "deltas": [
+              "FN_OVER_100:0->1"
+            ]
+          },
+          {
+            "id": "gate.f2-tsx-fn-over-100",
+            "kind": "gate",
+            "gate": "budget",
+            "status": "killed",
+            "ms": 1689,
+            "deltas": [
+              "FN_OVER_100:0->1"
+            ]
+          },
+          {
+            "id": "gate.file-over-600",
+            "kind": "gate",
+            "gate": "budget",
+            "status": "killed",
+            "ms": 1580,
+            "deltas": [
+              "FILE_OVER_600:0->1"
+            ]
+          },
+          {
+            "id": "gate.generated-stale-artifact",
+            "kind": "gate",
+            "gate": "generated",
+            "status": "killed",
+            "ms": 1199,
+            "deltas": [
+              "GENERATED_STALE:0->1"
+            ]
+          },
+          {
+            "id": "gate.generated-stale-source",
+            "kind": "gate",
+            "gate": "generated",
+            "status": "killed",
+            "ms": 619,
+            "deltas": [
+              "GENERATED_SOURCE_STALE:0->26"
+            ]
+          },
+          {
+            "id": "gate.expiry-second-registry",
+            "kind": "gate",
+            "gate": "expiry-registry",
+            "status": "killed",
+            "ms": 903,
+            "deltas": [
+              "EXPIRY_SECOND_REGISTRY:0->1"
+            ]
+          },
+          {
+            "id": "gate.platform-client-declaration",
+            "kind": "gate",
+            "gate": "platform-contract",
+            "status": "killed",
+            "ms": 8260,
+            "deltas": [
+              "DSH_CLIENT_MISSING:0->1"
+            ]
+          }
+        ],
+        "cannotDecide": [],
+        "violations": []
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "tests",
+      "title": "existing test suite (node --test)",
+      "status": "SKIPPED",
+      "exit": null,
+      "reason": "filtered run (--only/--lane)"
+    },
+    {
+      "id": "doc-links",
+      "title": "active docs relative Markdown links",
+      "status": "SKIPPED",
+      "exit": null,
+      "reason": "filtered run (--only/--lane)"
+    }
+  ],
+  "summary": {
+    "rowsSelected": 7,
+    "implementedTotal": 7,
+    "implementedPass": 7,
+    "pending": 0,
+    "fail": 0,
+    "cannotDecide": 0,
+    "contract": 0,
+    "skipped": 0,
+    "stepsPass": 0,
+    "stepsPending": 0,
+    "stepsFail": 0,
+    "stepsSkipped": 2
+  },
+  "verdict": "pass",
+  "exit": 0
+}

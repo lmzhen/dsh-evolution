@@ -285,6 +285,9 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 ## 工作台与设置（all）
 
 - 工作台为“技能整理”入口，视图覆盖技能、数据/记忆、待我确认、合并、整理、维护、复核、健康、诊断与设置；旧 5 个 tab → 1.0 10 个视图按“等价”记录，不逐字对齐旧 tab 名。
+- 技能阅读：当前正文与“查看这一版正文”默认用平台 `MarkdownText`（`body` 排版）预览，可切“原文”；预览只读服务端 `display`（正常正文已去 frontmatter、限 20,000 字素，截断提示置于预览上方，写明“后面的内容这里看不到”）；空正文、frontmatter-only、未截断未闭合/前导空白的疑似 YAML 不进渲染器，显示“没有可预览的正文；请查看原文”等提示；HTML 按字面显示不执行；`原文` 是现有 `display` 纯文本（截断时同样只到上限），不是 raw `SKILL.md`。
+- 版本差异：默认“原文”逐行 `+`/`−`（公共首尾裁剪，单段最多 40 行/20,000 字符；纯新增/纯删除不再输出空侧幽灵行）；“整篇对照”用现有 `history.body` 上下堆叠上一版/这一版正文（各至多 20,000 字素，不标出改了哪几行），`same-static`/`same-partial` 只给提示不重复渲染；首版显示“查看整篇新增”并走单侧预览（版本列表达到 200 条窗口时不显示首版入口）；对照区限高 `min(70vh,720px)` 内滚，顶部工具条同时放 `原文 | 整篇对照` 与“收起比较”，长文不埋没收起按钮。
+- 阅读功能非目标/已知限制：审批预览（仍 `<pre>`）、合并/合并建议正文（纯文本）、support 版本、逐行渲染差异高亮、相对图片/链接加载、WYSIWYG 不在本轮；平台亮色链接与 Shiki 语法色对比度低于 4.5（正文主色与 evo chrome 通过）；代码字号采用平台默认/用户设置（不覆盖，默认 11px vs 原文 12.5px）；外链 http(s) 图片会自动加载；平台脚注重复 `id` 为已知限制；详细设计与评审见 `audits/skill-history-markdown/`。
 - 客户端只通过两条 exact 路由取数/写入；单 store 按 `rev` 缓存；列表失败有重试，不显示为空态；预览按 `FileDiff` 统一形状并分页/截断（最多 50 文件、单段 20,000 字素、diff 最多 40 行/20,000 字符）。
 - 传输：客户端不直接调用 `globalThis.fetch`；唯一浏览器适配器 `client/transport-browser.ts` 在调用时优先读平台 page hook `window.__DSH_TRANSPORT__.fetch`，回退到 `globalThis.fetch`，由 `client/index.ts` 提供 `evolutionClientTransport` seat；没有 fetch 载体时不提供 seat，请求返回 typed `TRANSPORT_UNAVAILABLE`（已本地化、可重试），不显示空态。**这不是数据为空，也不是路由返回的 HTTP 错误。**（真实宿主/浏览器 UI 验收状态见下方工作台/设置条目。）
 - 设置页 7 张行卡 + 诊断；写走平台 `configForms` 的 `mutate/set/unset`。**当前未在真实浏览器/宿主中验证**：DOM 布局、交互、`configForms` 实写与 8 语注册仍需 G5 真机证据。

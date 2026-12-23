@@ -3,7 +3,8 @@
 - 版本：**v3.1**（按 Round 3 独立评审修订；v1/v2/v3 分别归档为同目录 `.v1.md`/`.v2.md`/`.v3.md`）
 - 日期：2026-12-23
 - 基线：`evolution-1.0` @ `41a263c37`（功能代码等同 `v0.76.0` `c71bc274e`）；平台 `@deepseek-ai/dsh@0.3.0-rc.4`；当前插件 `@deepseek-ai/dsh-evolution@0.76.0`
-- 评审记录：[REVIEW-ROUND-1.md](./REVIEW-ROUND-1.md)、[REVIEW-ROUND-2.md](./REVIEW-ROUND-2.md)、[REVIEW-ROUND-3.md](./REVIEW-ROUND-3.md)。**Round 3 结论：架构 `sound`、协议 `sound with fixes`（中项已在 v3.1 落文）、产品 `adopt with changes`（中项已落 v3.1，明确无需再开评审轮）；审查通过，进入实施。**
+- 评审记录：[REVIEW-ROUND-1.md](./REVIEW-ROUND-1.md)、[REVIEW-ROUND-2.md](./REVIEW-ROUND-2.md)、[REVIEW-ROUND-3.md](./REVIEW-ROUND-3.md)。**Round 3 结论：架构 `sound`、协议 `sound with fixes`（中项已在 v3.1 落文）、产品 `adopt with changes`（中项已落 v3.1，明确无需再开评审轮）；审查通过。**
+- 实施与验收记录：[IMPLEMENTATION-AND-ACCEPTANCE.md](./IMPLEMENTATION-AND-ACCEPTANCE.md)、[DCR-READING-01.md](./DCR-READING-01.md)。
 - 路径约定：源码相对本仓库；上游平台源码相对 `D:\dsh\_lab\evolution-1.0\r96-rc4-build\upstream-rc4`（文中 `upstream-rc4/...`）。
 
 ## 1. 问题与目标

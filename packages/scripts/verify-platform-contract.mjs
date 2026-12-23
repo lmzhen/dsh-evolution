@@ -55,7 +55,16 @@ const NODE_RANGE = '^24.22.3 || >=26.13.1'
 const FAMILY_VERSION_RE = new RegExp('^' + RELEASE_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:-[0-9A-Za-z.-]+)?$')
 const FAMILY = { evolution: '@deepseek-ai/dsh-evolution', 'evolution-all': '@deepseek-ai/dsh-evolution-all', 'evolution-host': '@deepseek-ai/dsh-evolution-host' }
 const PACKAGES = ['evolution', 'evolution-all', 'evolution-host']
-const CLIENT_INJECT = ['@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-renderer', '@deepseek-ai/dsh-api-session-controller']
+const CLIENT_INJECT = ['@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-renderer', '@deepseek-ai/dsh-api-session-controller', '@deepseek-ai/dsh-client-ui-primitives']
+/** Public client-entry import markers (source anchors) for injected client rows that expose a `/client` entry. */
+const CLIENT_ANCHOR_FILES = {
+  '@deepseek-ai/dsh-client-ui-primitives': { 'src/client/index.ts': ['MarkdownText'], 'src/client/markdown/render.tsx': ['export interface MarkdownLabels'] },
+}
+/** Map an allowed public client-entry import (`<pkg>/client`) back to the package id in CLIENT_INJECT. */
+function clientImportPackage(specifier) {
+  const match = /^(@deepseek-ai\/dsh-(?:client-|api-)[^/]+)\/client$/.exec(specifier)
+  return match ? match[1] : specifier
+}
 /** platform packages the family may depend on / value-import: host/neutral packages + client inject list above. */
 const PLATFORM_PACKAGES = ['@deepseek-ai/dsh-atomic-write', '@deepseek-ai/dsh-home-paths', '@deepseek-ai/dsh-config-editor', '@deepseek-ai/dsh-settings', '@deepseek-ai/dsh-error', '@deepseek-ai/dsh-app-boot', '@deepseek-ai/dsh-skill', '@deepseek-ai/cordis', '@deepseek-ai/schemastery']
 const EXPECTED_INSTALL = { runtime: ['all', 'host'], memory: ['all', 'host'], skills: ['all', 'host'], 'skill-authoring': ['all'], 'skill-search': ['all'], 'skill-health': ['all'], review: ['all', 'host'], 'evolution-approval': ['all', 'host'], curator: ['all', 'host'], merge: ['all', 'host'], maintenance: ['all', 'host'], ui: ['all'] }
@@ -72,7 +81,7 @@ const ANCHORS = [
   { name: '@deepseek-ai/dsh-skill', dir: 'skill/skill', files: { 'src/index.ts': ['registerProvider('] } },
   { name: '@deepseek-ai/dsh-tool-registry-native', dir: 'core/tool-registry-native', files: { 'src/index.ts': ['allow?: string[]', 'allowed.has(name)', 'getAll:'] } },
   { name: '@deepseek-ai/dsh-user-questions', dir: 'interaction/user-questions', files: { 'src/index.ts': ['timeoutMs: number', 'ASK_TIMED_OUT', 'watchTimeout(', 'holdTimeout('] } },
-  ...CLIENT_INJECT.map((name) => ({ name, dir: { '@deepseek-ai/dsh-client-ui-sidebar': 'client/ui-sidebar', '@deepseek-ai/dsh-client-ui-layout': 'client/ui-layout', '@deepseek-ai/dsh-client-locale': 'client/locale', '@deepseek-ai/dsh-client-ui-renderer': 'client/ui-renderer', '@deepseek-ai/dsh-api-session-controller': 'api/session-controller' }[name] })),
+  ...CLIENT_INJECT.map((name) => ({ name, dir: { '@deepseek-ai/dsh-client-ui-sidebar': 'client/ui-sidebar', '@deepseek-ai/dsh-client-ui-layout': 'client/ui-layout', '@deepseek-ai/dsh-client-locale': 'client/locale', '@deepseek-ai/dsh-client-ui-renderer': 'client/ui-renderer', '@deepseek-ai/dsh-api-session-controller': 'api/session-controller', '@deepseek-ai/dsh-client-ui-primitives': 'client/ui-primitives' }[name], ...(CLIENT_ANCHOR_FILES[name] === undefined ? {} : { files: CLIENT_ANCHOR_FILES[name] }) })),
 ]
 
 /* ------------------------------- text helpers ------------------------------- */
@@ -511,7 +520,7 @@ function checkClient(root, familyRoot, layout, add) {
     for (const edge of parseModuleReferences(readFileSync(abs, 'utf8'), rel).edges) {
       const { specifier } = edge
       if (specifier.startsWith('@deepseek-ai/')) {
-        if (!CLIENT_INJECT.includes(specifier)) add('CLIENT_PLATFORM_PACKAGE', rel, `client may only import shipped client packages (${CLIENT_INJECT.join(', ')}); got ${specifier}`)
+        if (!CLIENT_INJECT.includes(clientImportPackage(specifier))) add('CLIENT_PLATFORM_PACKAGE', rel, `client may only import shipped client packages (${CLIENT_INJECT.join(', ')}); got ${specifier}`)
       } else if (specifier.startsWith('.')) {
         const targetRel = relPosix(srcRoot, resolve(dirname(abs), specifier))
         if (!(targetRel.startsWith('client/') || targetRel.startsWith('shared/'))) add('CLIENT_IMPORTS_RUNTIME', rel, `client must import only client/ or shared/ modules; got ${specifier}`)
@@ -552,7 +561,7 @@ function checkStatic(root, familyRoot, layout, add) {
       if (/\/(?:src|lib|dist)\//.test(specifier)) { add('PLATFORM_DEEP_IMPORT', rel, `deep platform import ${specifier} (only public package entries)`); continue }
       if (specifier.startsWith('@deepseek-ai/dsh-client-') || specifier.startsWith('@deepseek-ai/dsh-api-')) {
         if (!inClient) add('CLIENT_PLATFORM_PACKAGE_OUTSIDE_CLIENT', rel, `client platform package ${specifier} may only be imported from client/`)
-        else if (!CLIENT_INJECT.includes(specifier)) add('CLIENT_PLATFORM_PACKAGE', rel, `${specifier} is not in the shipped client inject registry`)
+        else if (!CLIENT_INJECT.includes(clientImportPackage(specifier))) add('CLIENT_PLATFORM_PACKAGE', rel, `${specifier} is not in the shipped client inject registry`)
         continue
       }
       if (!inPlatform) { add('PLATFORM_IMPORT_OUTSIDE_PLATFORM', rel, `${specifier} imported from ${mod}/ (only platform/ may value-import platform packages)`); continue }

@@ -12,6 +12,7 @@
     { "path": "../../core/session" },
     { "path": "../../core/system-prompt" },
     { "path": "../../core/tools" },
+    { "path": "../../client/ui-primitives" },
     { "path": "../../interaction/commands" },
     { "path": "../../interaction/user-questions" },
     { "path": "../../llm/llm" },

@@ -294,4 +294,21 @@ export const extraCss = String.raw`
 .evo-meter-label { font-size: var(--evo-fs-12); color: var(--evo-ink-3); white-space: nowrap; }
 .evo-btn .evo-spinner { width: 13px; height: 13px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; }
 .evo-loading { display: inline-flex; align-items: center; gap: 7px; font-size: var(--evo-fs-13); color: var(--evo-ink-2); }
+.evo-reading-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 0 8px; flex-wrap: wrap; }
+.evo-reading-toggle { display: inline-flex; align-items: center; gap: 0; padding: 2px; border: .5px solid var(--evo-line); border-radius: 8px; background: var(--evo-surface); }
+.evo-reading-option { border: 0; background: transparent; color: var(--evo-ink-2); font-size: var(--evo-fs-12); line-height: 1.4; padding: 3px 9px; border-radius: 6px; cursor: pointer; font-family: inherit; }
+.evo-reading-option.is-active { background: var(--evo-active); color: var(--evo-ink); font-weight: 600; }
+.evo-reading-option:focus-visible { outline: 2px solid var(--evo-accent); outline-offset: 2px; }
+.evo-md { min-width: 0; max-width: min(100%, 72ch); overflow-wrap: anywhere; }
+.evo-skill-detail .evo-md h1 { font-size: var(--evo-fs-18); line-height: 1.4; font-weight: 650; margin: 12px 0 8px; }
+.evo-skill-detail .evo-md h2 { font-size: calc(16px + var(--evo-font-delta)); line-height: 1.4; font-weight: 650; margin: 12px 0 6px; }
+.evo-skill-detail .evo-md h3 { font-size: var(--evo-fs-14-5); line-height: 1.45; font-weight: 650; margin: 10px 0 4px; }
+.evo-skill-detail .evo-md :is(h4, h5, h6) { font-size: var(--evo-fs-14); line-height: 1.45; font-weight: 650; margin: 10px 0 4px; }
+.evo-skill-detail .evo-md :is(p, ul, ol, blockquote) { margin: 8px 0; }
+.evo-compare-scroll { max-height: min(70vh, 720px); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-right: 4px; border-top: .5px solid var(--evo-line-soft); border-bottom: .5px solid var(--evo-line-soft); }
+.evo-compare-scroll:focus-visible { outline: 2px solid var(--evo-accent); outline-offset: 2px; }
+.evo-compare-side { padding: 10px 0; }
+.evo-compare-side + .evo-compare-side { border-top: .5px solid var(--evo-line-soft); }
+.evo-compare-title { margin: 0 0 6px; font-size: var(--evo-fs-13); font-weight: 650; color: var(--evo-ink); }
+.evo-reading-warn { margin: 0 0 6px; }
 `;

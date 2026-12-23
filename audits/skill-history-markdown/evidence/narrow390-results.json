@@ -1,0 +1,23 @@
+{
+  "note": "390x844 desktop-viewport capture; measured before the DSH web shell's responsive redirect to its mobile landing page. Clean main screenshot is the probe capture preserved as shots/14-narrow-390-main.png. A stable 800px desktop narrow run is recorded separately in narrow800-results.json with main and compare screenshots.",
+  "narrow": {
+    "innerWidth": 390,
+    "docScrollWidth": 390,
+    "workbenchScrollWidth": 390,
+    "workbenchClientWidth": 390,
+    "detail": { "left": 0, "right": 385, "width": 385 },
+    "overflow": false,
+    "md": true,
+    "toggle": ["原文", "预览"]
+  },
+  "narrowCompare": {
+    "md": 1,
+    "sides": 1,
+    "scroll": { "clientHeight": 589, "scrollHeight": 823 },
+    "overflow": false,
+    "region": "region"
+  },
+  "clean390MainScreenshot": "shots/14-narrow-390-main.png",
+  "clean800MainScreenshot": "shots/14-narrow-800-main.png",
+  "clean800CompareScreenshot": "shots/14b-narrow-800-compare.png"
+}

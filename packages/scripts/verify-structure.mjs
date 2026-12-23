@@ -440,7 +440,9 @@ async function main() {
             if (srcLayer === 'client') {
               if (!pkg.startsWith('@deepseek-ai/dsh-client-')) add('R02', 'CLIENT_PLATFORM_PACKAGE_FORBIDDEN', f.rel, edge.line, `client may import only @deepseek-ai/dsh-client-* platform packages; got "${spec}"`)
               else state.clientPlatform.push({ file: f.rel, line: edge.line, specifier: spec, typeOnly: edge.typeOnly, valueSymbols: edge.valueSymbols })
-              if (deep && pkg.startsWith('@deepseek-ai/dsh-client-')) add('R02', 'PLATFORM_DEEP_IMPORT', f.rel, edge.line, `deep import "${spec}" is forbidden; import the package root only`)
+              // A `dsh-client-*` package's public browser entry is its `/client` subpath; deeper paths stay forbidden.
+              const publicClientEntry = deep && pkg.startsWith('@deepseek-ai/dsh-client-') && spec === `${pkg}/client`
+              if (deep && pkg.startsWith('@deepseek-ai/dsh-client-') && !publicClientEntry) add('R02', 'PLATFORM_DEEP_IMPORT', f.rel, edge.line, `deep import "${spec}" is forbidden; import the package root or its public /client entry only`)
               continue
             }
             if (srcLayer !== 'platform') {

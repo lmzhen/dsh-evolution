@@ -1,0 +1,30 @@
+{
+  "narrow": {
+    "innerWidth": 800,
+    "docScrollWidth": 800,
+    "workbenchScrollWidth": 744,
+    "workbenchClientWidth": 744,
+    "detail": {
+      "left": 56,
+      "right": 795,
+      "width": 739
+    },
+    "overflow": false,
+    "md": true,
+    "toggle": [
+      "原文",
+      "预览"
+    ]
+  },
+  "narrowCompare": {
+    "md": 1,
+    "sides": 1,
+    "scroll": {
+      "clientHeight": 628,
+      "scrollHeight": 740
+    },
+    "overflow": false,
+    "region": "region"
+  },
+  "errors": []
+}

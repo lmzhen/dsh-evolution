@@ -1,0 +1,49 @@
+{
+  "at": "2026-12-23T10:57:34.941Z",
+  "changed": [
+    {
+      "path": "packages/evolution/src/client/i18n/index.ts",
+      "before": "f719370e12273e8bd88c43953f79e0d33c5d867aee8a5f4333429a68d6d492fa",
+      "after": "0c05b968a44cc3f50ff358e2ad7b01e1b6cf454e529f07b9d791ae9299d2c7a0"
+    },
+    {
+      "path": "packages/evolution/src/client/styles/extra.css.ts",
+      "before": "cff6702f7909073d4cfb01668e39c70d023cad9b03e56164803abd71d7df251f",
+      "after": "f38c81ed2d26cd62961c0c229b3118c14acd80a3c386497fe666484e304af6ca"
+    },
+    {
+      "path": "packages/evolution/src/client/workbench/pages/SkillDetail.tsx",
+      "before": "4bbee2fed17ee3037cf4b21b71c5a5c5a6f92dd34dc98b6cb8a2dde85d5e1aff",
+      "after": "9c6744ed76dfe9efb05bbe6b637dc22fd95c9d9cabcd11ca1ed72968cc3009ef"
+    }
+  ],
+  "added": [
+    {
+      "path": "packages/evolution/src/client/i18n/catalog/reading.ts",
+      "category": "ui-i18n",
+      "sha256": "7bff69b7564d384ef78ebcd317e6c8f0ca95c7b76cf2d4db4a3777abee00226c"
+    },
+    {
+      "path": "packages/evolution/src/client/ui/markdown/MarkdownDocument.tsx",
+      "category": "ui-i18n",
+      "sha256": "21cbbd437e67a53ba4f6f6853ed8010f7aec4ec5ec940a886e61447820a5792e"
+    },
+    {
+      "path": "packages/evolution/src/client/ui/markdown/ReadingToggle.tsx",
+      "category": "ui-i18n",
+      "sha256": "af63196e052ea875ac54d2b2e87cf8e3c6fdf0db27b3f088a33ad6cd89c9ec4b"
+    },
+    {
+      "path": "packages/evolution/src/client/ui/markdown/reading.ts",
+      "category": "ui-i18n",
+      "sha256": "3d335a1b25f52b96747b556a1d270ed7eb0801099ab6c0db675bac8e1d88c805"
+    },
+    {
+      "path": "packages/evolution/src/client/workbench/pages/SkillDetailReading.tsx",
+      "category": "ui-i18n",
+      "sha256": "79e3e0de36bff8f34b0488ffc46fc9468c7b3465bd380ce4a70e5ec10a5d5eb5"
+    }
+  ],
+  "total": 127,
+  "uiI18n": 82
+}
