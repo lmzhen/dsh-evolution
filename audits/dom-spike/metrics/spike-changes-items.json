@@ -1,0 +1,313 @@
+{
+  "skill": "changes-items",
+  "ready": true,
+  "diag": {
+    "skill": "changes-items",
+    "v": 22,
+    "against": 21,
+    "ready": true,
+    "blocks": {
+      "old": 9,
+      "new": 9,
+      "oldKinds": [
+        "h1",
+        "h2",
+        "ul",
+        "h2",
+        "table",
+        "h2",
+        "code",
+        "h2",
+        "p"
+      ],
+      "newKinds": [
+        "h1",
+        "h2",
+        "ul",
+        "h2",
+        "table",
+        "h2",
+        "code",
+        "h2",
+        "p"
+      ]
+    },
+    "counts": {
+      "added": 0,
+      "modified": 4,
+      "removed": 0,
+      "moved": 0,
+      "unchanged": 5
+    },
+    "sections": [
+      "长条目演示 › 清单",
+      "长条目演示 › 表格",
+      "长条目演示 › 代码",
+      "长条目演示 › 说明"
+    ],
+    "reordered": false,
+    "removed": 0,
+    "inlineApplied": 1,
+    "attrOnly": 0,
+    "oldGhosts": 1,
+    "childDiag": {
+      "childGhosts": 2,
+      "childModified": 2,
+      "childAdded": 0,
+      "childRemoved": 0,
+      "childAttr": 0
+    },
+    "highlights": {
+      "beforeScroll": [
+        {
+          "kind": "code",
+          "shiki": false,
+          "lines": 0
+        },
+        {
+          "kind": "code",
+          "shiki": false,
+          "lines": 0
+        }
+      ],
+      "afterScroll": [
+        {
+          "kind": "code",
+          "shiki": true,
+          "lines": 30
+        },
+        {
+          "kind": "code",
+          "shiki": true,
+          "lines": 30
+        }
+      ]
+    },
+    "timingsMs": {
+      "scroll": 1431,
+      "snapshot": 2,
+      "diff": 1,
+      "build": 2,
+      "total": 1454
+    },
+    "styles": {
+      "stagingH": "18px|rgb(15, 17, 21)|25.2px|-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif|650",
+      "cloneH": "18px|rgb(15, 17, 21)|25.2px|-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif|650",
+      "stagingP": "14px|rgb(15, 17, 21)|24px|-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif|400",
+      "cloneP": "14px|rgb(15, 17, 21)|24px|-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif|400",
+      "hMatch": true,
+      "pMatch": true
+    },
+    "interactivity": {
+      "buttonsOriginal": 4,
+      "buttonsReactBoundOriginal": 4,
+      "buttonsCloned": 4,
+      "buttonsReactBoundCloned": 0
+    },
+    "rootClass": {
+      "staging": "G5Nw3G_markdown",
+      "clone": "G5Nw3G_markdown"
+    },
+    "statuses": [
+      {
+        "i": 0,
+        "kind": "h1",
+        "status": "unchanged",
+        "text": "长条目演示"
+      },
+      {
+        "i": 1,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "清单"
+      },
+      {
+        "i": 2,
+        "kind": "ul",
+        "status": "modified",
+        "text": "第 1 项核对内容第 2 项核对内容第 3 项核对内容第 4 项核对内容第 5 "
+      },
+      {
+        "i": 3,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "表格"
+      },
+      {
+        "i": 4,
+        "kind": "table",
+        "status": "modified",
+        "text": "检查项状态负责人备注说明版本号待核对张三发布前确认证据已补齐李四上线前归档回滚待"
+      },
+      {
+        "i": 5,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "代码"
+      },
+      {
+        "i": 6,
+        "kind": "code",
+        "status": "modified",
+        "text": "const v1 = 1 const v2 = 2 const v3 = 3 c"
+      },
+      {
+        "i": 7,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "说明"
+      },
+      {
+        "i": 8,
+        "kind": "p",
+        "status": "modified",
+        "text": "第一句保持不变，用来验证摘录上下文。第二句修改后。"
+      }
+    ]
+  },
+  "dom": {
+    "exists": true,
+    "rootClass": "G5Nw3G_markdown",
+    "staticText": "长条目演示\n清单\n第 1 项核对内容\n第 2 项核对内容\n第 3 项核对内容\n第 4 项核对内容\n第 5 项核对内容\n第 6 项核对内容\n第 7 项核对内容\n第 8 项核对内容\n第 9 项核对内容\n第 10 项核对内容\n第 11 项核对内容\n第 12 项核对内容\n第 13 项核对内容\n第 14 项核对内容\n第 15 项核对内容\n第 15 项核对已修改\n第 16 项核对内容\n第 17 项核对内容\n第 18 项核对内容\n第 19 项核对内容\n第 20 项核对内容\n第 21 项核对内容\n第 22 项核对内容\n第 23 项核对内容\n第 24 项核对内容\n第 25 项核对内容\n第 26 项核对内容\n第 27 项核对内容\n第 28 项核对内容\n第 29 项核对内容\n第 30 项核对内容\n表格\n检查项\t状态\t负责人\t备注说明\n版本号\t待核对\t张三\t发布前确认\n证据\t待补齐\t李四\t上线前归档\n证据\t已补齐\t李四\t上线前归档\n回滚\t待确认\t王五\t保留一步\n通知\t待发送\t赵六\t完成后发送\n归档\t待完成\t钱七\t结束后整理\n代码\nts\nconst v1 = 1\nconst v2 = 2\nconst v3 = 3\nconst v4 = 4\nconst v5 = 5\nconst v6 = 6\nconst v7 = 7\nconst v8 = 8\nconst v9 = 9\nconst v10 = 10\nconst v11 = 11\nconst v12 = 12\nconst v13 = 13\nconst v14 = 14\nconst v15 = 15\nconst v16 = 16\nconst v17 = 17\nconst v18 = 18\nconst v19 = 19\nconst v20 = 20\nconst v21 = 21\nconst v22 = 22\nconst v23 = 23\nconst v24 = 24\nconst v25 = 25\nconst v26 = 26\nconst v27 = 27\nconst v28 = 28\nconst v29 = 29\nconst v30 = 30\nts\nconst v1 = 1\nconst v2 = 2\nconst v3 = 3\nconst v4 = 4\nconst v5 = 5\nconst v6 = 6\nconst v7 = 7\nconst v8 = 8\nconst v9 = 9\nconst v10 = 10\nconst v11 = 11\nconst v12 = 120\nconst v13 = 13\nconst v14 = 14\nconst v15 = 15\nconst v16 = 16\nconst v17 = 17\nconst v18 = 18\nconst v19 = 19\nconst v20 = 20\nconst v21 = 21\ncons",
+    "statusCounts": {
+      "unchanged": 5,
+      "modified": 4
+    },
+    "ins": 1,
+    "del": 1,
+    "ghosts": 1,
+    "oldGhosts": 1,
+    "attrNotes": 0,
+    "childModified": 2,
+    "childGhosts": 2,
+    "hidden": 0,
+    "visibleSections": [
+      "H1:长条目演示",
+      "H2:清单",
+      "H2:表格",
+      "H2:代码",
+      "H2:说明"
+    ],
+    "childInfo": [
+      {
+        "tag": "LI",
+        "cls": "evo-dom-removed evo-dom-child-removed",
+        "text": "第 15 项核对内容",
+        "parent": "UL"
+      },
+      {
+        "tag": "LI",
+        "cls": "evo-dom-child-modified",
+        "text": "第 15 项核对已修改",
+        "parent": "UL"
+      },
+      {
+        "tag": "TR",
+        "cls": "evo-dom-removed evo-dom-child-removed",
+        "text": "证据待补齐李四上线前归档",
+        "parent": "TBODY"
+      },
+      {
+        "tag": "TR",
+        "cls": "evo-dom-child-modified",
+        "text": "证据已补齐李四上线前归档",
+        "parent": "TBODY"
+      }
+    ],
+    "tableRows": [
+      {
+        "cls": "",
+        "text": "检查项状态负责人备注说明",
+        "display": "table-row",
+        "opacity": "1",
+        "visibility": "visible",
+        "color": "rgb(15, 17, 21)",
+        "h": 43,
+        "top": 1923,
+        "bottom": 1966,
+        "scrollY": 0,
+        "html": "<tr><th>检查项</th><th>状态</th><th>负责人</th><th>备注说明</th></tr>"
+      },
+      {
+        "cls": "",
+        "text": "版本号待核对张三发布前确认",
+        "display": "table-row",
+        "opacity": "1",
+        "visibility": "visible",
+        "color": "rgb(15, 17, 21)",
+        "h": 43,
+        "top": 1966,
+        "bottom": 2009,
+        "scrollY": 0,
+        "html": "<tr><td>版本号</td><td>待核对</td><td>张三</td><td>发布前确认</td></tr>"
+      },
+      {
+        "cls": "evo-dom-removed evo-dom-child-removed",
+        "text": "证据待补齐李四上线前归档",
+        "display": "table-row",
+        "opacity": "0.75",
+        "visibility": "visible",
+        "color": "rgb(15, 17, 21)",
+        "h": 43,
+        "top": 2009,
+        "bottom": 2052,
+        "scrollY": 0,
+        "html": "<tr class=\"evo-dom-removed evo-dom-child-removed\"><td>证据</td><td>待补齐</td><td>李四</td><td>上线前归档</td></tr>"
+      },
+      {
+        "cls": "evo-dom-child-modified",
+        "text": "证据已补齐李四上线前归档",
+        "display": "table-row",
+        "opacity": "1",
+        "visibility": "visible",
+        "color": "rgb(15, 17, 21)",
+        "h": 43,
+        "top": 2052,
+        "bottom": 2095,
+        "scrollY": 0,
+        "html": "<tr class=\"evo-dom-child-modified\"><td>证据</td><td>已补齐</td><td>李四</td><td>上线前归档</td></tr>"
+      },
+      {
+        "cls": "",
+        "text": "回滚待确认王五保留一步",
+        "display": "table-row",
+        "opacity": "1",
+        "visibility": "visible",
+        "color": "rgb(15, 17, 21)",
+        "h": 43,
+        "top": 2095,
+        "bottom": 2138,
+        "scrollY": 0,
+        "html": "<tr><td>回滚</td><td>待确认</td><td>王五</td><td>保留一步</td></tr>"
+      },
+      {
+        "cls": "",
+        "text": "通知待发送赵六完成后发送",
+        "display": "table-row",
+        "opacity": "1",
+        "visibility": "visible",
+        "color": "rgb(15, 17, 21)",
+        "h": 43,
+        "top": 2138,
+        "bottom": 2181,
+        "scrollY": 0,
+        "html": "<tr><td>通知</td><td>待发送</td><td>赵六</td><td>完成后发送</td></tr>"
+      },
+      {
+        "cls": "",
+        "text": "归档待完成钱七结束后整理",
+        "display": "table-row",
+        "opacity": "1",
+        "visibility": "visible",
+        "color": "rgb(15, 17, 21)",
+        "h": 43,
+        "top": 2181,
+        "bottom": 2223,
+        "scrollY": 0,
+        "html": "<tr><td>归档</td><td>待完成</td><td>钱七</td><td>结束后整理</td></tr>"
+      }
+    ],
+    "htmlHead": "<div class=\"G5Nw3G_markdown\"><h1 class=\"evo-dom-unchanged\" data-evo-status=\"unchanged\">长条目演示</h1><h2 class=\"evo-dom-unchanged\" data-evo-status=\"unchanged\">清单</h2><ul class=\"evo-dom-container-modified\" data-evo-status=\"modified\"><li>第 1 项核对内容</li><li>第 2 项核对内容</li><li>第 3 项核对内容</li><li>第 4 项核对内容</li><li>第 5 项核对内容</li><li>第 6 项核对内容</li><li>第 7 项核对内容</li><li>第 8 项核对内容</li><li>第 9 项核对内容</li><li>第 10 项核对内容</li><li>第 11 项核对内容</li><li>第 12 项核对内容</li><li>第 13 项核对内容</li><li>第 14 项核对内容</li><li class=\"evo-dom-removed evo-dom-child-removed\">第 15 项核对内容</li><li class=\"evo-dom-child-modified\">第 15 项核对已修改</li><li>第 16 项核对内容</li><li>第 17 项核对内容</li><li>第 18 项核对内容</li><li>第 19 项核对内容</li><li>第 20 项核对内容</li><li>第 21 项核对内容</li><li>第 22 项核对内容</li><li>第 23 项核对内容</li><li>第 24 项核对内容</li><li>第 25 项核对内容</li><li>第 26 "
+  },
+  "consoleErrors": []
+}

@@ -1,0 +1,303 @@
+{
+  "skill": "changes-many",
+  "ready": true,
+  "diag": {
+    "skill": "changes-many",
+    "v": 48,
+    "against": 47,
+    "ready": true,
+    "blocks": {
+      "old": 26,
+      "new": 26,
+      "oldKinds": [
+        "h1",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p"
+      ],
+      "newKinds": [
+        "h1",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p"
+      ]
+    },
+    "counts": {
+      "added": 0,
+      "modified": 25,
+      "removed": 0,
+      "moved": 0,
+      "unchanged": 1
+    },
+    "sections": [
+      "多改动"
+    ],
+    "reordered": false,
+    "removed": 0,
+    "inlineApplied": 25,
+    "attrOnly": 0,
+    "oldGhosts": 0,
+    "childDiag": {
+      "childGhosts": 0,
+      "childModified": 0,
+      "childAdded": 0,
+      "childRemoved": 0,
+      "childAttr": 0
+    },
+    "highlights": {
+      "beforeScroll": [],
+      "afterScroll": []
+    },
+    "timingsMs": {
+      "scroll": 0,
+      "snapshot": 1,
+      "diff": 2,
+      "build": 2,
+      "total": 23
+    },
+    "styles": {
+      "stagingH": "18px|rgb(15, 17, 21)|25.2px|-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif|650",
+      "cloneH": "18px|rgb(15, 17, 21)|25.2px|-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif|650",
+      "stagingP": "14px|rgb(15, 17, 21)|24px|-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif|400",
+      "cloneP": "14px|rgb(15, 17, 21)|24px|-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif|400",
+      "hMatch": true,
+      "pMatch": true
+    },
+    "interactivity": {
+      "buttonsOriginal": 0,
+      "buttonsReactBoundOriginal": 0,
+      "buttonsCloned": 0,
+      "buttonsReactBoundCloned": 0
+    },
+    "rootClass": {
+      "staging": "G5Nw3G_markdown",
+      "clone": "G5Nw3G_markdown"
+    },
+    "statuses": [
+      {
+        "i": 0,
+        "kind": "h1",
+        "status": "unchanged",
+        "text": "多改动"
+      },
+      {
+        "i": 1,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 0 修改后文字"
+      },
+      {
+        "i": 2,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 1 修改后文字"
+      },
+      {
+        "i": 3,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 2 修改后文字"
+      },
+      {
+        "i": 4,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 3 修改后文字"
+      },
+      {
+        "i": 5,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 4 修改后文字"
+      },
+      {
+        "i": 6,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 5 修改后文字"
+      },
+      {
+        "i": 7,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 6 修改后文字"
+      },
+      {
+        "i": 8,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 7 修改后文字"
+      },
+      {
+        "i": 9,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 8 修改后文字"
+      },
+      {
+        "i": 10,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 9 修改后文字"
+      },
+      {
+        "i": 11,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 10 修改后文字"
+      },
+      {
+        "i": 12,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 11 修改后文字"
+      },
+      {
+        "i": 13,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 12 修改后文字"
+      },
+      {
+        "i": 14,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 13 修改后文字"
+      },
+      {
+        "i": 15,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 14 修改后文字"
+      },
+      {
+        "i": 16,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 15 修改后文字"
+      },
+      {
+        "i": 17,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 16 修改后文字"
+      },
+      {
+        "i": 18,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 17 修改后文字"
+      },
+      {
+        "i": 19,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 18 修改后文字"
+      },
+      {
+        "i": 20,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 19 修改后文字"
+      },
+      {
+        "i": 21,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 20 修改后文字"
+      },
+      {
+        "i": 22,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 21 修改后文字"
+      },
+      {
+        "i": 23,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 22 修改后文字"
+      },
+      {
+        "i": 24,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 23 修改后文字"
+      },
+      {
+        "i": 25,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 24 修改后文字"
+      }
+    ]
+  },
+  "dom": {
+    "exists": true,
+    "rootClass": "G5Nw3G_markdown",
+    "staticText": "多改动\n\n段落 0 修改前后文字\n\n段落 1 修改前后文字\n\n段落 2 修改前后文字\n\n段落 3 修改前后文字\n\n段落 4 修改前后文字\n\n段落 5 修改前后文字\n\n段落 6 修改前后文字\n\n段落 7 修改前后文字\n\n段落 8 修改前后文字\n\n段落 9 修改前后文字\n\n段落 10 修改前后文字\n\n段落 11 修改前后文字\n\n段落 12 修改前后文字\n\n段落 13 修改前后文字\n\n段落 14 修改前后文字\n\n段落 15 修改前后文字\n\n段落 16 修改前后文字\n\n段落 17 修改前后文字\n\n段落 18 修改前后文字\n\n段落 19 修改前后文字\n\n段落 20 修改前后文字\n\n段落 21 修改前后文字\n\n段落 22 修改前后文字\n\n段落 23 修改前后文字\n\n段落 24 修改前后文字",
+    "statusCounts": {
+      "unchanged": 1,
+      "modified": 25
+    },
+    "ins": 25,
+    "del": 25,
+    "ghosts": 0,
+    "oldGhosts": 0,
+    "attrNotes": 0,
+    "childModified": 0,
+    "childGhosts": 0,
+    "hidden": 0,
+    "visibleSections": [
+      "H1:多改动"
+    ],
+    "childInfo": [],
+    "tableRows": [],
+    "htmlHead": "<div class=\"G5Nw3G_markdown\"><h1 class=\"evo-dom-unchanged\" data-evo-status=\"unchanged\">多改动</h1><p class=\"evo-dom-modified\" data-evo-inline=\"1\" data-evo-status=\"modified\">段落 0 修改<del class=\"evo-dom-del\">前</del><ins class=\"evo-dom-ins\">后</ins>文字</p><p class=\"evo-dom-modified\" data-evo-inline=\"1\" data-evo-status=\"modified\">段落 1 修改<del class=\"evo-dom-del\">前</del><ins class=\"evo-dom-ins\">后</ins>文字</p><p class=\"evo-dom-modified\" data-evo-inline=\"1\" data-evo-status=\"modified\">段落 2 修改<del class=\"evo-dom-del\">前</del><ins class=\"evo-dom-ins\">后</ins>文字</p><p class=\"evo-dom-modified\" data-evo-inline=\"1\" data-evo-status=\"modified\">段落 3 修改<del class=\"evo-dom-del\">前</del><ins class=\"evo-dom-ins\">后</ins>文字</p><p class=\"evo-dom-modified\" data-evo-inline=\"1\" data-evo-status=\"modified\">段落 4 修改<del class=\"evo"
+  },
+  "consoleErrors": []
+}

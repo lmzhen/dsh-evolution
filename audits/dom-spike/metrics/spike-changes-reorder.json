@@ -1,0 +1,127 @@
+{
+  "skill": "changes-reorder",
+  "ready": true,
+  "diag": {
+    "skill": "changes-reorder",
+    "v": 34,
+    "against": 33,
+    "ready": true,
+    "blocks": {
+      "old": 4,
+      "new": 4,
+      "oldKinds": [
+        "h2",
+        "p",
+        "h2",
+        "p"
+      ],
+      "newKinds": [
+        "h2",
+        "p",
+        "h2",
+        "p"
+      ]
+    },
+    "counts": {
+      "added": 0,
+      "modified": 0,
+      "removed": 0,
+      "moved": 2,
+      "unchanged": 2
+    },
+    "sections": [
+      "甲节"
+    ],
+    "reordered": true,
+    "removed": 0,
+    "inlineApplied": 0,
+    "attrOnly": 0,
+    "oldGhosts": 0,
+    "childDiag": {
+      "childGhosts": 0,
+      "childModified": 0,
+      "childAdded": 0,
+      "childRemoved": 0,
+      "childAttr": 0
+    },
+    "highlights": {
+      "beforeScroll": [],
+      "afterScroll": []
+    },
+    "timingsMs": {
+      "scroll": 0,
+      "snapshot": 1,
+      "diff": 0,
+      "build": 0,
+      "total": 17
+    },
+    "styles": {
+      "stagingH": "16px|rgb(15, 17, 21)|22.4px|-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif|650",
+      "cloneH": "16px|rgb(15, 17, 21)|22.4px|-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif|650",
+      "stagingP": "14px|rgb(15, 17, 21)|24px|-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif|400",
+      "cloneP": "14px|rgb(15, 17, 21)|24px|-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Helvetica Neue\", Helvetica, Arial, sans-serif|400",
+      "hMatch": true,
+      "pMatch": true
+    },
+    "interactivity": {
+      "buttonsOriginal": 0,
+      "buttonsReactBoundOriginal": 0,
+      "buttonsCloned": 0,
+      "buttonsReactBoundCloned": 0
+    },
+    "rootClass": {
+      "staging": "G5Nw3G_markdown",
+      "clone": "G5Nw3G_markdown"
+    },
+    "statuses": [
+      {
+        "i": 0,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "乙节"
+      },
+      {
+        "i": 1,
+        "kind": "p",
+        "status": "unchanged",
+        "text": "乙节内容。"
+      },
+      {
+        "i": 2,
+        "kind": "h2",
+        "status": "moved",
+        "text": "甲节"
+      },
+      {
+        "i": 3,
+        "kind": "p",
+        "status": "moved",
+        "text": "甲节内容。"
+      }
+    ]
+  },
+  "dom": {
+    "exists": true,
+    "rootClass": "G5Nw3G_markdown",
+    "staticText": "甲节\n\n甲节内容。",
+    "statusCounts": {
+      "unchanged": 2,
+      "moved": 2
+    },
+    "ins": 0,
+    "del": 0,
+    "ghosts": 0,
+    "oldGhosts": 0,
+    "attrNotes": 0,
+    "childModified": 0,
+    "childGhosts": 0,
+    "hidden": 2,
+    "visibleSections": [
+      "H2:甲节"
+    ],
+    "childInfo": [],
+    "tableRows": [],
+    "htmlHead": "<div class=\"G5Nw3G_markdown\"><h2 class=\"evo-dom-unchanged evo-dom-hidden\" data-evo-status=\"unchanged\" data-evo-hidden=\"1\" style=\"display: none;\">乙节</h2><p class=\"evo-dom-unchanged evo-dom-hidden\" data-evo-status=\"unchanged\" data-evo-hidden=\"1\" style=\"display: none;\">乙节内容。</p><h2 class=\"evo-dom-moved\" data-evo-status=\"moved\">甲节</h2><p class=\"evo-dom-moved\" data-evo-status=\"moved\">甲节内容。</p></div>"
+  },
+  "consoleErrors": []
+}
