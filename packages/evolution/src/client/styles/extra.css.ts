@@ -311,4 +311,34 @@ export const extraCss = String.raw`
 .evo-compare-side + .evo-compare-side { border-top: .5px solid var(--evo-line-soft); }
 .evo-compare-title { margin: 0 0 6px; font-size: var(--evo-fs-13); font-weight: 650; color: var(--evo-ink); }
 .evo-reading-warn { margin: 0 0 6px; }
+.evo-change-summary { margin: 0 0 6px; }
+.evo-change-summary-line { margin: 0 0 3px; font-size: var(--evo-fs-13); line-height: 1.55; color: var(--evo-ink-2); overflow-wrap: anywhere; }
+.evo-change-summary-line:first-child { color: var(--evo-ink); font-weight: 600; }
+.evo-changes-scroll { max-height: min(70vh, 720px); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-right: 4px; border-top: .5px solid var(--evo-line-soft); border-bottom: .5px solid var(--evo-line-soft); }
+.evo-changes-scroll:focus-visible { outline: 2px solid var(--evo-accent); outline-offset: 2px; }
+.evo-change-card { padding: 10px 0; border-top: .5px solid var(--evo-line-soft); min-width: 0; }
+.evo-change-card:first-child { border-top: 0; }
+.evo-change-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 6px; }
+.evo-change-tag { display: inline-block; padding: 1px 7px; border-radius: 999px; border: .5px solid var(--evo-accent-line); background: var(--evo-accent-weak); color: var(--evo-ink); font-size: var(--evo-fs-12); font-weight: 650; line-height: 1.6; }
+.evo-change-tag.is-removed { border-color: var(--evo-danger-line); background: var(--evo-danger-weak); color: var(--evo-danger); }
+.evo-change-tag.is-modified { border-color: var(--evo-line); background: var(--evo-notice-warn-bg); color: var(--evo-notice-warn-ink); }
+.evo-change-where { font-size: var(--evo-fs-12); color: var(--evo-ink-3); overflow-wrap: anywhere; }
+.evo-change-hint { margin: 4px 0 6px; font-size: var(--evo-fs-12-5); line-height: 1.6; color: var(--evo-ink-2); overflow-wrap: anywhere; }
+.evo-change-focus { margin: 0 0 8px; padding: 7px 9px; border: .5px solid var(--evo-line-soft); border-radius: 8px; background: var(--evo-code-bg); }
+.evo-change-focus-label { display: block; margin-bottom: 4px; font-size: var(--evo-fs-12); font-weight: 650; color: var(--evo-ink-2); }
+.evo-change-focus-body { min-width: 0; }
+.evo-change-focus-line { margin: 0 0 3px; font-size: var(--evo-fs-12-5); line-height: 1.6; color: var(--evo-ink); overflow-wrap: anywhere; }
+.evo-change-focus-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.evo-change-side { display: inline-block; margin-right: 6px; font-size: var(--evo-fs-12); font-weight: 650; color: var(--evo-ink-2); white-space: nowrap; }
+.evo-change-side.is-after { color: var(--evo-ink); }
+.evo-change-old, .evo-change-new { min-width: 0; padding: 4px 0 6px 10px; margin: 4px 0; }
+.evo-change-old { border-left: 2px solid var(--evo-danger-line); }
+.evo-change-new { border-left: 2px solid var(--evo-accent-line); }
+.evo-change-before { margin: 6px 0 2px; }
+.evo-change-before > summary { cursor: pointer; width: fit-content; margin-bottom: 4px; font-size: var(--evo-fs-12); color: var(--evo-ink-2); }
+.evo-change-meta { padding: 8px 0; }
+.evo-change-meta-label { font-size: var(--evo-fs-13); font-weight: 650; color: var(--evo-ink); }
+.evo-change-meta-row { margin: 5px 0 0; font-size: var(--evo-fs-13); line-height: 1.65; color: var(--evo-ink); overflow-wrap: anywhere; }
+.evo-change-meta-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+.evo-change-plain { margin: 4px 0; }
 `;

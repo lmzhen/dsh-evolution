@@ -44,9 +44,8 @@ export function BodyReader(props: { readonly body: BodyView; readonly variant?: 
   )
 }
 
-function ScrollRegion(props: { readonly children: ReactNode }): ReactNode {
-  const t = useT()
-  return <div className="evo-compare-scroll" role="region" aria-label={t('reader.compare')} tabIndex={0}>{props.children}</div>
+function ScrollRegion(props: { readonly children: ReactNode; readonly label: string }): ReactNode {
+  return <div className="evo-compare-scroll" role="region" aria-label={props.label} tabIndex={0}>{props.children}</div>
 }
 
 function PreviewSide(props: { readonly title: string; readonly body: BodyView; readonly labels: ReturnType<typeof buildMarkdownLabels>; readonly fallbackNotice: string }): ReactNode {
@@ -71,7 +70,7 @@ function SideOrState(props: { readonly title: string; readonly body: BodyView | 
   )
 }
 
-function PreviewSingle(props: { readonly name: string; readonly v: number }): ReactNode {
+export function PreviewSingle(props: { readonly name: string; readonly v: number; readonly regionLabel?: string }): ReactNode {
   const t = useT()
   const labels = useMemo(() => buildMarkdownLabels(t), [t])
   const body = useQuery(q.skillBody, { name: props.name, v: props.v })
@@ -80,8 +79,8 @@ function PreviewSingle(props: { readonly name: string; readonly v: number }): Re
   if (d === undefined) return <p className="evo-loading" role="status">{t('common.loading')}</p>
   const kind = classifyDisplayBody(d.display)
   return (
-    <ScrollRegion>
-      {kind === 'render' ? <p className="evo-hint">{t('reader.firstVersionNote')}</p> : null}
+    <ScrollRegion label={props.regionLabel ?? t('reader.newOnly')}>
+      {kind === 'render' ? <><p className="evo-hint">{t('reader.firstVersionNote')}</p><p className="evo-tiny">{t('reader.firstVersionInfoHint')}</p></> : null}
       <PreviewSide title={t('reader.thisVersion', { v: d.v })} body={d} labels={labels} fallbackNotice={t('reader.renderFallback')} />
     </ScrollRegion>
   )
@@ -97,15 +96,15 @@ function PreviewPair(props: { readonly name: string; readonly v: number; readonl
   const oldTitle = t('reader.previousVersion', { against: props.against })
   const newTitle = t('reader.thisVersion', { v: props.v })
   if (oldBody === undefined || newBody === undefined) {
-    return <ScrollRegion><SideOrState title={oldTitle} body={oldBody} snapshot={oldQ.snapshot} retry={oldQ.retry} labels={labels} fallbackNotice={t('reader.renderFallback')} failure={oldQ.snapshot.failure} /><SideOrState title={newTitle} body={newBody} snapshot={newQ.snapshot} retry={newQ.retry} labels={labels} fallbackNotice={t('reader.renderFallback')} failure={newQ.snapshot.failure} /></ScrollRegion>
+    return <ScrollRegion label={t('reader.compare')}><SideOrState title={oldTitle} body={oldBody} snapshot={oldQ.snapshot} retry={oldQ.retry} labels={labels} fallbackNotice={t('reader.renderFallback')} failure={oldQ.snapshot.failure} /><SideOrState title={newTitle} body={newBody} snapshot={newQ.snapshot} retry={newQ.retry} labels={labels} fallbackNotice={t('reader.renderFallback')} failure={newQ.snapshot.failure} /></ScrollRegion>
   }
   const kind = classifyPreviewPair(oldBody, newBody)
-  if (kind === 'same-static') return <ScrollRegion><p className="evo-hint" role="status">{t('reader.previewSame')}</p></ScrollRegion>
+  if (kind === 'same-static') return <ScrollRegion label={t('reader.compare')}><p className="evo-hint" role="status">{t('reader.previewSame')}</p></ScrollRegion>
   if (kind === 'same-partial') {
-    return <ScrollRegion><p className="evo-hint" role="status">{t('reader.samePartial')}</p><PreviewSide title={newTitle} body={newBody} labels={labels} fallbackNotice={t('reader.renderFallback')} /></ScrollRegion>
+    return <ScrollRegion label={t('reader.compare')}><p className="evo-hint" role="status">{t('reader.samePartial')}</p><PreviewSide title={newTitle} body={newBody} labels={labels} fallbackNotice={t('reader.renderFallback')} /></ScrollRegion>
   }
   return (
-    <ScrollRegion>
+    <ScrollRegion label={t('reader.compare')}>
       <p className="evo-hint">{t('reader.wholeCompareNote')}</p>
       <PreviewSide title={oldTitle} body={oldBody} labels={labels} fallbackNotice={t('reader.renderFallback')} />
       <PreviewSide title={newTitle} body={newBody} labels={labels} fallbackNotice={t('reader.renderFallback')} />
@@ -114,7 +113,6 @@ function PreviewPair(props: { readonly name: string; readonly v: number; readonl
 }
 
 /** Rendered version comparison: whole bodies stacked (no line mapping); source diff remains the exact view. */
-export function PreviewDiff(props: { readonly name: string; readonly v: number; readonly against: number | null }): ReactNode {
-  if (props.against === null) return <PreviewSingle name={props.name} v={props.v} />
+export function PreviewDiff(props: { readonly name: string; readonly v: number; readonly against: number }): ReactNode {
   return <PreviewPair name={props.name} v={props.v} against={props.against} />
 }

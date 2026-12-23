@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { API_LIMITS, type HistoryVersionsData, type SkillDetailData, type VersionRow } from '../../../shared/contract.ts'
+import { API_LIMITS, type HistoryDiffData, type HistoryVersionsData, type SkillDetailData, type VersionRow } from '../../../shared/contract.ts'
 import { formatDateTime, timeAgoText } from '../../core/format.ts'
 import { q } from '../../core/queries.ts'
 import { historyUndo, skillsArchive, skillsPin, skillsRestore, skillsUnpin } from '../../models/commands.ts'
@@ -11,7 +11,10 @@ import { Pill, TechDetails, cx } from '../../ui/primitives/index.tsx'
 import { useCommands, useQuery, useUi } from '../hooks.tsx'
 import { useLang, useT } from '../runtime.tsx'
 import { FailureBlock, LoadingBlock } from '../StateBlocks.tsx'
-import { BodyReader, PreviewDiff } from './SkillDetailReading.tsx'
+import { BodyReader, PreviewDiff, PreviewSingle } from './SkillDetailReading.tsx'
+import { ChangeSummary, PreviewChanges } from './SkillDetailChanges.tsx'
+import { resolveDiffModes, type DiffMode } from '../../ui/markdown/changes.ts'
+import { classifyDisplayBody } from '../../ui/markdown/reading.ts'
 import { ReadingToggle } from '../../ui/markdown/ReadingToggle.tsx'
 
 export interface SkillDetailProps { readonly name: string; readonly row: SkillRow | undefined; readonly narrow: boolean; readonly focusSeq: number; readonly refreshToken: number; readonly onBack: () => void }
@@ -133,6 +136,13 @@ function SkillHistory(props: HistoryProps): ReactNode {
   const { t, list, open } = props
   const limit = API_LIMITS.maxListLimit
   const previousOf = (v: VersionRow): number | undefined => { const lower = list.filter((x) => x.v < v.v); return lower.length === 0 ? undefined : lower[0]!.v }
+  const lastTrigger = useRef<HTMLButtonElement | null>(null)
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    const isOpen = open !== null
+    if (wasOpen.current && !isOpen) lastTrigger.current?.focus()
+    wasOpen.current = isOpen
+  }, [open])
   useEffect(() => {
     if (open === null || open.mode !== 'diff') return
     const row = list.find((x) => x.v === open.v)
@@ -145,8 +155,8 @@ function SkillHistory(props: HistoryProps): ReactNode {
         <div className="evo-version-head"><span className="evo-version-name">v{v.v}</span>{current ? <Pill tone="ok">{t('当前')}</Pill> : null}<span className="evo-version-meta">{versionActionLabel(t, v)} · {timeAgoText(t, v.at)}</span>{source === undefined ? null : <span className="evo-version-source">{source}</span>}</div>
         <p className="evo-version-summary">{versionSummary(t, v)}</p>
         <div className="evo-version-actions">
-          {previous !== undefined ? <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'diff' ? 'true' : 'false'} onClick={() => props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'diff' ? null : { v: v.v, mode: 'diff' } })}>{t('与上一版比较')}</Button> : list.length < limit ? <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'diff' ? 'true' : 'false'} onClick={() => props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'diff' ? null : { v: v.v, mode: 'diff' } })}>{t('reader.viewFirstDiff')}</Button> : null}
-          <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'body' ? 'true' : 'false'} onClick={() => props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'body' ? null : { v: v.v, mode: 'body' } })}>{t('查看这一版正文')}</Button>
+          {previous !== undefined ? <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'diff' ? 'true' : 'false'} onClick={(e) => { lastTrigger.current = e.currentTarget; props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'diff' ? null : { v: v.v, mode: 'diff' } }) }}>{t('与上一版比较')}</Button> : list.length < limit ? <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'diff' ? 'true' : 'false'} onClick={(e) => { lastTrigger.current = e.currentTarget; props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'diff' ? null : { v: v.v, mode: 'diff' } }) }}>{t('reader.viewFirstDiff')}</Button> : null}
+          <Button type="button" size="sm" aria-expanded={open?.v === v.v && open.mode === 'body' ? 'true' : 'false'} onClick={(e) => { lastTrigger.current = e.currentTarget; props.patchSkills({ openVersion: open?.v === v.v && open.mode === 'body' ? null : { v: v.v, mode: 'body' } }) }}>{t('查看这一版正文')}</Button>
           {v.undoable && !current ? <Button type="button" size="sm" variant="ghost" loading={props.busy === 'history.undo:'} onClick={() => props.onUndo(v)}>{props.armedUndo === v.v ? t('确认回退') : t('回退')}</Button> : null}
         </div>
         {open?.v === v.v && open.mode === 'diff' && (previous !== undefined || list.length < limit) ? <VersionDiff name={props.name} v={v.v} against={previous} onClose={() => props.patchSkills({ openVersion: null })} /> : null}
@@ -188,29 +198,87 @@ function DiffSource(props: { readonly hunk: { readonly oldText: string; readonly
     </pre>
   )
 }
-function VersionDiff(props: { readonly name: string; readonly v: number; readonly against?: number | undefined; readonly onClose: () => void }): ReactNode {
+function SourceBody(props: { readonly d: HistoryDiffData; readonly t: Translate }): ReactNode {
+  if (props.d.hunks.length === 0) return null
+  if (props.d.hunks.every((h) => h.oldText === '' && h.newText === '')) return <p className="evo-hint">{props.t('reader.blankOnlyDiff')}</p>
+  return <>{props.d.hunks.map((h, i) => <DiffSource key={i} hunk={h} index={i} t={props.t} />)}</>
+}
+function diffModeLabel(t: Translate, m: DiffMode): string {
+  return m === 'new' ? t('reader.newOnly') : m === 'changes' ? t('reader.changes') : m === 'compare' ? t('reader.compare') : t('reader.source')
+}
+function NormalVersionDiff(props: { readonly name: string; readonly v: number; readonly against: number; readonly onClose: () => void }): ReactNode {
   const t = useT()
-  const [mode, setMode] = useState<'source' | 'compare'>('source')
-  const diff = useQuery(q.skillDiff, props.against === undefined ? { name: props.name, v: props.v } : { name: props.name, v: props.v, against: props.against })
-  if (diff.snapshot.data === undefined && diff.snapshot.status === 'loading') return <LoadingBlock />
-  if (diff.snapshot.data === undefined && diff.snapshot.status === 'failed' && diff.snapshot.failure !== undefined) return <FailureBlock failure={diff.snapshot.failure} onRetry={() => diff.retry()} />
+  const [chosen, setChosen] = useState<DiffMode | null>(null)
+  const diff = useQuery(q.skillDiff, { name: props.name, v: props.v, against: props.against })
+  const rootRef = useRef<HTMLDivElement>(null)
+  const ready = diff.snapshot.data !== undefined
+  useEffect(() => { if (ready) rootRef.current?.scrollIntoView({ block: 'nearest' }) }, [ready])
+  if (diff.snapshot.data === undefined && diff.snapshot.status === 'loading') return <div ref={rootRef}><LoadingBlock /></div>
+  if (diff.snapshot.data === undefined && diff.snapshot.status === 'failed' && diff.snapshot.failure !== undefined) return <div ref={rootRef}><FailureBlock failure={diff.snapshot.failure} onRetry={() => diff.retry()} /></div>
   const d = diff.snapshot.data
-  if (d === undefined) return null
-  const first = d.against === null
+  if (d === undefined) return <div ref={rootRef} />
   const hasDiff = d.hunks.length > 0
-  const stat = first ? t('reader.firstVersionStat', { added: d.linesAdded, removed: d.linesRemoved }) : t('v{v} 与 v{against} 比较：+{added} / −{removed} 行', { v: props.v, against: d.against ?? props.against ?? 0, added: d.linesAdded, removed: d.linesRemoved })
-  const options = [{ value: 'source' as const, label: t('reader.source') }, { value: 'compare' as const, label: t('reader.compare') }]
+  const readyChanges = d.changes?.status === 'ready' ? d.changes : undefined
+  const fallback = d.changes?.status === 'fallback' ? d.changes : undefined
+  const missing = fallback?.reason === 'missing'
+  const modes = resolveDiffModes({ against: d.against, hunks: d.hunks, changes: d.changes })
+  const effective: DiffMode = chosen !== null && modes.available.includes(chosen) ? chosen : (modes.default ?? 'source')
+  const options = modes.available.map((m) => ({ value: m, label: diffModeLabel(t, m) }))
+  const stat = missing ? t('changes.missingStat', { added: d.linesAdded }) : t('v{v} 与 v{against} 比较：+{added} / −{removed} 行', { v: props.v, against: d.against ?? props.against, added: d.linesAdded, removed: d.linesRemoved })
+  const notice = missing ? t('changes.fallbackMissing') : hasDiff && (fallback !== undefined || d.changes === undefined) ? (fallback?.reason === 'parse-failed' ? t('changes.fallbackParse') : t('changes.fallback')) : null
+  const changesShown = effective === 'changes' && readyChanges !== undefined && !missing
+  let content: ReactNode
+  if (missing) content = hasDiff ? <SourceBody d={d} t={t} /> : null
+  else if (!hasDiff) content = <p className="evo-hint">{t('这两个版本的正文没有差异。')}</p>
+  else if (changesShown && readyChanges !== undefined) content = <><ChangeSummary data={readyChanges} /><PreviewChanges data={readyChanges} /></>
+  else if (effective === 'compare') content = <PreviewDiff name={props.name} v={props.v} against={d.against ?? props.against} />
+  else content = <SourceBody d={d} t={t} />
   return (
-    <div>
+    <div ref={rootRef}>
       <div className="evo-reading-bar">
-        {hasDiff ? <ReadingToggle label={t('reader.modeLabel')} value={mode} options={options} onChange={setMode} /> : null}
+        {hasDiff && options.length > 1 ? <ReadingToggle label={t('reader.modeLabel')} value={effective} options={options} onChange={(m) => setChosen(m)} /> : null}
         <Button type="button" size="sm" variant="ghost" onClick={props.onClose}>{t('收起比较')}</Button>
       </div>
-      <p className="evo-tiny">{stat}</p>
-      {mode === 'compare' && hasDiff ? <PreviewDiff name={props.name} v={props.v} against={d.against} /> : hasDiff ? d.hunks.map((h, i) => <DiffSource key={i} hunk={h} index={i} t={t} />) : first ? <p className="evo-hint">{t('reader.noBody')}</p> : <p className="evo-hint">{t('这两个版本的正文没有差异。')}</p>}
-      {hasDiff && mode === 'source' && d.truncated ? <p className="evo-tiny">{t('差异较长，只显示前一部分。')}</p> : null}
+      {changesShown ? null : <p className="evo-tiny">{stat}</p>}
+      {notice === null ? null : <p className="evo-notice warn" role="status">{notice}</p>}
+      {content}
+      {hasDiff && effective === 'source' && !missing && d.truncated ? <p className="evo-tiny">{t('差异较长，只显示前一部分。')}</p> : null}
     </div>
   )
+}
+function FirstVersionDiff(props: { readonly name: string; readonly v: number; readonly onClose: () => void }): ReactNode {
+  const t = useT()
+  const [chosen, setChosen] = useState<DiffMode | null>(null)
+  const diff = useQuery(q.skillDiff, { name: props.name, v: props.v })
+  const body = useQuery(q.skillBody, { name: props.name, v: props.v })
+  const rootRef = useRef<HTMLDivElement>(null)
+  const d = diff.snapshot.data; const b = body.snapshot.data
+  const dataReady = d !== undefined && b !== undefined
+  useEffect(() => { if (dataReady) rootRef.current?.scrollIntoView({ block: 'nearest' }) }, [dataReady])
+  if ((d === undefined || b === undefined) && (diff.snapshot.status === 'failed' || body.snapshot.status === 'failed')) {
+    const failure = diff.snapshot.failure ?? body.snapshot.failure
+    if (failure !== undefined) return <div ref={rootRef}><FailureBlock failure={failure} onRetry={() => { diff.retry(); body.retry() }} /></div>
+  }
+  if (d === undefined || b === undefined) return <div ref={rootRef}><LoadingBlock /></div>
+  const hasDiff = d.hunks.length > 0
+  const kind = classifyDisplayBody(b.display)
+  const modes = resolveDiffModes({ against: null, hunks: d.hunks, firstBodyKind: kind })
+  const effective: DiffMode = chosen !== null && modes.available.includes(chosen) ? chosen : (modes.default ?? 'source')
+  const options = modes.available.map((m) => ({ value: m, label: diffModeLabel(t, m) }))
+  return (
+    <div ref={rootRef}>
+      <div className="evo-reading-bar">
+        {hasDiff && options.length > 1 ? <ReadingToggle label={t('reader.modeLabel')} value={effective} options={options} onChange={(m) => setChosen(m)} /> : null}
+        <Button type="button" size="sm" variant="ghost" onClick={props.onClose}>{t('收起比较')}</Button>
+      </div>
+      {hasDiff && effective === 'source' ? <p className="evo-tiny">{t('reader.firstVersionStat', { added: d.linesAdded, removed: d.linesRemoved })}</p> : null}
+      {!hasDiff ? <p className="evo-hint">{t('reader.noBody')}</p> : effective === 'new' ? <PreviewSingle name={props.name} v={props.v} regionLabel={t('reader.newOnly')} /> : <><SourceBody d={d} t={t} />{d.truncated ? <p className="evo-tiny">{t('差异较长，只显示前一部分。')}</p> : null}</>}
+    </div>
+  )
+}
+function VersionDiff(props: { readonly name: string; readonly v: number; readonly against?: number | undefined; readonly onClose: () => void }): ReactNode {
+  if (props.against === undefined) return <FirstVersionDiff name={props.name} v={props.v} onClose={props.onClose} />
+  return <NormalVersionDiff name={props.name} v={props.v} against={props.against} onClose={props.onClose} />
 }
 function VersionBody(props: { readonly name: string; readonly v: number; readonly onClose: () => void }): ReactNode {
   const t = useT()

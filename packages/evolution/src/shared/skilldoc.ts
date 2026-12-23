@@ -40,6 +40,7 @@ export function readSkillDoc(text: string): SkillDoc | null {
     nl: found.nl,
     frontmatter,
     ...(strict?.metadata === undefined ? {} : { metadata: strict.metadata }),
+    strictRoot: strict?.root ?? {},
     strictFailed: strict === null,
     unsafeValues,
     platformStringSplit,

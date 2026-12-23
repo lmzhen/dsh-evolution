@@ -1,0 +1,21 @@
+{
+  "root": "D:\\dsh\\dsh-evolution-1.0",
+  "checked": 31,
+  "changed": [],
+  "missing": [],
+  "extra": [],
+  "retired": [
+    "packages/evolution/src/rows/maintenance.ts::MAINTENANCE_PROBE_DESCRIPTION",
+    "packages/evolution/src/rows/maintenance.ts::MAINTENANCE_PROBE_PARAMETERS",
+    "packages/evolution/src/rows/maintenance.ts::MAINTENANCE_PROBE_OUTPUT",
+    "packages/evolution/src/domain/merge/stage-tool.ts::MERGE_STAGE_TOOL_NAME",
+    "packages/evolution/src/domain/merge/stage-tool.ts::MERGE_STAGE_TOOL_DESCRIPTION",
+    "packages/evolution/src/domain/review/prompts.ts::INJECT_MEMORY_REVIEW_PROMPT",
+    "packages/evolution/src/domain/review/prompts.ts::INJECT_SKILL_REVIEW_PROMPT",
+    "packages/evolution/src/domain/review/prompts.ts::INJECT_COMBINED_REVIEW_PROMPT",
+    "packages/evolution/src/domain/review/prompts.ts::INJECT_COMPLETION_SKILL_REVIEW_PROMPT",
+    "packages/evolution/src/domain/review/prompts.ts::REVIEW_PROMPTS",
+    "packages/evolution/src/domain/review/prompts.ts::AUX_COMPLETION_INSTRUCTION"
+  ],
+  "approved": []
+}

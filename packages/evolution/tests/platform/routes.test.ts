@@ -295,6 +295,27 @@ test('query ops over real G1b read models: params/doctor/diagnostics/overview/me
     assert.equal(diff.truncated, false)
     const explicit = dataOf<{ against: number | null }>(await query(ctx, 'history.diff', { name: 'demo', v: updateVersion, against: createVersion }))
     assert.equal(explicit.against, createVersion)
+    // changes preview is an opt-in, backward-compatible extension: omitted/false/null keep the old shape with no `changes` key.
+    for (const extra of [{}, { includeChanges: false }, { includeChanges: null }]) {
+      const rawDiff = dataOf<Record<string, unknown>>(await query(ctx, 'history.diff', { name: 'demo', v: updateVersion, ...extra }))
+      assert.equal(Object.hasOwn(rawDiff, 'changes'), false)
+      assert.equal(rawDiff.linesAdded, 1); assert.equal(rawDiff.linesRemoved, 1)
+    }
+    const withChanges = dataOf<{ changes?: { status: string; totalChanges: number; changes: Array<{ kind: string; mode: string; oldText?: string; newText?: string }>; bodyChanged: boolean } }>(await query(ctx, 'history.diff', { name: 'demo', v: updateVersion, includeChanges: true }))
+    assert.equal(withChanges.changes?.status, 'ready')
+    assert.equal(withChanges.changes?.totalChanges, 1)
+    assert.equal(withChanges.changes?.changes[0]?.kind, 'modified')
+    assert.equal(withChanges.changes?.changes[0]?.mode, 'markdown')
+    assert.ok(withChanges.changes?.changes[0]?.oldText?.includes('Body one.'))
+    assert.ok(withChanges.changes?.changes[0]?.newText?.includes('Body two.'))
+    assert.equal(withChanges.changes?.bodyChanged, true)
+    const firstWithChanges = dataOf<Record<string, unknown>>(await query(ctx, 'history.diff', { name: 'demo', v: createVersion, includeChanges: true }))
+    assert.equal(Object.hasOwn(firstWithChanges, 'changes'), false)
+    for (const bad of ['true', 1, {}, []]) {
+      const err = errorOf(await query(ctx, 'history.diff', { name: 'demo', v: updateVersion, includeChanges: bad }))
+      assert.equal(err.code, 'BAD_REQUEST')
+      assert.equal((err.params as { field?: string } | undefined)?.field, 'includeChanges')
+    }
     assert.equal(errorOf(await query(ctx, 'history.diff', { name: 'demo', v: updateVersion, against: 9999 })).code, 'NOT_FOUND')
     assert.equal(errorOf(await query(ctx, 'history.diff', { name: 'demo', v: 9999 })).code, 'NOT_FOUND')
 

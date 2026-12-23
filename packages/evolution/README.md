@@ -22,7 +22,7 @@ dsh plugin --profile web add @lmzhen/dsh-evolution-host
 
 ## 能力
 
-- **技能**：`skill_manage` / `skill_search` 模型工具、工作台技能列表/详情/历史/恢复、支持文件、`/evolution skills health|refresh`。工作台正文与历史正文默认以平台 `MarkdownText` 预览、可切原文；版本差异默认逐行原文，`整篇对照` 上下堆叠两版正文（不标改动行），首版可“查看整篇新增”。阅读行为、显示上限与已知限制见 `docs/features.md` 的“工作台与设置”一节。
+- **技能**：`skill_manage` / `skill_search` 模型工具、工作台技能列表/详情/历史/恢复、支持文件、`/evolution skills health|refresh`。工作台正文与历史正文默认以平台 `MarkdownText` 预览、可切原文；版本差异默认“改动预览”（按自包含 Markdown 片段列出新增/修改/删除、位置、改动处与章节摘要；引用/脚注等整项按原样显示），可切“两版正文”上下堆叠两版正文或“原文”逐行差异；首版有可渲染正文时默认“整篇新增”，否则默认“原文”。显示上限、保守规则与已知限制见 `docs/features.md` 的“工作台与设置”一节及 `audits/skill-changes-preview/`（当前实现未发布，3080 仍为旧版）。
 - **记忆**：`memory` 模型工具（`memory` / `user` 两份）、工作台记忆查看/编辑；记忆经 systemPrompt 注入，不提供 `/evolution memory` 命令。
 - **复核与审批**：复核视图、写入策略、`/evolution pending|approve|reject`；审批开启时写入落待批 Proposal（`/graph edit` 等），支持 approve/reject/undo/stale 语义。
 - **合并**：`/evolution merge`、候选预筛与历史；`merge_stage` 模型工具已按 DCR-12 退役，`merge pair --target --mode` 经 live-session `merge.author` Job 生成待批 Proposal（无平台 subagent/会话返回 `NEEDS_LIVE_SESSION`，不伪造）。
@@ -50,5 +50,4 @@ dsh plugin --profile web add @lmzhen/dsh-evolution-host
 ## License
 
 MIT
-
 

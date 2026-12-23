@@ -68,7 +68,13 @@ export interface HistorySkillsData { skills: HistorySkillRow[] }
 export interface HistoryVersionsData { name: string; content: VersionRow[]; support: VersionRow[] }
 /** One changed region between two bodies: common head/tail trimmed; not a minimal edit script (old D9). */
 export interface TextDiffHunk { path: string; oldText: string; newText: string }
-export interface HistoryDiffData { v: number; against: number | null; linesAdded: number; linesRemoved: number; hunks: TextDiffHunk[]; truncated: boolean }
+export type ChangeKind = 'added' | 'removed' | 'modified'
+export interface ChangeFocus { old: string; new: string; clipped: boolean }
+export interface HistoryMetaChange { field: 'name' | 'description' | 'whenToUse'; old: string; new: string; hidden?: true }
+interface ChangeBase { kind: ChangeKind; oldSection?: string; newSection?: string; oldStart?: true; newStart?: true; heading?: true; focus?: ChangeFocus; whitespaceOnly?: true }
+export type HistoryChange = ChangeBase & ({ mode: 'markdown'; oldText?: string; newText?: string; html?: true } | { mode: 'plain'; reason: 'refs'; oldText?: string; newText?: string } | { mode: 'omitted'; reason: 'large'; excerpt?: string })
+export type HistoryChangesData = { status: 'ready'; changes: HistoryChange[]; totalChanges: number; metaChanges: HistoryMetaChange[]; metaOtherChanged: boolean; metaTruncated: boolean; metaDiffHidden: boolean; metaUnavailable: boolean; reordered: boolean; bodyChanged: boolean; truncated: boolean } | { status: 'fallback'; reason: 'too-large' | 'parse-failed' | 'missing' | 'error' }
+export interface HistoryDiffData { v: number; against: number | null; linesAdded: number; linesRemoved: number; hunks: TextDiffHunk[]; truncated: boolean; changes?: HistoryChangesData }
 /** Bounded body preview (old D10): `shown`/`total` are graphemes, `chars` is JS string length. */
 export interface BodyView { display: string; chars: number; shown: number; total: number; truncated: boolean }
 export interface HistoryBodyData extends BodyView { v: number }

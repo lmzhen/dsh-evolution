@@ -37,6 +37,8 @@ export interface SkillDoc {
   readonly frontmatter: Readonly<Record<string, string>>
   /** Structured `metadata:` mapping when the strict parser loaded one. */
   readonly metadata?: Readonly<Record<string, unknown>> | undefined
+  /** Strict root mapping (empty object for an empty/null block; kept for semantic metadata comparison). */
+  readonly strictRoot?: Readonly<Record<string, unknown>> | undefined
   /** The strict YAML parser rejected the block. */
   readonly strictFailed: boolean
   /** Unquoted single-line values the strict catalog cannot load as written. */
@@ -86,18 +88,19 @@ export interface StrictFrontmatterValues {
   values: Map<string, string>
   split: PlatformStringSplit[]
   metadata?: Record<string, unknown> | undefined
+  root: Readonly<Record<string, unknown>>
 }
 
 /** Strict YAML 1.2 read of one frontmatter block, or null when the parser rejects it. */
 export function readStrictFrontmatter(block: string): StrictFrontmatterValues | null {
-  if (block.trim() === '') return { values: new Map(), split: [] }
+  if (block.trim() === '') return { values: new Map(), split: [], root: {} }
   let loaded: unknown
   try {
     loaded = parseYaml(block.split('\n').map(withoutCr).join('\n'))
   } catch {
     return null
   }
-  if (loaded === null || loaded === undefined) return { values: new Map(), split: [] }
+  if (loaded === null || loaded === undefined) return { values: new Map(), split: [], root: {} }
   if (typeof loaded !== 'object' || Array.isArray(loaded)) return null
   const values = new Map<string, string>()
   const split: PlatformStringSplit[] = []
@@ -120,7 +123,7 @@ export function readStrictFrontmatter(block: string): StrictFrontmatterValues | 
     }
     if (key === 'metadata' && isRecord(value)) metadata = value
   }
-  return { values, split, metadata }
+  return { values, split, metadata, root: loaded as Readonly<Record<string, unknown>> }
 }
 
 /** Lenient line scan for blocks the strict parser rejects; block scalar continuations are read. */
@@ -263,4 +266,3 @@ export function normalizeFrontmatter(content: string): FrontmatterNormalizeResul
     }
   }
 }
-

@@ -1,0 +1,44 @@
+PASS edit.default {"ok":true,"toggles":[["改动预览","true"],["两版正文","false"],["原文","false"]],"summary":"正文共 5 项变化\n\n新增 2 项\n\n修改 2 项\n\n删除 1 项\n\n涉及章节：发布核对 › 步骤、发布核对 › 示例、发布核对 › 附录","cards":[["修改","位置：发布核对 › 步骤",true,null,true],["修改","位置：发布核对 › 示例",true,null,true],["删除","位置：发布核对 › 示例",false,null,true],["新增","位置：发布核对",false,null,true],["新增","位置：发布核对 › 附录",false,null,true]],"req":["history.diff"]}
+SHOT 01-edit-default.png
+SHOT 02-edit-compare.png
+PASS edit.compare {"ok":true,"req":["history.body","history.body"]}
+PASS edit.source {"ok":true,"req":[],"del":10,"add":12}
+PASS edit.cacheBack {"ok":true,"req":[]}
+PASS edit.closeFocus {"ok":true,"active":"与上一版比较","bar":false}
+SHOT 03-notitle.png
+PASS notitle.positions {"ok":true,"cards":[["修改","位置：开头",true,"改动处\n\n改前第一段原文。\n\n改后第一段修改。"],["修改",null,true,"改动处\n\n改前第三段。\n\n改后第三段修改。"]]}
+SHOT 04-items.png
+PASS items.long {"ok":true,"cards":[["修改","位置：长条目演示 › 清单","查看改前全文",true,true,"改动处\n\n改前- 第 15 项核对内容\n\n改后- 第 15 项核对已修改"],["修改","位置：长条目演示 › 表格",null,true,true,"改动处（只摘录了一部分）\n\n改前| 检查项 | 状态 | 负责人 | 备注说明 |\n…\n| 证据 | 待补齐 | 李四 | 上线前归档 |\n\n改后| 检查项 | 状态 | 负责人 | 备注说明 |\n…"],["修改","位置：长条目演示 › 代码","查看改前全文",true,true,"改动处\n\n改前const v12 = 12\n\n改后const v12 = 120"],["修改","位置：长条目演示 › 说明",null,true,true,"改动处\n\n改前第一句保持不变，用来验证摘录上下文。第二句修改前。\n\n改后第一句保持不变，用来验证摘录上下文。第二句修改后。"]]}
+PASS meta.desc {"ok":true,"summary":"技能信息已更新","cards":["技能描述\n\n改前旧简介\n\n改后新简介"]}
+PASS meta.otherOnly {"ok":true,"summary":"其他设置也有更新，原文可查看","cards":0}
+PASS meta.strictFailed {"ok":true,"summary":"正文共 1 项变化\n\n修改 1 项\n\n开头的技能信息这里没法比较（格式有问题），有没有变化请到原文查看；其他设置也一样。","cards":["修改"]}
+PASS meta.longBoundary {"ok":true,"summary":"正文共 1 项变化\n\n修改 1 项\n\n技能信息已更新\n\n其他设置也有更新，原文可查看","cards":[null,null,"修改"]}
+SHOT 05-meta-hidden.png
+PASS meta.hidden {"ok":true,"summary":"技能信息已更新\n\n技能信息较长，变化在未显示的部分，可到原文查看","hints":["变化在未显示的部分，可到原文查看"]}
+SHOT 06-refs.png
+PASS refs.modes {"ok":true,"cards":[["修改",true,false,["这一项含方括号写法或引用/脚注，这里按原样显示；可在「两版正文」查看排版；「原文」可看原始写法（长文只显示前一部分）。"],"修改\n位置：引用演示\n改动处（只摘录了一部分）\n\n改前…考 [发布文档][doc"],["修改",false,true,[],"修改\n位置：引用演示\n改动处（只摘录了一部分）\n\n改前…tps://exampl"],["修改",false,true,[],"修改\n位置：引用演示 › 代码\n改动处\n\n改前const v = dp[i][j"],["修改",true,false,["这一项含方括号写法或引用/脚注，这里按原样显示；可在「两版正文」查看排版；「原文」可看原始写法（长文只显示前一部分）。"],"修改\n位置：引用演示 › 任务\n改动处\n\n改前- [ ] 待办一项\n\n改后- ["],["修改",false,true,[],"修改\n位置：引用演示 › 公式\n改动处\n\n改前b = 2\n\n改后b = 3\n\n改"],["修改",false,true,["这里含 HTML 或尖括号标签，按原样显示"],"修改\n位置：引用演示 › 补充\n改动处\n\n改前按原样显示的 HTML。\n\n改后按"]],"hints":["这一项含方括号写法或引用/脚注，这里按原样显示；可在「两版正文」查看排版；「原文」可看原始写法（长文只显示前一部分）。","这一项含方括号写法或引用/脚注，这里按原样显示；可在「两版正文」查看排版；「原文」可看原始写
+PASS reorder.only {"ok":true,"summary":"正文只调整了内容顺序，文字没有改；顺序可看「两版正文」或「原文」（长文只显示前一部分）。"}
+SHOT 07-title.png
+PASS title.renameBody {"ok":true,"summary":"正文共 3 项变化\n\n新增 1 项\n\n修改 1 项\n\n删除 1 项\n\n涉及章节：常见问题","cards":[["删除",null],["新增",null],["修改","位置：常见问题"]]}
+PASS title.only {"ok":true,"summary":"正文共 1 项变化\n\n修改 1 项","cards":[["修改",null]]}
+SHOT 08-large.png
+PASS large.modified {"ok":true,"card":{"tag":"修改","where":"位置：大块演示","hints":["这一项较长，这里没有展开全文；原文和两版正文也可能只显示前一部分。"],"focus":true,"focusText":"改动处（只摘录了一部分）\n\n改前…甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲…\n\n改后…甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲乙…","old":false,"new":false,"details":null,"plain":false,"md":false,"text":"修改\n位置：大块演示\n改动处（只摘录了一部分）\n\n改前…甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲…\n\n改后…甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲乙…\n\n这一项较长，这里没有展开全文；原文和两版正文也可能只显示前一部分。"}}
+PASS large.added {"ok":true,"card":"新增\n位置：大块新增\n\n改后丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙","focusText":"改后丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙丙"}
+PASS large.removed {"ok":true,"card":"删除\n位置：大块删除\n\n改前丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁丁"}
+SHOT 09-huge-fallback.png
+PASS huge.fallback {"ok":true,"toggles":[["两版正文","false"],["原文","true"]],"notice":"这里无法显示改动预览；可在「两版正文」或「原文」查看（长文只显示前一部分）。","stat":"v46 与 v45 比较：+2199 / −1 行 | 差异较长，只显示前一部分。"}
+SHOT 10-many.png
+PASS many.truncated {"ok":true,"summary":"正文共 25 项变化，当前显示前 20 项；其余请看原文或两版正文（长文也可能只显示前一部分）\n\n当前显示涉及章节：多改动","cards":20,"region":{"role":"region","label":"改动预览","tab":"0","clientHeight":559,"scrollHeight":5250}}
+SHOT 11-first-long-fm.png
+PASS first.longFrontmatter {"ok":true,"toggles":[["整篇新增","true"],["原文","false"]],"stat":"开头的技能信息请看原文（过长只显示前一部分）。","mdText":"长开头正文\n\n正文第一版。"}
+PASS first.source {"ok":true,"stat":"这是第一版，整篇都是新增：+58 / −0 行 | 差异较长，只显示前一部分。"}
+SHOT 12-first-source.png
+PASS first.frontmatterOnly {"ok":true,"before":{"toggles":[["整篇新增","false"],["原文","true"]],"stat":"这是第一版，整篇都是新增：+7 / −0 行","diff":true},"after":{"text":true,"md":false,"toggles":[["整篇新增","true"],["原文","false"]]}}
+SHOT 13-edit-1440.png
+SHOT 14-edit-800.png
+PASS width800 {"ok":true,"sw":800,"iw":800}
+SHOT 15-edit-390.png
+PASS width390 {"ok":true,"sw":390,"iw":390,"card":334}
+PASS console {"ok":true,"errors":[]}
+PASS longtasks {"ok":true,"tasks":[],"over200":0}
+SUMMARY {"total":28,"fails":0,"requests":57}

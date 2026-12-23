@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "gate": "run-gates",
+  "root": "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4",
+  "layout": "overlay",
+  "registry": "packages/evolution/scripts/gates.json",
+  "filter": {
+    "only": [
+      "G05"
+    ],
+    "lanes": [],
+    "allowPending": false,
+    "skipTests": false,
+    "skipDocLinks": false,
+    "typescript": "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\upstream-rc4\\node_modules\\typescript",
+    "typescriptEnvSet": false
+  },
+  "releaseArgs": {},
+  "rows": [
+    {
+      "id": "G05",
+      "name": "verify-platform-contract",
+      "status": "PASS",
+      "exit": 0,
+      "ms": 3754,
+      "summary": {
+        "verdict": "PASS",
+        "anchors": {
+          "source": "platform-source",
+          "verifiedAgainstSource": true,
+          "checks": 12,
+          "expectedVersion": "0.3.0-rc.4"
+        },
+        "manifests": {
+          "familyVersion": "0.76.0",
+          "packages": 3
+        },
+        "rows": {
+          "all": 12,
+          "host": 8,
+          "capability": 10
+        },
+        "client": {
+          "envelope": true,
+          "inject": 6,
+          "files": 85
+        },
+        "deferred": [
+          "tool-event normalizer (normalizeToolEvent / ToolDispatchNormalizer)",
+          "settings/configForms platform port",
+          "approval/userQuestions platform use",
+          "subagent/ptc-review platform use",
+          "HTTP exact routes (connection.fetch registry)",
+          "client UI registration (workbench/settings/locale)"
+        ],
+        "pending": [],
+        "cannotDecide": [],
+        "violations": []
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "tests",
+      "title": "existing test suite (node --test)",
+      "status": "SKIPPED",
+      "exit": null,
+      "reason": "filtered run (--only/--lane)"
+    },
+    {
+      "id": "doc-links",
+      "title": "active docs relative Markdown links",
+      "status": "SKIPPED",
+      "exit": null,
+      "reason": "filtered run (--only/--lane)"
+    }
+  ],
+  "summary": {
+    "rowsSelected": 1,
+    "implementedTotal": 1,
+    "implementedPass": 1,
+    "pending": 0,
+    "fail": 0,
+    "cannotDecide": 0,
+    "contract": 0,
+    "skipped": 0,
+    "stepsPass": 0,
+    "stepsPending": 0,
+    "stepsFail": 0,
+    "stepsSkipped": 2
+  },
+  "verdict": "pass",
+  "exit": 0
+}

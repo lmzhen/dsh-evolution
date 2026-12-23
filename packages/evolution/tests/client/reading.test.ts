@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { displayBodyText } from '../../src/shared/frontmatter-locate.ts'
 import { CATALOG, LOCALES, makeT, translate } from '../../src/client/i18n/index.ts'
-import { buildMarkdownLabels, classifyDisplayBody, classifyPreviewPair, DEFAULT_BODY_MODE, DEFAULT_DIFF_MODE } from '../../src/client/ui/markdown/reading.ts'
+import { buildMarkdownLabels, classifyDisplayBody, classifyPreviewPair, DEFAULT_BODY_MODE } from '../../src/client/ui/markdown/reading.ts'
 
 const body = (display: string, truncated = false) => ({ display, chars: display.length, shown: display.length, total: display.length, truncated })
 const NEW_KEYS = [
@@ -52,7 +52,8 @@ test('reading: Markdown labels follow the platform shape and use localized chrom
     footnotes: '脚注',
   })
   assert.equal(DEFAULT_BODY_MODE, 'preview')
-  assert.equal(DEFAULT_DIFF_MODE, 'source')
+  assert.equal(translate('zh', 'reader.compare'), '两版正文')
+  assert.ok(!translate('zh', 'reader.wholeCompareNote').includes('整篇对照'))
 })
 
 test('reading: new copy exists in all eight languages with matching placeholders and no Chinese outside zh/ja', () => {

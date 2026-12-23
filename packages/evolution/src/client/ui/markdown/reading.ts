@@ -10,10 +10,8 @@ import type { MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives/clien
 export type DisplayBodyKind = 'render' | 'empty' | 'frontmatter-only' | 'malformed-frontmatter'
 export type PreviewPairKind = 'same-static' | 'same-partial' | 'compare'
 export type BodyMode = 'source' | 'preview'
-export type DiffMode = 'source' | 'compare'
 
 export const DEFAULT_BODY_MODE: BodyMode = 'preview'
-export const DEFAULT_DIFF_MODE: DiffMode = 'source'
 
 /**
  * Decide whether a server `BodyView.display` may go to the platform Markdown renderer.

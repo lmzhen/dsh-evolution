@@ -74,7 +74,7 @@ export interface QueryParams {
   'diagnostics.view': undefined
   'history.skills': undefined
   'history.versions': { readonly name: string }
-  'history.diff': { readonly name: string; readonly v: number; readonly against?: number }
+  'history.diff': { readonly name: string; readonly v: number; readonly against?: number; readonly includeChanges?: boolean }
   'history.body': { readonly name: string; readonly v?: number }
   'approval.pending': { readonly status?: 'pending' | 'executing' | 'all' }
   'approval.preview': { readonly id: string }

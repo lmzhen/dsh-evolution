@@ -14,6 +14,7 @@ import type {
 } from '../kernel/plan.ts'
 import type { HomeReader, PathRecord, TxOpRecord, TxRecord } from '../kernel/read.ts'
 import type { PlanHandler, PlanPhase, ValidationContext } from '../kernel/home.ts'
+import { buildHistoryChanges } from './history-changes/build.ts'
 
 const MAX_HISTORY = 500
 /** Restore lookup scans all A transactions instead of the visible history window. */
@@ -567,5 +568,9 @@ export class HistoryService {
 
   buildRestorePlan(input: { skillId: string; to?: number | string; unit?: string; actor: Actor; reason?: string }): UndoBuild {
     return this.#host.read((reader) => buildRestorePlan({ reader, paths: this.#host.paths }, input))
+  }
+
+  changePreview(oldRaw: string | null, newRaw: string): ReturnType<typeof buildHistoryChanges> {
+    return buildHistoryChanges(oldRaw, newRaw)
   }
 }

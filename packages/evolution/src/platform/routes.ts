@@ -7,7 +7,7 @@ import {
   type ApprovalPreviewData, type BodyView, type CommandOp,
   type CuratorStatusData, type CuratorSuppressedData, type CuratorViewData, type DiagnosticFact, type DiagnosticsView, type DoctorReport, type FileDiff, type HealthRowData, type HealthRowsData, type HealthScan, type HealthScanInfoData,
   type MaintainFactsData, type MaintainReportEnvelopeData, type MaintainStatusData, type ReachabilityReportData,
-  type HistoryBodyData, type HistoryDiffData,
+  type HistoryBodyData, type HistoryChangesData, type HistoryDiffData,
   type HistoryVersionsData, type MaintenanceViewData, type MemoryViewData, type MutationAck, type OverviewData, type ParamApplies,
   type ParamRow, type ParamTier, type ParamsViewData, type QueryOp, type ReviewViewData, type ReviewViewPayload, type SkillDetailData, type TextDiffHunk,
   type EditRoundContext, type UndoData, type VersionActionKind, type VersionProvenance, type VersionRow, type WriteAck,
@@ -35,7 +35,7 @@ export interface HomePort {
 export interface VersionLike { version: number; txId: string; unit: string; runId: string | null; at: number; action: string; path: string; hash: string | null; chars: number; summary?: string; undoable: boolean; reason?: string; provenance?: { label: VersionProvenance['label']; group?: string } | undefined }
 export interface SkillRowLike { name: string; description: string; whenToUse?: string | undefined; managed: boolean; pinned: boolean; protectedBy: string | null; protectionUnknown: boolean; unreadable: boolean; bodyChars?: number | undefined; supportFiles: number | null }
 export interface SkillPort { listSummaries(): SkillRowLike[]; readDoc(skillId: string): { content: string; hash: string; doc: { frontmatter: Readonly<Record<string, unknown>>; body: string } | null } | null; listSupportFiles(skillId: string): { kind: 'present'; files: readonly string[]; dirs: number } | { kind: 'unknown'; reason: string } }
-export interface HistoryPort { versions(input: { skillId: string; chain?: 'content' | 'support'; limit?: number }): VersionLike[]; summaryBySkill(): Map<string, { content: number; support: number; lastAt: number }>; buildRestorePlan(input: { skillId: string; to?: number | string; unit?: string; actor: ActorRef; reason?: string }): { kind: 'noop' | 'plan'; reason?: string; plan?: PlanLike } }
+export interface HistoryPort { versions(input: { skillId: string; chain?: 'content' | 'support'; limit?: number }): VersionLike[]; summaryBySkill(): Map<string, { content: number; support: number; lastAt: number }>; buildRestorePlan(input: { skillId: string; to?: number | string; unit?: string; actor: ActorRef; reason?: string }): { kind: 'noop' | 'plan'; reason?: string; plan?: PlanLike }; changePreview(oldRaw: string | null, newRaw: string): HistoryChangesData }
 export interface MemoryReadLike { file: string; path: string; entries: string[]; chars: number; tokens: number; limit: number; tokenLimit?: number; state: MemoryViewData['state'] }
 export interface MemoryPort {
   read(target: 'memory' | 'user'): MemoryReadLike
@@ -246,6 +246,7 @@ function queryHistoryDiff(deps: ApiDeps, params: Record<string, unknown>): Histo
   const name = reqName(params)
   const v = optInt(params, 'v', { min: 1 })
   if (v === undefined) throw bad('v', 'required')
+  const includeChanges = optBool(params, 'includeChanges') === true
   const against = optInt(params, 'against', { min: 1 })
   const entries = contentVersions(deps, name, 500)
   const index = entries.findIndex((entry) => entry.version === v)
@@ -255,7 +256,12 @@ function queryHistoryDiff(deps: ApiDeps, params: Record<string, unknown>): Histo
   if (targetText === null) throw new OpError('NOT_FOUND', { skillId: name, v, reason: 'content-missing' })
   const againstEntry = against !== undefined ? entries.find((entry) => entry.version === against) : entries[index + 1]
   if (against !== undefined && againstEntry === undefined) throw new OpError('NOT_FOUND', { skillId: name, v, against })
-  return { v, against: againstEntry?.version ?? null, ...diffFacts(deps, againstEntry === undefined ? '' : versionText(deps, againstEntry) ?? '', targetText, target.path) }
+  const oldRaw = againstEntry === undefined ? null : versionText(deps, againstEntry)
+  const base = { v, against: againstEntry?.version ?? null, ...diffFacts(deps, oldRaw ?? '', targetText, target.path) }
+  if (!includeChanges || againstEntry === undefined) return base
+  let changes: HistoryChangesData
+  try { changes = deps.history.changePreview(oldRaw, targetText) } catch { changes = { status: 'fallback', reason: 'error' } }
+  return { ...base, changes }
 }
 function queryHistoryBody(deps: ApiDeps, params: Record<string, unknown>): HistoryBodyData {
   const name = reqName(params)
