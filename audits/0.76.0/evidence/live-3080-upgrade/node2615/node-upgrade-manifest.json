@@ -1,0 +1,61 @@
+{
+  "timestamp": "2026-12-23T15:54:00+08:00",
+  "node": {
+    "target": "v26.15.1",
+    "source": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip",
+    "zipSha256": "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e",
+    "installDir": "D:\\nodejs\\node-v26.15.1-win-x64",
+    "executable": "D:\\nodejs\\node-v26.15.1-win-x64\\node.exe",
+    "sha256": "b1ace379282a421fdd144e7b4b6870bec23daba268f8919e3405b307d7c5500e",
+    "size": 100523336
+  },
+  "oldProgramFilesNode": {
+    "path": "C:\\Program Files\\nodejs\\node.exe",
+    "version": "v26.4.0",
+    "sha256": "3193d7f751b8a07bd4acc70e81946ae9c6efdee83e07ad1c8d0e4089df7c5cef",
+    "size": 103230280,
+    "note": "No admin elevation available (UAC not elevated, Windows sudo disabled); Program Files left untouched. New user-space node.exe is a hardlink in an earlier machine-PATH directory and shadows it for new processes."
+  },
+  "pathShims": [
+    { "path": "D:\\nodejs\\node_global\\node_modules\\node.exe", "kind": "hardlink to portable node.exe", "size": 100523336, "sha256": "b1ace379282a421fdd144e7b4b6870bec23daba268f8919e3405b307d7c5500e" },
+    { "path": "D:\\nodejs\\node_global\\node_modules\\npm.cmd", "size": 103, "sha256": "eaa450dfaf45faa7684abaabdb5c3d993ecde1e30b36b1df209c4ee039820b96" },
+    { "path": "D:\\nodejs\\node_global\\node_modules\\npm.ps1", "size": 243, "sha256": "515ae22b7f06d9c54eb393e5d25342e393a6682b6da2cf4075b85c7df322103f" },
+    { "path": "D:\\nodejs\\node_global\\node_modules\\npx.cmd", "size": 103, "sha256": "ed231cfada8a4bd1803be8f87a4dd8e4c37304c573ba764ef027a779c064dcd5" },
+    { "path": "D:\\nodejs\\node_global\\node_modules\\npx.ps1", "size": 199, "sha256": "248876d1e43b6e873d9cea643bce8736d4b76c1ecfc5d9ecf756faef03dbb4be" }
+  ],
+  "npm": {
+    "version": "12.0.2",
+    "prefix": "C:\\Users\\limengzhen\\AppData\\Roaming\\npm",
+    "cli": "C:\\Users\\limengzhen\\AppData\\Roaming\\npm\\node_modules\\npm\\bin\\npm-cli.js",
+    "note": "Shims reuse the existing npm 12.0.2 CLI under the new Node; global prefix unchanged."
+  },
+  "freshShell": {
+    "whereNode": [
+      "D:\\nodejs\\node_global\\node_modules\\node.exe",
+      "C:\\Program Files\\nodejs\\node.exe"
+    ],
+    "node": "v26.15.1",
+    "npm": "12.0.2",
+    "npx": "12.0.2",
+    "dsh": "0.3.0-rc.4"
+  },
+  "host3080": {
+    "previousPid": 241544,
+    "currentPid": 232160,
+    "start": "2026-12-23T15:04:03+08:00",
+    "port": 3080,
+    "node": "D:\\nodejs\\node-v26.15.1-win-x64\\node.exe",
+    "plugin": "@lmzhen/dsh-evolution-all@0.76.0",
+    "platform": "@deepseek-ai/dsh@0.3.0-rc.4"
+  },
+  "checks": {
+    "apiOps": 14,
+    "apiAllOk": true,
+    "uiFirstAttempt": "transient '重新连接中...' during cleanup I/O; retried",
+    "uiRetryOverviewLoading": 0,
+    "uiRetryDiagnosticsLoading": 0,
+    "uiFailed": false,
+    "runtimeExceptions": 0,
+    "consoleErrors": 0
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "timestamp": "2026-12-23T15:54:00+08:00",
+  "freeSpace": {
+    "D_beforeGiB": 52.16,
+    "D_afterGiB": 62.66,
+    "D_freedGiB": 10.5,
+    "C_beforeGiB": 13.75,
+    "C_afterGiB": 13.69,
+    "note": "D gain includes deleted old test artifacts minus Node portable extraction/zip; Node zip and temp Chrome profile removed before final reading."
+  },
+  "stoppedProcesses": {
+    "oldTestHosts": [
+      { "pid": 200936, "port": 3081, "home": "D:\\dsh-homes\\web-0711", "plugin": "0.71.1" },
+      { "pid": 44492, "port": 3120, "home": "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\home-provenance-01", "plugin": "0.74.0" }
+    ],
+    "orphanTestProcesses": [202156, 207168, 205816, 207304, 208776],
+    "kept": {
+      "3080": 232160,
+      "note": "12306-mcp was left untouched (parents alive); desktop app/home was not touched."
+    }
+  },
+  "deleted": {
+    "oldTestHomes": [
+      "D:\\dsh-homes\\web-0711", "D:\\dsh-homes\\web-0711-host", "D:\\dsh-homes\\web-clean-069",
+      "D:\\dsh-homes\\lab-030", "D:\\dsh-homes\\lab-067", "D:\\dsh-homes\\lab-067b", "D:\\dsh-homes\\lab-067c",
+      "D:\\dsh-homes\\lab-g6", "D:\\dsh-homes\\registry-067", "D:\\dsh-homes\\web "
+    ],
+    "r96OldTestArtifacts": [
+      "all chrome-* profiles", "edge-cua-075", "all home-* test homes (incl. home-public-*, home-provenance-*, home-web-076-accept)",
+      "tmp", "captures-*", "cua-075", "final-*", "fresh-public-*", "local-all", "node26", "npm-cache", "p2-extract", "pnpm-store-074", "web-acceptance-074", "acceptance-075"
+    ],
+    "oldLabBuilds": "94 obsolete directories under D:\\dsh\\_lab\\evolution-1.0 (r10-r95, g*, old audits/experiments)",
+    "kept": [
+      "D:\\dsh-homes\\desktop (live desktop home)",
+      "D:\\dsh\\_lab\\audit3\\web-registry-0691 (live 3080 home)",
+      "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build (current release build overlay; ci-* / upstream-rc4 / dsh-ops-ref kept)",
+      "D:\\dsh\\_lab\\evolution-1.0\\frozen-0.70.1 (registered git worktree)",
+      "D:\\dsh\\_lab\\upgrade-3080-20261223 (rollback backups + logs)"
+    ]
+  },
+  "knownLeftover": {
+    "path": "D:\\dsh\\_lab\\evolution-1.0\\review-g1a",
+    "reason": "pathological nested node_modules chain (186 levels, path >2500 chars); generic recursive deletion/rmdir/robocopy stalled on it; left in place to avoid unbounded background I/O.",
+    "attemptedTools": ["Node fs.rmSync recursive", "cmd rmdir /s /q with \\\\?\\ extended path", "robocopy empty mirror", "leaf-first extended-path traversal"]
+  },
+  "retainedBackups": {
+    "root": "D:\\dsh\\_lab\\upgrade-3080-20261223",
+    "homeBackup": "home-backup (18.5 MB)",
+    "globalRc2Backup": "global-dsh-0.3.0-rc.2 (676.7 MB)",
+    "note": "Kept for rollback; contains credentials, lab-only, not committed."
+  }
+}

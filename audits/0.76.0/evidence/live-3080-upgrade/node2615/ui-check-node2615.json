@@ -1,0 +1,45 @@
+{
+  "opened": "能力进化",
+  "overview": {
+    "loading": 0,
+    "failed": false,
+    "lines": [
+      "新会话",
+      "Ctrl",
+      "+",
+      "Alt",
+      "+",
+      "N",
+      "插件",
+      "自动化任务",
+      "能力进化",
+      "更多",
+      "工作区",
+      "暂无会话",
+      "更多",
+      "日常"
+    ]
+  },
+  "diagnostics": {
+    "loading": 0,
+    "failed": false,
+    "lines": [
+      "新会话",
+      "Ctrl",
+      "+",
+      "Alt",
+      "+",
+      "N",
+      "插件",
+      "自动化任务",
+      "能力进化",
+      "更多",
+      "工作区",
+      "暂无会话",
+      "更多",
+      "日常"
+    ]
+  },
+  "runtimeExceptions": [],
+  "consoleErrors": []
+}
