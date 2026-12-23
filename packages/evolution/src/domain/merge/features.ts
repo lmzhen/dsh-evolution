@@ -5,7 +5,7 @@
  * cosine + Jaccard), shared support references, explicit cross-mentions (umbrella relations)
  * and usage/archive/protection signals. No model, no vendor engine, no IO.
  */
-import { scanSupportRefs } from '../../shared/references.ts'
+import { scanSupportRefs } from '../../diagnosis/reference-citations.ts'
 import { readSkillDoc } from '../skills/skill-doc.ts'
 import { pairKey, rowIdOf } from '../../diagnosis/merge-scan.ts'
 import { mentionsName as e2MentionsName, tokenize as e2Tokenize } from '../../diagnosis/merge-scan.ts'

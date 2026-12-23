@@ -1,6 +1,7 @@
 /** Content analysis + per-skill probe measurement (pure; extracted from signals.ts). */
 import { AUTHORING_DESCRIPTION_BAR, codePointCount, graphemeCount, readSkillDoc, validateSkillDocument, type SkillDoc } from '../shared/skilldoc.ts'
-import { fencedLineMask, indexReferences, isFileShapedPath, type CitationReport } from '../shared/references.ts'
+import { fencedLineMask, isFileShapedPath } from '../shared/references.ts'
+import { indexReferences, type CitationReport } from './reference-citations.ts'
 import { LOW_QUALITY_THRESHOLD } from './quality.ts'
 import type { CitationIssue, ContentFacts, DiagnosisConfig, DocIssue, DuplicatePair, PrefixCluster, ProbeSignalFact, SearchSkill, SkillProbeFacts, SkillStructureFacts, UsageObservedState } from './types.ts'
 

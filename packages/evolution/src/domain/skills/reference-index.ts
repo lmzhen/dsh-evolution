@@ -5,7 +5,7 @@
  */
 import { scanBodyHooks } from './document-body.ts'
 import { isFileShapedPath } from './skill-identity.ts'
-import { indexReferences, type CitationReport } from '../../shared/references.ts'
+import { indexReferences, type CitationReport } from '../../diagnosis/reference-citations.ts'
 
 /**
  * References that leave the skill root: parent traversals or absolute support paths,

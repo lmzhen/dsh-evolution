@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { planReferenceRewrite } from '../../src/shared/references.ts'
-import { applyReferenceRewrite, rewriteCitationsToFile } from '../../src/shared/reference-rewrite.ts'
+import { planReferenceRewrite } from '../../src/diagnosis/reference-citations.ts'
+import { applyReferenceRewrite, rewriteCitationsToFile } from '../../src/domain/skills/reference-rewrite.ts'
 import { reachabilityReport } from '../../src/domain/ops/reachability.ts'
 
 test('S1 reference rewrite replaces only citation spans and preserves equal-raw URLs', () => {

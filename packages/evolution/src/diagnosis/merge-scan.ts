@@ -6,7 +6,7 @@
  * skills are excluded at admission only. Golden thresholds are deliberately NOT here.
  */
 import { readSkillDoc } from '../shared/skilldoc.ts'
-import { scanSupportRefs } from '../shared/references.ts'
+import { scanSupportRefs } from './reference-citations.ts'
 import type { EntryAttrs } from '../shared/model.ts'
 import type {
   MergeCandidate, MergeCandidateFeatures, MergeExclusion, MergeExclusionReason, MergeFeedbackInput,

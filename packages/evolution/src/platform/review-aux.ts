@@ -1,6 +1,7 @@
 /** Structural platform model/tool ports for the in-process aux review (no domain imports). */
 
 import { assertStreamSuccess, streamOf } from './llm-stream.ts'
+import { assistantRequestText, userRequestInput, type AssistantRequestMessage, type UserRequestInput } from './llm-messages.ts'
 
 interface AgentModelLike { current?(): { provider?: string; model?: string } | undefined }
 type ToolCatalogLike = ReadonlyArray<{ name: string; description: string; parameters: Record<string, unknown> }>
@@ -21,8 +22,6 @@ function contentText(content: unknown): string {
   }
   return parts.join('')
 }
-
-function messageOf(role: 'user' | 'assistant', text: string): Record<string, unknown> { return { role, content: [{ type: 'text', text }] } }
 
 function parentText(message: unknown): string {
   if (typeof message === 'string') return message
@@ -57,12 +56,14 @@ export function createReviewPorts(llm: unknown, agent: unknown, toolsService?: u
   return {
     model: {
       async next(input: ReviewModelInputLike): Promise<ReviewModelTurnLike> {
-        const messages: Array<Record<string, unknown>> = []
+        const messages: Array<UserRequestInput | AssistantRequestMessage> = []
         for (const raw of input.boundary.messages) {
           const text = parentText(raw)
           if (text === '') continue
-          const role = typeof raw === 'object' && raw !== null && ((raw as { role?: unknown }).role === 'assistant' || (raw as { message?: { role?: unknown } }).message?.role === 'assistant') ? 'assistant' : 'user'
-          messages.push(messageOf(role, text))
+          const assistant = typeof raw === 'object' && raw !== null && ((raw as { role?: unknown }).role === 'assistant' || (raw as { message?: { role?: unknown } }).message?.role === 'assistant')
+          // Parent assistant turns are flattened to text: a syntactic model message with a fresh
+          // id/source and no replay state, never a copy of the parent route's replay envelope.
+          messages.push(assistant ? assistantRequestText(text, provider, model) : userRequestInput(text))
         }
         const history: string[] = []
         for (const turn of input.conversation.turns) {
@@ -70,8 +71,8 @@ export function createReviewPorts(llm: unknown, agent: unknown, toolsService?: u
           for (const call of turn.calls) history.push(`tool-call ${call.name}: ${call.arguments}`)
           for (const result of turn.results) history.push(`tool-result ${result.callId}${result.isError ? ' (error)' : ''}: ${result.text}`)
         }
-        if (history.length > 0) messages.push(messageOf('user', history.join('\n')))
-        if (messages.length === 0) messages.push(messageOf('user', 'Review the current session evidence.'))
+        if (history.length > 0) messages.push(userRequestInput(history.join('\n')))
+        if (messages.length === 0) messages.push(userRequestInput('Review the current session evidence.'))
         const calls = new Map<number, { id: string; name: string; arguments: string }>()
         let text = ''
         let usage: { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number } | undefined

@@ -92,3 +92,44 @@ test('WP7 P2-11: aux parent prefix preserves assistant/user roles and tool-call/
   assert.ok(texts[3]?.includes('[tool-result]') && texts[3]?.includes('ERROR: missing export'))
   assert.equal(texts.some(text => text.includes('[parent ')), false)
 })
+
+test('DSH 0.3.0-rc.4 forAdapter contract: assistant prefixes are model messages, user inputs stay request-only', async () => {
+  const seen: Array<Record<string, unknown>> = []
+  const llm = {
+    async *stream(options: Record<string, unknown>) {
+      for (const raw of options.messages as Array<{ role: string; source?: { replayState?: unknown } }>) {
+        // Mirrors rc.4 LlmRuntime.forAdapter: assistant messages read source.replayState.
+        if (raw.role === 'assistant' && raw.source === undefined) throw new TypeError("Cannot read properties of undefined (reading 'replayState')")
+      }
+      seen.push(options)
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    },
+  }
+  const ports = createReviewPorts(llm, { model: { current: () => ({ provider: 'deepseek-account', model: 'deepseek-flash' }) } })
+  assert.ok(ports !== undefined)
+  await ports.model.next({
+    boundary: { messages: [
+      { role: 'user', content: [{ type: 'text', text: 'question' }] },
+      { role: 'assistant', content: [{ type: 'text', text: 'answer' }] },
+      { message: { role: 'assistant', content: [{ type: 'text', text: 'wrapped answer' }] } },
+    ] },
+    conversation: { instruction: 'review', turns: [{ text: 'turn', calls: [], results: [] }] },
+    tools: [],
+    signal: new AbortController().signal,
+  })
+  const messages = seen[0]?.messages as Array<Record<string, unknown>>
+  assert.deepEqual(messages.map((message) => message.role), ['user', 'assistant', 'assistant', 'user'])
+  for (const [index, message] of messages.entries()) {
+    if (message.role === 'assistant') {
+      assert.equal(typeof message.id, 'string')
+      assert.equal(message.id !== '', true)
+      assert.deepEqual(message.source, { kind: 'model', provider: 'deepseek-account', model: 'deepseek-flash' })
+      assert.equal(Object.hasOwn(message.source as object, 'replayState'), false)
+    } else {
+      assert.equal(Object.hasOwn(message, 'id'), false)
+      assert.equal(Object.hasOwn(message, 'source'), false)
+      if (index === 3) assert.ok((message.content as Array<{ text?: string }>)[0]?.text?.startsWith('assistant: turn'))
+    }
+  }
+  assert.equal(messages[1]?.id === messages[2]?.id, false)
+})

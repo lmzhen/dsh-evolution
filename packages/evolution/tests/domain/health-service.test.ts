@@ -4,7 +4,7 @@ import { MODEL, SYSTEM, makeFixture, rawWrite, rawWriteBytes, type Fixture } fro
 import { validatePlanShape } from '../../src/kernel/plan.ts'
 import type { EventType } from '../../src/shared/events.ts'
 import { sha256Hex } from '../../src/shared/content.ts'
-import { indexReferences } from '../../src/shared/references.ts'
+import { indexReferences } from '../../src/diagnosis/reference-citations.ts'
 import { measureText } from '../../src/domain/text-metrics.ts'
 import { HealthService } from '../../src/domain/skills/health/health.ts'
 import { computeProbe } from '../../src/domain/skills/health/health-probe.ts'

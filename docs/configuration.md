@@ -50,7 +50,7 @@
 | `memory.memoryTokens` / `memory.memoryChars` / `memory.entryPreviewChars` / `memory.addDatePrefix` / `memory.provider` / `memory.providerName` / `memory.root` / `memory.modelTool` | `memory` 行 config 下的同名扁平字段 |
 | `memory.files.enabled` | `memory` 行 config 的 `files.enabled` |
 | `skills.root` / `skills.protectedSkillNames` / `skills.includeSkillNames` / `skills.excludeSkillNames` / `skills.modelInvocable` / `skills.userInvocable` | `skills` 行 config 下的同名扁平字段 |
-| `skills.usage.enabled` / `skills.usage.sessionScoped` / `skills.usage.supportReadToolNames` | `skills` 行 config 的 `usage.*` |
+| `skills.usage.enabled` / `skills.usage.sessionScoped` | `skills` 行 config 的 `usage.*` |
 | `skills.catalog.enabled` | `skills` 行 config 的 `catalog.enabled` |
 | `review.reviewEnabled` / `review.reviewMode` / `review.reviewSkillInterval` / `review.reviewMemoryInterval` / `review.skillReviewTrigger` / `review.skillReviewCompletionMinToolCalls` / `review.reviewTimeoutMs` / `review.reviewMaxRounds` / `review.reviewMaxToolCalls` / `review.reviewWakeInject` / `review.reviewNotice` / `review.sessionScoped` / `review.substantiveMin*` | `review` 行 config 下的同名扁平字段；`review.sessionScoped` 0.73.0 起按平台公开 `tools.get` 探针实现（见下） |
 | `review.analyzers.threat.enabled` / `.maxScanChars` / `.threatExemptLabels` | `review` 行 config 的 `analyzers.threat.*` |
@@ -204,7 +204,7 @@
 | `evolution-commands.maintainHandoffOnSettle` | `maintenance.maintainHandoffOnSettle` | E3 | live |
 | `evolution-commands.maintainTimeoutMs` | `maintenance.maintainTimeoutMs` | E2 | none |
 | `evolution-maintenance.probeTimeoutMs` | 已退役（无 1.0 配置键；原 probe 模式已移除） | E2 | retired |
-| `skill-usage.supportReadToolNames` | `skills.usage.supportReadToolNames` | E2 | none |
+| `skill-usage.supportReadToolNames` | 已退役（读证据改为完整内容证明，不需要工具名配置） | E2 | retired |
 | `install.mode` | —（安装器） | E4 | restart |
 | `install.home` | —（安装器） | E4 | restart |
 
@@ -331,7 +331,7 @@
 | `evolution-curator.enabled`、`autoStart`、`bootGraceSeconds`、`curatorProvider`、`curatorModel`、`manageUnmanaged`、`pruneBuiltins`、`referencedSkillNames` | `curator.*`（`autoStart` 控制已接的 60s tick；`bootGraceSeconds` 为已声明但当前无 runtime 读取的 E2 字段） |
 | `protectedSkillNames` | `skills.protectedSkillNames`（`PARAM_CATALOG` 目标，迁移别名）；运行时生效源为 `curator.protectedSkillNames`，两者都读，前者兜底 |
 | `includeSkillNames`、`skill-catalog.excludeSkillNames`、`modelInvocable`、`userInvocable` | `skills.includeSkillNames`、`skills.excludeSkillNames`、`skills.modelInvocable`、`skills.userInvocable` |
-| `skill-usage.sessionScoped`、`supportReadToolNames` | `skills.usage.sessionScoped`、`skills.usage.supportReadToolNames` |
+| `skill-usage.sessionScoped` | `skills.usage.sessionScoped` |
 | `threatExemptLabels`（旧 5 处）、`evolution-threat.enabled`、`evolution-threat.maxScanChars` | `review.analyzers.threat.threatExemptLabels`（`/evolution params` 目标写 `review.threat.threatExemptLabels`，可作别名）、`review.analyzers.threat.enabled`、`review.analyzers.threat.maxScanChars`（`/evolution params` 目标写作 `review.threat.*`，运行时按 `review.analyzers.threat.*` 读取） |
 | `qualityWarnThreshold` | `review.analyzers.feedback.qualityWarnThreshold` |
 | `evolution-approval.*`（审批）、`evolution-commands.maintainCooldownMs`、`maintainHandoffOnSettle`、`maintainTimeoutMs` | `approval.*`、`maintenance.maintainCooldownMs`、`maintenance.maintainHandoffOnSettle`、`maintenance.maintainTimeoutMs`；旧 probeTimeoutMs 明确退役 |

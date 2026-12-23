@@ -9,10 +9,9 @@
  * executes this is the service's job — no archive-then-rollback dance here).
  */
 import { appendMarkdownBlock, appendPointerBlocks, pointerBlockLines, parseSkillDoc, renderSkillDoc, validateSkillFrontmatter } from './skill-doc.ts'
-import { scanSupportRefs } from '../../shared/references.ts'
-import { applyReferenceRewrite, assertNoOldToken, describeReferenceRewrite } from './reference-rewrite.ts'
-import { planReferenceRewrite, planRehoming, type ReferenceMove } from '../../shared/references.ts'
-import { rewriteCitationsToFile } from '../../shared/reference-rewrite.ts'
+import { scanSupportRefs } from '../../diagnosis/reference-citations.ts'
+import { applyReferenceRewrite, assertNoOldToken, describeReferenceRewrite, rewriteCitationsToFile } from './reference-rewrite.ts'
+import { planReferenceRewrite, planRehoming, type ReferenceMove } from '../../diagnosis/reference-citations.ts'
 import { archiveDirectoryFor, isSkillName, supportListing, validateSupportPath } from './skill-identity.ts'
 
 export type ConsolidateMode = 'append' | 'reference'

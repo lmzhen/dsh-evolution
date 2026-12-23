@@ -22,8 +22,6 @@ export const PTC_DISPATCH_EVENT = 'tool/ptc-dispatch'
 export const USER_MESSAGE_EVENT = 'user/message'
 /** Platform skill loader tool name. */
 export const SKILL_TOOL_NAME = 'skill'
-/** Default file-tool names that read one support file (old `DEFAULT_SUPPORT_READ_TOOL_NAMES`). */
-export const DEFAULT_SUPPORT_READ_TOOL_NAMES: readonly string[] = ['read']
 /** Family model-visible tool names probed by the `sessionScoped` session-audit probe. */
 export const FAMILY_MODEL_TOOL_NAMES: readonly string[] = ['memory', 'skill_manage', 'skill_search', 'skill']
 
@@ -110,17 +108,6 @@ export function skillNameOf(rawArgs: unknown): string | undefined {
     if (typeof value === 'string' && value.trim() !== '') return value.trim()
   }
   return undefined
-}
-
-/** Path-shaped argument of a file tool (`file_path`/`path`/`file`/`target`). */
-export function pathArgumentOf(rawArgs: unknown): string | null {
-  const args = parseArgs(rawArgs)
-  if (args === null) return null
-  for (const key of ['file_path', 'path', 'file', 'target']) {
-    const value = args[key]
-    if (typeof value === 'string' && value.trim() !== '') return value.trim()
-  }
-  return null
 }
 
 /* ---------------- normalizer ---------------- */

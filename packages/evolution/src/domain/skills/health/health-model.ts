@@ -7,7 +7,7 @@
  * judgement is DERIVED: nothing is persisted and a missing measurement is
  * `unknown`/`null`, never a fabricated pass.
  */
-import type { CitationReport } from '../../../shared/references.ts'
+import type { CitationReport } from '../../../diagnosis/reference-citations.ts'
 import type { HealthDriftSignalData, HealthDimsData, HealthFindingData, HealthRowData, HealthScanInfoData } from '../../../shared/contract.ts'
 import { DEFAULT_SKILL_LIMITS } from '../skill-doc.ts'
 import { measureText, measureUnit } from '../../text-metrics.ts'

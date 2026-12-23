@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto'
 import { EvolutionError } from '../../src/shared/errors.ts'
 import { parseSkillDoc, validateSkillFrontmatter } from '../../src/domain/skills/skill-doc.ts'
 import { applyReferenceRewrite, assertNoOldToken, describeReferenceRewrite } from '../../src/domain/skills/reference-rewrite.ts'
-import { planReferenceRewrite, planRehoming } from '../../src/shared/references.ts'
-import { rewriteCitationsToFile } from '../../src/shared/reference-rewrite.ts'
+import { planReferenceRewrite, planRehoming } from '../../src/diagnosis/reference-citations.ts'
+import { rewriteCitationsToFile } from '../../src/domain/skills/reference-rewrite.ts'
 import {
   applyExtractPlan, planExtract, projectExtractBodies,
 } from '../../src/domain/skills/extract-plan.ts'

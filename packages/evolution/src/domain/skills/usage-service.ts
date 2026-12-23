@@ -3,7 +3,7 @@
  * Pure normalization/calculations live in usage-model.ts (re-exported here for existing callers).
  */
 import {
-  DEFAULT_SUPPORT_READ_TOOL_NAMES, SUPPRESSED_META_KEY, USAGE_CONFIG,
+  SUPPRESSED_META_KEY, USAGE_CONFIG,
   dayKeyOf, emptyRecord, normalizeUsageRecord, parseSuppressed, pruneViewDays, safeAt, usageObserved,
 } from './usage-model.ts'
 import { EvolutionError, isEvolutionError } from '../../shared/errors.ts'
@@ -55,8 +55,6 @@ export interface UsageServiceOptions {
   sessionScoped?: boolean | undefined
   /** Session-eligibility probe for `sessionScoped`; the platform/tool-events row supplies it from tool scope. */
   sessionAudited?: ((sessionId: string) => boolean) | undefined
-  /** Override `skills.usage.supportReadToolNames`. */
-  supportReadToolNames?: readonly string[] | undefined
 }
 
 interface Working {
@@ -135,15 +133,12 @@ export class UsageService {
   readonly #sessionAudited: ((sessionId: string) => boolean) | undefined
   readonly enabled: boolean
   readonly sessionScoped: boolean
-  readonly supportReadToolNames: readonly string[]
 
   constructor(host: DomainHost, opts: UsageServiceOptions = {}) {
     this.#host = host
     this.enabled = typeof opts.enabled === 'boolean' ? opts.enabled : configBool(host, USAGE_CONFIG.enabled, true)
     this.sessionScoped = typeof opts.sessionScoped === 'boolean' ? opts.sessionScoped : configBool(host, USAGE_CONFIG.sessionScoped, false)
     this.#sessionAudited = opts.sessionAudited
-    const rawTools = opts.supportReadToolNames ?? host.config.get<unknown>(USAGE_CONFIG.supportReadToolNames)
-    this.supportReadToolNames = Array.isArray(rawTools) && rawTools.every((item) => typeof item === 'string') ? [...(rawTools as string[])] : [...DEFAULT_SUPPORT_READ_TOOL_NAMES]
   }
 
   /* ---------------- reads (DB only; never write) ---------------- */

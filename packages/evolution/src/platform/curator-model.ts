@@ -9,6 +9,7 @@ interface ModelConfigPort {
 }
 
 import { assertStreamSuccess, streamOf } from './llm-stream.ts'
+import { userRequestInput } from './llm-messages.ts'
 
 export function createCuratorModelPort(config: ModelConfigPort, llm: unknown): {
   complete(input: { prompt: string; maxTokens: number; timeoutMs: number; signal?: AbortSignal }): Promise<{ text: string }>
@@ -35,7 +36,7 @@ export function createCuratorModelPort(config: ModelConfigPort, llm: unknown): {
         for await (const chunk of service.stream({
           provider,
           model,
-          messages: [{ role: 'user', content: [{ type: 'text', text: input.prompt }] }],
+          messages: [userRequestInput(input.prompt)],
           maxTokens: input.maxTokens,
           signal: controller.signal,
         })) {

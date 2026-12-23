@@ -34,11 +34,9 @@ export const MAX_SUPPORT_READ_PATHS = 200
 /** Suppressed sidecar schema version (`{version, names}`, sorted). */
 export const SUPPRESSED_VERSION = 1
 export const SUPPRESSED_META_KEY = 'curator.suppressed'
-export const DEFAULT_SUPPORT_READ_TOOL_NAMES: readonly string[] = ['read']
 export const USAGE_CONFIG = {
   enabled: 'skills.usage.enabled',
   sessionScoped: 'skills.usage.sessionScoped',
-  supportReadToolNames: 'skills.usage.supportReadToolNames',
 } as const
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/
@@ -232,4 +230,3 @@ export function parseSuppressed(raw: string | null): SuppressedRead {
   const version = typeof versionRaw === 'number' && Number.isFinite(versionRaw) ? versionRaw : null
   return { names, version, future: version !== null && version > SUPPRESSED_VERSION, legacy }
 }
-

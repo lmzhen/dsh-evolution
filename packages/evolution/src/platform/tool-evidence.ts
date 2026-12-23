@@ -9,23 +9,19 @@
  *   `<skill_instructions>` body exactly equals the current DB published body via `readSkill`;
  *   there is one comparison path, no provider-body cache. Evidence records the
  *   SKILL.md content hash. Failed/truncated/frameless/mismatched results never record.
- * - configured file tools (`skills.supportReadToolNames`, default `['read']`) → a path
- *   under the skills root maps to `skills/<id>/<rel>`; a complete platform `read`
- *   envelope/meta is reconstructed and must hash-equal the current DB support content;
- *   generic file tools whose result text is the raw content compare directly. Failures,
- *   binary, truncation and mismatches never record.
+ * - any successful file-like tool result → paths come from arguments/meta/banners and a read
+ *   is recorded only when the result reconstructs the complete current DB support text
+ *   (official envelope/meta, raw content, or a complete line-numbered view). Tool names never
+ *   gate evidence; failures, truncation, ambiguity and mismatches never record.
  * - usage view/support bumps go through the injected `usage` port (`UsageService` →
  *   `home.state` B tx, the only write path); the review channel is never user demand;
  *   `sessionAudited` gates scoped sessions. No DB handle, no write lock, no persistence
  *   here; every path is failure-contained (diagnostics/logger only, never throws).
  */
-import { sha256Hex } from '../shared/content.ts'
+import { mapSupportPath, observeSupportRead, supportReadCandidates } from '../shared/support-read.ts'
 import {
-  DEFAULT_SUPPORT_READ_TOOL_NAMES,
   SKILL_TOOL_NAME,
   ToolDispatchNormalizer,
-  isRecord,
-  pathArgumentOf,
   skillEnvelopeOf,
   skillNameOf,
   type SessionLike,
@@ -33,12 +29,13 @@ import {
   type ToolEventLike,
 } from './tool-events.ts'
 
+export { mapSupportPath, supportReadCandidates }
+export type { SupportTarget } from '../shared/support-read.ts'
+
 /** Narrow injected ports the recorder reads (assembled by rows over domain services). */
 export interface ToolEventsDeps {
   /** skills root used to map a file read path to `skills/<id>/<rel>`. */
   readonly skillsRoot: string
-  /** File-tool names that read one support file (`skills.usage.supportReadToolNames`). */
-  readonly supportReadToolNames?: readonly string[]
   /** Resolve a skill's current SKILL.md hash + provider body (DB read only). */
   readonly readSkill?: (name: string) => { readonly hash: string; readonly body: string } | null
   /** Resolve a support file's current hash + text (DB read only); null when absent/binary. */
@@ -97,134 +94,10 @@ export interface ToolEventsRecorder {
   recordSupportView(skillId: string, rel: string, sessionId: string | undefined, actor?: ToolActor): void
 }
 
-/* ---------------- support-read path / text reconstruction ---------------- */
-
-/** Logical support target mapped from one host/read path. */
-export interface SupportTarget {
-  readonly skillId: string
-  readonly rel: string
-}
-
-/**
- * Map a read path to `skills/<id>/<rel>`: a path under the configured skills root, an
- * absolute path carrying a `/skills/` marker, or a logical `skills/...` path. `..`
- * segments, empty paths and `SKILL.md` (the body, not a support file) are refused.
- * @param rawPath - path from the read meta/envelope/arguments.
- * @param skillsRoot - absolute skills root of the home.
- * @returns target, or null when the path is not a support file of this root.
- */
-export function mapSupportPath(rawPath: string, skillsRoot: string): SupportTarget | null {
-  const normalized = rawPath.replace(/\\/g, '/').trim()
-  if (normalized === '' || normalized.includes('\u0000')) return null
-  if (normalized.split('/').some((part) => part === '..')) return null
-  const root = skillsRoot.replace(/\\/g, '/').replace(/\/+$/, '')
-  let relative: string | null = null
-  if (root !== '' && normalized.toLowerCase().startsWith(root.toLowerCase() + '/')) relative = normalized.slice(root.length + 1)
-  else if (normalized.toLowerCase().startsWith('skills/')) relative = normalized.slice('skills/'.length)
-  else {
-    const at = normalized.toLowerCase().lastIndexOf('/skills/')
-    if (at !== -1) relative = normalized.slice(at + '/skills/'.length)
-  }
-  if (relative === null) return null
-  const parts = relative.split('/').filter((part) => part !== '' && part !== '.')
-  if (parts.length < 3) return null
-  const [skillId, ...rest] = parts
-  if (skillId === undefined || skillId === '') return null
-  if (rest.length === 1 && rest[0] === 'SKILL.md') return null
-  return { skillId, rel: rest.join('/') }
-}
-
-/** The platform `read` tool's persisted `meta` window subset (`FsReadMeta`). */
-export interface ReadWindowMeta {
-  readonly path: string
-  readonly offset: number
-  readonly totalLines: number
-  readonly lines: ReadonlyArray<{ readonly number: number; readonly text: string }>
-}
-
-function readWindowMetaOf(meta: unknown): ReadWindowMeta | null {
-  if (!isRecord(meta)) return null
-  const { path, offset, totalLines, lines } = meta
-  if (typeof path !== 'string' || path === '' || typeof offset !== 'number' || typeof totalLines !== 'number' || !Array.isArray(lines)) return null
-  const out: Array<{ number: number; text: string }> = []
-  for (const line of lines) {
-    if (!isRecord(line) || typeof line.number !== 'number' || typeof line.text !== 'string') return null
-    out.push({ number: line.number, text: line.text })
-  }
-  return { path, offset, totalLines, lines: out }
-}
-
-const TRUNCATED_LINE_RE = /\.\.\. \(line truncated to \d+ chars\)$/
-
-/** Candidate raw texts reconstructed from one complete numbered read window. */
-function readWindowCandidates(window: ReadWindowMeta): string[] | null {
-  if (window.offset !== 1 || window.lines.length !== window.totalLines) return null
-  for (let index = 0; index < window.lines.length; index += 1) {
-    const line = window.lines[index]!
-    if (line.number !== index + 1) return null
-    if (TRUNCATED_LINE_RE.test(line.text)) return null
-  }
-  const texts = window.lines.map((line) => line.text)
-  const lf = texts.join('\n')
-  const candidates = [lf, lf + '\n']
-  if (texts.length > 0) {
-    const crlf = texts.join('\r\n')
-    candidates.push(crlf, crlf + '\r\n')
-  }
-  return candidates
-}
-
-/** Parse a platform `read` envelope (`<path>…</path><type>file</type><content>…</content>`). */
-function parseReadEnvelope(resultText: string): { path: string; body: string } | null {
-  const match = /^<path>([^\n]*)<\/path>\n<type>file<\/type>\n<content>\n([\s\S]*)\n<\/content>\s*$/.exec(resultText)
-  if (match === null) return null
-  return { path: match[1] ?? '', body: match[2] ?? '' }
-}
-
-/**
- * Extract candidate raw file texts from one successful file-tool result.
- * A platform `read` result is accepted only when the read covered the whole file: the
- * `meta` window (when present) must be offset 1, contiguous, complete and untruncated,
- * and the result text must end with the end-of-file footer (`End of file - total N lines`).
- * A generic file tool whose result text is the raw content yields one candidate.
- * @param resultText - model-facing result text.
- * @param meta - persisted `tool/result` meta (platform `read` window) when present.
- * @returns resolved path (when framed) and candidate raw texts; empty candidates = not usable.
- */
-export function supportReadCandidates(resultText: string, meta: unknown): { readonly path: string | null; readonly candidates: string[] } {
-  const window = readWindowMetaOf(meta)
-  const envelope = parseReadEnvelope(resultText)
-  if (window !== null) {
-    const footer = window.totalLines === 0
-      ? '(End of file - total 0 lines)\n</content>'
-      : `\n\n(End of file - total ${window.totalLines} lines)\n</content>`
-    if (!resultText.replace(/\s+$/, '').endsWith(footer)) return { path: window.path, candidates: [] }
-    const candidates = readWindowCandidates(window)
-    if (candidates === null || (envelope !== null && envelope.path !== '' && envelope.path !== window.path)) return { path: window.path, candidates: [] }
-    return { path: window.path, candidates }
-  }
-  if (envelope !== null) {
-    const footer = /(?:^|\n\n)\(End of file - total (\d+) lines\)$/.exec(envelope.body)
-    if (footer === null) return { path: envelope.path, candidates: [] }
-    const total = Number(footer[1])
-    const lineBlock = envelope.body.slice(0, envelope.body.length - footer[0].length).replace(/^\n+/, '')
-    if (lineBlock === '') return { path: envelope.path, candidates: total === 0 ? ['', '\n'] : [] }
-    const lines: Array<{ number: number; text: string }> = []
-    for (const raw of lineBlock.split('\n')) {
-      const match = /^(\d+): (.*)$/.exec(raw)
-      if (match === null) return { path: envelope.path, candidates: [] }
-      lines.push({ number: Number(match[1]), text: match[2] ?? '' })
-    }
-    return { path: envelope.path, candidates: readWindowCandidates({ path: envelope.path, offset: 1, totalLines: total, lines }) ?? [] }
-  }
-  return { path: null, candidates: resultText === '' ? [] : [resultText] }
-}
-
 /* ---------------- recorder ---------------- */
 
 interface Ops {
   readonly deps: ToolEventsDeps
-  readonly supportTools: readonly string[]
   readonly record: (event: { code: string; detail?: string }) => void
   readonly warn: (message: string) => void
   readonly isReview: (sessionId: string) => boolean
@@ -256,7 +129,7 @@ function createOps(deps: ToolEventsDeps): Ops {
       return false
     }
   }
-  return { deps, supportTools: deps.supportReadToolNames ?? DEFAULT_SUPPORT_READ_TOOL_NAMES, record, warn, isReview }
+  return { deps, record, warn, isReview }
 }
 
 function observeUsage(ops: Ops, kind: 'view' | 'support', skillId: string, rel: string | null, sessionId: string | undefined, actor: ToolActor): void {
@@ -313,34 +186,29 @@ function recordSkillReadImpl(ops: Ops, input: SkillReadInput): boolean {
 function recordSupportReadImpl(ops: Ops, input: SupportReadInput): boolean {
   const { deps, record } = ops
   try {
-    if (!ops.supportTools.includes(input.toolName)) return false
-    const extracted = supportReadCandidates(input.resultText, input.meta)
-    if (extracted.candidates.length === 0) return false
-    const rawPath = extracted.path ?? pathArgumentOf(input.arguments)
-    if (rawPath === null || rawPath === '') return false
-    const target = mapSupportPath(rawPath, deps.skillsRoot)
-    if (target === null) return false
-    let current: { readonly hash: string; readonly text: string } | null = null
+    const observed = observeSupportRead({
+      arguments: input.arguments,
+      meta: input.meta,
+      resultText: input.resultText,
+      skillsRoot: deps.skillsRoot,
+      readSupport: (skillId, rel) => {
+        try {
+          return deps.readSupport?.(skillId, rel) ?? null
+        } catch (error) {
+          record({ code: 'tool-events.read-failed', detail: `support:${skillId}:${rel}: ${errorDetail(error)}` })
+          return null
+        }
+      },
+    })
+    if (observed.ambiguous.length > 0) record({ code: 'tool-events.support-read-ambiguous', detail: observed.ambiguous.join(', ') })
+    const match = observed.match
+    if (match === null) return false
     try {
-      current = deps.readSupport?.(target.skillId, target.rel) ?? null
+      deps.recordEvidence?.(input.actor, `support:${match.target.skillId}:${match.target.rel}`, match.hash, [`skills/${match.target.skillId}/${match.target.rel}`], 'tool.file')
     } catch (error) {
-      record({ code: 'tool-events.read-failed', detail: `support:${target.skillId}:${target.rel}: ${errorDetail(error)}` })
+      record({ code: 'tool-events.evidence-failed', detail: `support:${match.target.skillId}:${match.target.rel}: ${errorDetail(error)}` })
     }
-    if (current === null || current.text === null) return false
-    let matched = false
-    for (const candidate of extracted.candidates) {
-      if (sha256Hex(candidate) === current.hash && candidate === current.text) {
-        matched = true
-        break
-      }
-    }
-    if (!matched) return false
-    try {
-      deps.recordEvidence?.(input.actor, `support:${target.skillId}:${target.rel}`, current.hash, [`skills/${target.skillId}/${target.rel}`], 'tool.file')
-    } catch (error) {
-      record({ code: 'tool-events.evidence-failed', detail: `support:${target.skillId}:${target.rel}: ${errorDetail(error)}` })
-    }
-    observeUsage(ops, 'support', target.skillId, target.rel, input.sessionId, input.actor)
+    observeUsage(ops, 'support', match.target.skillId, match.target.rel, input.sessionId, input.actor)
     return true
   } catch (error) {
     record({ code: 'tool-events.read-failed', detail: `support: ${errorDetail(error)}` })
@@ -375,7 +243,7 @@ function handleToolEvent(
       }
       return
     }
-    if (ops.supportTools.includes(settled.name) && typeof settled.text === 'string') {
+    if (typeof settled.text === 'string' && settled.text !== '') {
       recordSupportReadImpl(ops, { actor, sessionId, toolName: settled.name, arguments: settled.arguments, resultText: settled.text, meta: settled.meta })
     }
   } catch (error) {

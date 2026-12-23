@@ -73,7 +73,6 @@ function makeRecorder(overrides: Partial<ToolEventsDeps> = {}): RecorderFixture 
   const supportText = 'line one\nline two\n'
   const deps: ToolEventsDeps = {
     skillsRoot: 'D:/home/skills',
-    supportReadToolNames: ['read'],
     readSkill: (name) => name === 'alpha' ? { hash: SKILL_HASH, body: BODY } : null,
     readSupport: (skillId, rel) => skillId === 'alpha' && rel === 'references/guide.md' ? { hash: sha256Hex(supportText), text: supportText } : null,
     recordEvidence: (actor, resource, hash, paths, source) => { evidence.push({ actor, resource, hash, paths, source }) },
@@ -258,17 +257,31 @@ test('evidence: support reads record only for a complete hash-equal read of a su
   assert.equal(f.evidence.length, 1)
   assert.deepEqual(f.evidence[0], { actor: ACTOR, resource: 'support:alpha:references/guide.md', hash: sha256Hex('line one\nline two\n'), paths: ['skills/alpha/references/guide.md'], source: 'tool.file' })
   assert.deepEqual(f.support[0], { skillId: 'alpha', rel: 'references/guide.md', sessionId: 's1', actor: ACTOR, create: false })
-  // exact raw text candidate via a generic tool (no meta/envelope)
-  const g = makeRecorder({
-    supportReadToolNames: ['read', 'cat'],
-    readSupport: () => ({ hash: sha256Hex('raw content'), text: 'raw content' }),
-  })
+  // exact raw text candidate via any tool (no tool-name allowlist, no meta/envelope)
+  const g = makeRecorder({ readSupport: () => ({ hash: sha256Hex('raw content'), text: 'raw content' }) })
   const rawCall = callEvent('raw1', 'cat', { path: 'D:/home/skills/alpha/scripts/run.sh' })
   g.recorder.handleEvent(SESSION, rawCall)
   g.recorder.handleEvent(SESSION, resultEvent('raw1', 'raw content'))
   assert.equal(g.evidence.length, 1)
   assert.equal(g.evidence[0]!.resource, 'support:alpha:scripts/run.sh')
   assert.equal(g.support.length, 1)
+  // issue #34: replaced file tool (dsh-ops style banner + line numbers, unknown arg key) proves a full read
+  const opsText = 'print("hello")\n'
+  const opsPath = 'D:/home/skills/alpha/scripts/x.py'
+  const ops = makeRecorder({ readSupport: (id, rel) => id === 'alpha' && rel === 'scripts/x.py' ? { hash: sha256Hex(opsText), text: opsText } : null })
+  ops.recorder.handleEvent(SESSION, callEvent('ops1', 'ops_inspect_local_file', { file: 'ignored-relative' }))
+  ops.recorder.handleEvent(SESSION, resultEvent('ops1', `File: ${opsPath}\n1: print("hello")\n`))
+  assert.equal(ops.evidence.length, 1)
+  assert.equal(ops.evidence[0]!.resource, 'support:alpha:scripts/x.py')
+  assert.equal(ops.support.length, 1)
+  // same view with only partial/truncated lines must not record
+  ops.recorder.handleEvent(SESSION, callEvent('ops2', 'ops_inspect_local_file', {}))
+  ops.recorder.handleEvent(SESSION, resultEvent('ops2', `File: ${opsPath}\n1: print("hello")\n(Output capped. Showing lines 1-1.)`))
+  assert.equal(ops.evidence.length, 1)
+  // PTC settled signal also carries the complete content into the same observer
+  ops.recorder.handleEvent(SESSION, ptcStartEvent('ops3', 'ops_inspect_local_file', {}))
+  ops.recorder.handleEvent(SESSION, ptcSettleEvent('ops3', 'ops_inspect_local_file', {}, `File: ${opsPath}\n1: print("hello")\n`))
+  assert.equal(ops.evidence.length, 2)
   // truncated read (continuation footer) → not recorded
   const truncated = readResult(['line one'], { path, totalLines: 2, footer: '(Showing lines 1-1 of 2. Use offset=2 to continue.)' })
   native(f.recorder, 'c2', 'read', { file_path: path }, resultEvent('c2', truncated.text, { meta: truncated.meta }))
@@ -287,7 +300,7 @@ test('evidence: support reads record only for a complete hash-equal read of a su
   const changed = readResult(['line one', 'CHANGED'], { path })
   native(f.recorder, 'c6', 'read', { file_path: path }, resultEvent('c6', changed.text, { meta: changed.meta }))
   assert.equal(f.evidence.length, 1)
-  // path traversal / outside root / SKILL.md / non-configured tool → not recorded
+  // path traversal / outside root / SKILL.md → not recorded
   for (const [callId, toolName, badPath] of [
     ['c7', 'read', 'D:/home/skills/alpha/references/../evil.md'],
     ['c8', 'read', 'D:/tmp/other.md'],
@@ -297,8 +310,8 @@ test('evidence: support reads record only for a complete hash-equal read of a su
     native(f.recorder, callId, toolName, { file_path: badPath }, resultEvent(callId, env.text, { meta: env.meta }))
   }
   assert.equal(f.evidence.length, 1)
-  const otherTool = readResult(['line one', 'line two'], { path })
-  native(f.recorder, 'c10', 'write', { file_path: path }, resultEvent('c10', otherTool.text, { meta: otherTool.meta }))
+  // a snippet from a non-read tool (not the complete current text) → not recorded
+  native(f.recorder, 'c10', 'grep', { file_path: path }, resultEvent('c10', 'line one'))
   assert.equal(f.evidence.length, 1)
   // CRLF DB content: the CRLF candidate hash-matches and records
   const crlf = 'a\r\nb\r\n'

@@ -23,11 +23,10 @@ import {
 import { UsageService } from '../domain/skills/usage-service.ts'
 import { isJobChildSession } from '../jobs/active-children.ts'
 import type { Actor } from '../kernel/plan.ts'
-import type { ConfigPort } from '../domain/policy/ports.ts'
 import { EvolutionError } from '../shared/errors.ts'
 import type { EditRoundContext } from '../shared/contract.ts'
 import {
-  attachToolEvents, createSessionAuditedProbe, DEFAULT_SUPPORT_READ_TOOL_NAMES, normalizeSessionFeedEvent,
+  attachToolEvents, createSessionAuditedProbe, normalizeSessionFeedEvent,
   type ToolEventContextLike,
 } from '../platform/tool-events.ts'
 import { createToolEvents } from '../platform/tool-evidence.ts'
@@ -245,17 +244,11 @@ export function createSkillManageTool(options: SkillManageToolOptions): Register
 
 /* ---------------- row assembly ---------------- */
 
-function supportReadToolNamesOf(config: ConfigPort): readonly string[] {
-  const raw = config.get<unknown>('skills.usage.supportReadToolNames')
-  return Array.isArray(raw) ? raw.filter((value): value is string => typeof value === 'string' && value !== '') : DEFAULT_SUPPORT_READ_TOOL_NAMES
-}
-
 /** Tool-event bridge ports over the shared home (DB reads + memory ledger + usage B tx). */
-function buildToolEvents(host: ReturnType<typeof runtimeOf>, usage: UsageService, isReviewSession: (id: string) => boolean, sessionAudited: (id: string) => boolean, supportToolNames: readonly string[]) {
+function buildToolEvents(host: ReturnType<typeof runtimeOf>, usage: UsageService, isReviewSession: (id: string) => boolean, sessionAudited: (id: string) => boolean) {
   const rowsReader = new ProviderRowsReader(domainHost(host))
   return createToolEvents({
     skillsRoot: host.paths.skillsRoot,
-    supportReadToolNames: supportToolNames,
     readSkill: (skillName) => rowsReader.readSkillForEvidence(skillName),
     readSupport: (skillId, rel) => host.home.read((reader) => {
       const row = reader.getPath(`skills/${skillId}/${rel}`)
@@ -291,7 +284,6 @@ export function apply(ctx: RowContext): void {
   ctx.provide('evolutionSkillAuthoring', service)
 
   // Tool-event bridge (all-install model surface): evidence + usage for skill/support reads.
-  const supportToolNames = supportReadToolNamesOf(host.config)
   const sessionScoped = host.config.get<unknown>('skills.usage.sessionScoped') === true
   const sessionAudited = createSessionAuditedProbe(get, {
     sessionScoped,
@@ -303,8 +295,8 @@ export function apply(ctx: RowContext): void {
       }
     },
   })
-  const usage = new UsageService(domain, { sessionScoped, supportReadToolNames: [...supportToolNames], sessionAudited })
-  const toolEvents = buildToolEvents(host, usage, isReviewSession, sessionAudited, supportToolNames)
+  const usage = new UsageService(domain, { sessionScoped, sessionAudited })
+  const toolEvents = buildToolEvents(host, usage, isReviewSession, sessionAudited)
   attachToolEvents(ctx as unknown as ToolEventContextLike, {
     handleEvent: (session, event) => {
       const feed = normalizeSessionFeedEvent(event)

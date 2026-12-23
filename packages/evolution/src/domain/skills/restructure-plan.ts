@@ -9,8 +9,8 @@
  * destination this projection creates). Pure: callers pass the body, the listing
  * and the plan-time destination bytes.
  */
-import { indexReferences, scanSupportRefs } from '../../shared/references.ts'
-import { rewriteCitationsToFile } from '../../shared/reference-rewrite.ts'
+import { indexReferences, scanSupportRefs } from '../../diagnosis/reference-citations.ts'
+import { rewriteCitationsToFile } from './reference-rewrite.ts'
 import { selectSections } from '../../shared/references.ts'
 import { appendMarkdownBlock, pointerBlockLines, readSkillDoc, renderSkillDoc, withBody } from './skill-doc.ts'
 import { WIN32_RESERVED_DEVICE_NAMES, validateSupportPath } from './skill-identity.ts'

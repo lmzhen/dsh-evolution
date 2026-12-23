@@ -31,7 +31,7 @@
 import type { EventRecord, HomeReader } from '../../../kernel/read.ts'
 import type { DomainHost } from '../../policy/ports.ts'
 import { readProtection } from '../../policy/protection.ts'
-import { indexReferences, type CitationReport } from '../../../shared/references.ts'
+import { indexReferences, type CitationReport } from '../../../diagnosis/reference-citations.ts'
 import { frontmatterCatalogInvalid, readSkillDoc } from '../skill-doc.ts'
 import { isFileShapedPath, type SupportListingRead } from '../skill-identity.ts'
 import { SkillService } from '../skill-service.ts'

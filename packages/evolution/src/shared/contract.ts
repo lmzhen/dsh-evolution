@@ -177,7 +177,7 @@ export const PARAM_CATALOG: readonly ParamCatalogEntry[] = [
 ['replay.maxPlans','review.analyzers.replay.maxPlans','deployment','E2','none'], ['replay.weights','review.analyzers.replay.weights','deployment','E2','none'],
 ['evolution-commands.maintainCooldownMs','maintenance.maintainCooldownMs','deployment','E2','none'], ['evolution-commands.maintainHandoffOnSettle','maintenance.maintainHandoffOnSettle','deployment','E3','live'],
 ['evolution-commands.maintainTimeoutMs','maintenance.maintainTimeoutMs','deployment','E2','none'], ['evolution-maintenance.probeTimeoutMs','','deployment','E2','none'],
-['skill-usage.supportReadToolNames','skills.usage.supportReadToolNames','deployment','E2','none'], ['install.mode','','deployment','E4','restart'], ['install.home','','deployment','E4','restart'],
+['skill-usage.supportReadToolNames','','deployment','E2','none'], ['install.mode','','deployment','E4','restart'], ['install.home','','deployment','E4','restart'],
 ['mergeApproval','merge.mergeApproval','merge','E3','live'], ['mergeSkippedTtlDays','merge.mergeSkippedTtlDays','merge','E3','none'], ['mergeRunTimeoutMinutes','merge.mergeRunTimeoutMinutes','merge','E3','none'],
 ['mergePairTimeoutMinutes','merge.mergePairTimeoutMinutes','merge','E2','none'],
 ]

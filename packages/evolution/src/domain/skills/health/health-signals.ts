@@ -12,7 +12,7 @@
 import { scanBodyHooks } from '../document-body.ts'
 import { missingSupportPointers, unhookedSupportPointers } from '../reference-index.ts'
 import { isFileShapedPath } from '../skill-identity.ts'
-import type { CitationReport } from '../../../shared/references.ts'
+import type { CitationReport } from '../../../diagnosis/reference-citations.ts'
 import { graphemeCount } from '../../text-metrics.ts'
 import {
   duplicateHeadings as e2DuplicateHeadings,

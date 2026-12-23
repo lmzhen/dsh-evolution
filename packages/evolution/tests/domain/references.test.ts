@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url'
 import { parseSkillDoc, validateSkillFrontmatter } from '../../src/domain/skills/skill-doc.ts'
 import { selectSections } from '../../src/shared/references.ts'
 import { missingSupportPointers, scanExternalRefs, unhookedSupportPointers } from '../../src/domain/skills/reference-index.ts'
-import { indexReferences, relativeCitationPath, scanSupportRefs } from '../../src/shared/references.ts'
+import { indexReferences, relativeCitationPath, scanSupportRefs } from '../../src/diagnosis/reference-citations.ts'
 import { isFileShapedPath } from '../../src/domain/skills/skill-identity.ts'
 import { scanBodyHooks } from '../../src/domain/skills/document-body.ts'
-import { rewriteCitationsToFile } from '../../src/shared/reference-rewrite.ts'
+import { rewriteCitationsToFile } from '../../src/domain/skills/reference-rewrite.ts'
 import {
   applyExtractPlan, planExtract, projectExtractBodies,
 } from '../../src/domain/skills/extract-plan.ts'
@@ -362,4 +362,35 @@ test('relativeCitationPath + support/external scanners + hooks (one rewrite rule
   const hooks = scanBodyHooks('- schema 校验失败怎么办 → references/x.md\n<!-- keep: references/y.md 等上游修复 -->\n')
   assert.deepEqual(hooks.targets, ['references/x.md'])
   assert.equal(hooks.kept.get('references/y.md'), '等上游修复')
+})
+
+test('issue #35: code identifiers and angle-bracket docs in support files are never citations', () => {
+  const codeFiles = ['scripts/x.py', 'scripts/y.py', 'scripts/z.py']
+  const codeCases: Array<[string, string, string[]]> = [
+    ['scripts/x.py', 'import sys\nsys.exit(main(sys.argv))\n', ['scripts/x.py']],
+    ['scripts/y.py', 'home = find_home(args.home)\nnote_path = Path(args.file)\n', ['scripts/y.py']],
+    ['scripts/z.py', 'Usage: python z.py <doc.docx>\n', ['scripts/z.py']],
+  ]
+  for (const [file, content, files] of codeCases) {
+    const report = indexReferences({ content, file, files })
+    assert.deepEqual(report.dangling.map((ref) => ref.target), [], `${file}: no false dangling citation`)
+    assert.deepEqual(report.refs.filter((ref) => ref.kind === 'citation'), [], `${file}: no citations from syntax`)
+    assert.equal(report.refs.some((ref) => ref.raw === 'sys.argv' || ref.raw === 'args.home' || ref.raw === 'args.file' || ref.raw === 'doc.docx'), false, `${file}: code tokens are not extracted`)
+  }
+  // explicit support-rooted and ./ ../ paths in scripts still count (relative to the script directory)
+  const explicit = indexReferences({ content: 'Load ../references/guide.md and ./helper.py; python scripts/run.py\n', file: 'scripts/z.py', files: ['scripts/z.py', 'scripts/helper.py', 'references/guide.md'] })
+  assert.deepEqual(explicit.refs.filter((ref) => ref.kind === 'citation').map((ref) => `${ref.raw}->${ref.target}`), ['../references/guide.md->references/guide.md', './helper.py->scripts/helper.py'])
+  assert.deepEqual(explicit.dangling, [])
+  // markdown support docs: calls and angle-bracket placeholders are not links; real Markdown links remain citations
+  const md = indexReferences({ content: 'Call main(sys.argv) and see <doc.docx>.\nSee [guide](../references/guide.md) and [gone](gone.md).\n`main(sys.argv)` and `sub/x.md`.\n', file: 'references/notes.md', files: ['references/notes.md', 'references/guide.md', 'references/sub/x.md'] })
+  assert.deepEqual(md.dangling.map((ref) => ref.target), ['references/gone.md'])
+  assert.deepEqual(md.refs.filter((ref) => ref.kind === 'citation').map((ref) => `${ref.raw}->${ref.target}`), ['../references/guide.md->references/guide.md', 'gone.md->references/gone.md'])
+  assert.equal(md.refs.filter((ref) => ref.raw === 'sys.argv' || ref.raw === 'doc.docx').every((ref) => ref.kind === 'foreign'), true, 'markdown code/prose identifiers stay foreign, never citations')
+  // a fenced example and inline-code bare name do not become citations; explicit support path in inline code still points at the file
+  const fenced = indexReferences({ content: '```\nmain(sys.argv)\n[gone](gone.md)\n```\n`main(sys.argv)` `sub/x.md` `../references/guide.md`\n', file: 'references/notes.md', files: ['references/notes.md', 'references/guide.md', 'references/sub/x.md'] })
+  assert.deepEqual(fenced.dangling, [])
+  assert.deepEqual(fenced.refs.filter((ref) => ref.kind === 'citation').map((ref) => `${ref.raw}->${ref.target}`), ['../references/guide.md->references/guide.md'])
+  // markdown docs with an angle-wrapped real support path still point at it explicitly
+  const angle = indexReferences({ content: 'See <references/guide.md>.\n', file: 'SKILL.md', files: ['references/guide.md'] })
+  assert.deepEqual(angle.dangling, [])
 })

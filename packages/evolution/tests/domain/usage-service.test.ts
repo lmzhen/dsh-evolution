@@ -434,7 +434,7 @@ test('usage.bump writes: create/view/support/patch/archive/restore, batch, legac
   }
 })
 
-test('UsageService switches: usage.enabled=false, sessionScoped read gate, supportReadToolNames', async () => {
+test('UsageService switches: usage.enabled=false, sessionScoped read gate', async () => {
   const f = await makeFixture()
   try {
     const base = new UsageService(f.host)
@@ -463,13 +463,6 @@ test('UsageService switches: usage.enabled=false, sessionScoped read gate, suppo
     assert.equal(scopedNoProbe.sessionScoped, true)
     assert.deepEqual(await scopedNoProbe.bumpView('demo', { sessionId: 'ok-session', at: BASE + 2 * DAY }), { written: false, reason: 'session-scoped' })
     f.config['skills.usage.sessionScoped'] = false
-
-    // supportReadToolNames default ['read'] and config override; exposed for the platform classifier.
-    assert.deepEqual([...base.supportReadToolNames], ['read'])
-    f.config['skills.usage.supportReadToolNames'] = ['read', 'file_read']
-    assert.deepEqual([...new UsageService(f.host).supportReadToolNames], ['read', 'file_read'])
-    f.config['skills.usage.supportReadToolNames'] = ['bad', 3]
-    assert.deepEqual([...new UsageService(f.host).supportReadToolNames], ['read'])
 
     // usage.enabled=false: reads present the empty baseline / empty maps; writes are disabled no-ops.
     f.config['skills.usage.enabled'] = false
