@@ -74,7 +74,7 @@ jobs:
         working-directory: upstream
         run: pnpm install --frozen-lockfile
 
-      - name: Verify frozen 0.75.0 user surface and embedded assets
+      - name: Verify frozen 0.76.0 user surface and embedded assets
         env:
           DSH_EVOLUTION_TYPESCRIPT: ${{ github.workspace }}/upstream/node_modules/typescript/lib/typescript.js
         run: |
