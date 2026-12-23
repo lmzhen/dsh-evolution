@@ -1,0 +1,12 @@
+[WARN] using --force I sure hope you know what you are doing
+Progress: resolved 1, reused 0, downloaded 0, added 0
+[WARN] Issues with peer dependencies found. Run "pnpm peers check" to list them.
+
+Packages: +9
++++++++++
+Progress: resolved 9, reused 6, downloaded 0, added 0
+Progress: resolved 9, reused 8, downloaded 0, added 7
+Progress: resolved 9, reused 9, downloaded 0, added 7
+Progress: resolved 9, reused 9, downloaded 0, added 8
+Progress: resolved 9, reused 9, downloaded 0, added 9, done
+Done in 5.2s using pnpm v11.17.0

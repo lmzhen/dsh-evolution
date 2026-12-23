@@ -1,0 +1,374 @@
+{
+  "port": 3126,
+  "lang": "en",
+  "errs": [],
+  "console": [],
+  "responses": [
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    },
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:3126/api/evolution/v1/query"
+    }
+  ],
+  "landing": {
+    "textHead": [
+      "New Session",
+      "Ctrl",
+      "+",
+      "Alt",
+      "+",
+      "N",
+      "Plugins",
+      "Automation tasks",
+      "Capability evolution",
+      "More",
+      "Workspaces",
+      "Default workspace",
+      "More",
+      "Into the Unknown",
+      "Preview",
+      "Choose workspace",
+      "Choose a workspace to start"
+    ],
+    "buttons": [
+      "New session",
+      "Collapse sidebar",
+      "New Session\nCtrl\n+\nAlt\n+\nN",
+      "Plugins",
+      "Automation tasks",
+      "Unpin Automation tasks from sidebar",
+      "Capability evolution",
+      "Unpin Capability evolution from sidebar",
+      "More",
+      "Search sessions",
+      "View options",
+      "Add workspace",
+      "Workspace actions for Default workspace",
+      "New session in Default workspace",
+      "More",
+      "Open right sidebar",
+      "Default workspace",
+      "Add files or run commands",
+      "Workspace Write",
+      "Select model",
+      "Send message",
+      "New tab",
+      "Split",
+      "Fullscreen",
+      "Collapse right sidebar"
+    ]
+  },
+  "workbenchEntry": {
+    "openedWorkbench": "Capability evolution",
+    "textHead": [
+      "New Session",
+      "Ctrl",
+      "+",
+      "Alt",
+      "+",
+      "N",
+      "Plugins",
+      "Automation tasks",
+      "Capability evolution",
+      "More",
+      "Workspaces",
+      "Default workspace",
+      "New Session",
+      "More",
+      "",
+      "Everyday",
+      "",
+      "Overview",
+      "Skills",
+      "Memory",
+      "",
+      "Changes and quality",
+      "",
+      "Review",
+      "Approval",
+      "1",
+      "Merge",
+      "Auto tidy-up",
+      "",
+      "Runtime and diagnostics"
+    ],
+    "buttons": [
+      "New session",
+      "Collapse sidebar",
+      "New Session\nCtrl\n+\nAlt\n+\nN",
+      "Plugins",
+      "Automation tasks",
+      "Unpin Automation tasks from sidebar",
+      "Capability evolution",
+      "Unpin Capability evolution from sidebar",
+      "More",
+      "Search sessions",
+      "View options",
+      "Add workspace",
+      "Workspace actions for Default workspace",
+      "New session in Default workspace",
+      "More",
+      "Overview",
+      "Skills",
+      "Memory",
+      "Review",
+      "Approval\n1",
+      "Merge",
+      "Auto tidy-up",
+      "Maintenance",
+      "Health",
+      "Diagnostics & params",
+      "About this workbench",
+      "Refresh",
+      "All2",
+      "Expired only1",
+      "Approve",
+      "Reject",
+      "Cancel this write",
+      "Preview",
+      "Reject",
+      "Cancel this write",
+      "New tab",
+      "Split",
+      "Fullscreen",
+      "Collapse right sidebar"
+    ]
+  },
+  "pages": {
+    "总览": {
+      "clicked": "Overview",
+      "loading": 0,
+      "failed": false,
+      "head": [
+        "Overview",
+        "Start with what needs your decision or attention, then the state of each capability.",
+        "Refresh",
+        "Needs attention",
+        "Approval 1",
+        "Review findings 3",
+        "Health warnings 1",
+        "Skills"
+      ],
+      "hanLines": [
+        "同轮来源展示演示",
+        "把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备补丁版本与冻结账本，打正式标签并观察持续集成。发布完成后还要从公共注册表重新安装到隔离环境，在真实浏览器里查看总览、设置和长文本详情，确认安装字节与发布工件一致后才算结束。每一步都保留可复查的证据，不跳过失败项，也不覆盖已经发布的历史版本。"
+      ]
+    },
+    "技能库": {
+      "clicked": "Skills",
+      "loading": 0,
+      "failed": false,
+      "head": [
+        "Skills",
+        "Every skill with its body, support files and version history; check here after a skill is written or changed.",
+        "Refresh",
+        "All",
+        "2",
+        "Needs attention",
+        "0",
+        "Pinned"
+      ],
+      "hanLines": [
+        "同轮来源展示演示",
+        "把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备补丁版本与冻结账本，打正式标签并观察持续集成。发布完成后还要从公共注册表重新安装到隔离环境，在真实浏览器里查看总览、设置和长文本详情，确认安装字节与发布工件一致后才算结束。每一步都保留可复查的证据，不跳过失败项，也不覆盖已经发布的历史版本。",
+        "同轮来源展示演示",
+        "# 本轮修改来源演示"
+      ]
+    },
+    "记忆": {
+      "clicked": "Memory",
+      "loading": 0,
+      "failed": false,
+      "head": [
+        "Memory",
+        "What long-term memory and the user profile hold right now, their budgets, and what was written.",
+        "Long-term memory",
+        "User profile",
+        "Refresh",
+        "Long-term memory · Practices and facts the model remembers; they travel with later conversations.",
+        "Memory state",
+        "Canonical"
+      ],
+      "hanLines": [
+        "发布前先核对版本号、冻结账本和公共 npm 的 latest；本地 Windows 打包字节与 Linux CI 工件可能不同，以 CI 工件为准。",
+        "回答界面问题时按普通用户看截图：先讲结论，再给操作路径；区分已验证事实、合理推断和仍待确认的部分。",
+        "处理多会话并行时不要重启用户宿主，实验统一放在隔离目录。"
+      ]
+    },
+    "复核": {
+      "clicked": "Review",
+      "loading": 0,
+      "failed": false,
+      "head": [
+        "Review",
+        "What automatic review has found lately, ordered by impact; only what needs your attention comes first.",
+        "Automatic review is on",
+        "Refresh",
+        "Review findings",
+        "3",
+        "Feedback",
+        "0"
+      ],
+      "hanLines": []
+    },
+    "待我确认": {
+      "clicked": "Approval",
+      "loading": 0,
+      "failed": false,
+      "head": [
+        "Approval",
+        "With “Write approval” on, changes that land here wait for your OK first; whether duplicate skills pause before merging is controlled separately by “Merge approval”.",
+        "Refresh",
+        "All2",
+        "Expired only1",
+        "Archive skill r20-demo",
+        "Waiting for your decision",
+        "Type"
+      ],
+      "hanLines": []
+    },
+    "合并建议": {
+      "clicked": "Merge",
+      "loading": 0,
+      "failed": false,
+      "head": [
+        "Merge",
+        "With “Merge approval” on, merges wait for your call; the other queues are there when you need them.",
+        "Refresh",
+        "Needs review0",
+        "Merge awaiting approval0",
+        "To merge0",
+        "Ignored0",
+        "No merge suggestions"
+      ],
+      "hanLines": []
+    },
+    "自动整理": {
+      "clicked": "Auto tidy-up",
+      "loading": 0,
+      "failed": false,
+      "head": [
+        "Automatic tidy-up",
+        "The tidy-up plan, items set aside from tidy-up and the skill lifecycle; protected skills are left alone.",
+        "Tidy up now",
+        "Refresh",
+        "Auto tidy-up is on",
+        "Auto tidy-up marks skills stale, archives them or merges them according to the current settings. It saves directly by default; with “Write approval” on, it stops first and waits for your confirmation.",
+        "Pause automatic tidy-up",
+        "Last run"
+      ],
+      "hanLines": []
+    },
+    "维护": {
+      "clicked": "Maintenance",
+      "loading": 0,
+      "failed": false,
+      "head": [
+        "Maintenance",
+        "Maintenance reports, handoff, reclaimable content and health signal checks; when there are issues, start with those.",
+        "Generate report",
+        "Check again",
+        "Current facts have been rechecked; below is still the last report generated. Click “Generate report” to update it.",
+        "Maintenance report OK",
+        "Generated 2026-12-19 19:25",
+        "✓"
+      ],
+      "hanLines": []
+    },
+    "健康检查": {
+      "clicked": "Health",
+      "loading": 0,
+      "failed": false,
+      "head": [
+        "Health",
+        "A structured check of the skill library: problems first; skills that can’t be read are flagged separately and never counted as healthy.",
+        "Scan complete · read at 2026-12-23 14:06",
+        "Refresh",
+        "2",
+        "All",
+        "1",
+        "OK"
+      ],
+      "hanLines": []
+    },
+    "诊断与参数": {
+      "clicked": "Diagnostics & params",
+      "loading": 0,
+      "failed": false,
+      "head": [
+        "Diagnostics & params",
+        "Check whether plugins, platform services and data connections are working; nothing here changes anything.",
+        "Runtime checks",
+        "Local self-check",
+        "Parameter overview",
+        "Refresh all",
+        "Pass",
+        "5"
+      ],
+      "hanLines": []
+    }
+  },
+  "nav": [
+    "总览",
+    "技能库",
+    "记忆",
+    "复核",
+    "待我确认",
+    "合并建议",
+    "自动整理",
+    "维护",
+    "健康检查",
+    "诊断与参数"
+  ]
+}

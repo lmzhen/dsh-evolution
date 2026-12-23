@@ -1,0 +1,14 @@
+✓ Lockfile passes supply-chain policies (verified 19s ago)
+Progress: resolved 1, reused 0, downloaded 0, added 0
+[WARN] Issues with peer dependencies found. Run "pnpm peers check" to list them.
+
+Packages: +2
+++
+Progress: resolved 9, reused 1, downloaded 0, added 1
+Progress: resolved 9, reused 2, downloaded 0, added 1
+Progress: resolved 9, reused 2, downloaded 0, added 2
+Progress: resolved 9, reused 2, downloaded 0, added 2, done
+Added 2 entries to minimumReleaseAgeExclude in pnpm-workspace.yaml (set minimumReleaseAgeStrict to true to gate these updates with a prompt):
+  @lmzhen/dsh-evolution-all@0.76.0
+  @lmzhen/dsh-evolution@0.76.0
+Done in 4.6s using pnpm v11.17.0
