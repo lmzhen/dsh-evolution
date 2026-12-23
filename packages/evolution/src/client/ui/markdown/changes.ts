@@ -10,7 +10,7 @@ import { displayBodyText } from '../../../shared/frontmatter-locate.ts'
 export type DiffMode = 'changes' | 'compare' | 'source' | 'new'
 export type ReadyChanges = Extract<HistoryChangesData, { status: 'ready' }>
 
-export const DEFAULT_DIFF_MODES = { normal: 'source', first: 'source' } as const
+export const DEFAULT_DIFF_MODES = { normal: 'changes', first: 'new' } as const
 export const FIELD_KEYS = {
   name: 'changes.field.name',
   description: 'changes.field.description',

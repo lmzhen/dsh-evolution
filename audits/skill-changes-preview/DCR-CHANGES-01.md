@@ -21,7 +21,7 @@
 | `src/client/i18n/catalog/reading.ts` | ui-i18n | 更新 | `7bff69b7564d384e…` | `539b73fb202ae2b8…` |
 | `src/client/i18n/index.ts` | ui-i18n | 更新 | `0c05b968a44cc3f5…` | `946f025f20ff5372…` |
 | `src/client/styles/extra.css.ts` | ui-i18n | 更新 | `f38c81ed2d26cd62…` | `a08e0916aee63ca9…` |
-| `src/client/ui/markdown/changes.ts` | ui-i18n | 新增 | — | `d88a2d7bdbdc65f5…` |
+| `src/client/ui/markdown/changes.ts` | ui-i18n | 新增 | — | `f9d70d3572666cce…` |
 | `src/client/ui/markdown/reading.ts` | ui-i18n | 更新 | `3d335a1b25f52b96…` | `350908e5855d7d54…` |
 | `src/client/workbench/pages/SkillDetail.tsx` | ui-i18n | 更新 | `9c6744ed76dfe9ef…` | `cefa1d63e004e577…` |
 | `src/client/workbench/pages/SkillDetailChanges.tsx` | ui-i18n | 新增 | — | `3a304c27d8004389…` |
