@@ -1,6 +1,6 @@
 # 0.77.0 发布证据
 
-状态：**发布候选（2026-12-23 Asia/Shanghai），待 tag `v0.77.0` 的 GitHub Actions OIDC 发布与发布后 registry 验收回填**。本文件在 tag 树中记录发布前候选事实；发布后的 CI/registry/新装真机结果以 post-tag docs commit 回填（不移动 tag）。
+状态：**已发布并完成发布后验收（2026-12-23 Asia/Shanghai）**。0.77.0 经 tag `v0.77.0` 的 GitHub Actions run [51362831328](https://github.com/lmzhen/dsh-evolution/actions/runs/51362831328) 构建、门禁、OIDC trusted publishing 发布到公共 npm；三包 `latest=0.77.0`，registry tarball 与 CI 工件逐字节一致；全新隔离 home 从 registry 新装 all/host 通过；registry 新装 + 种子数据的 rc.4 Web 真机 **29/29** 通过。本文件先随 tag 树提交候选证据，发布后事实在 post-tag docs commit 回填（**tag 未移动**）。
 
 ## 1. 范围
 
@@ -48,12 +48,23 @@
 4. 发布后：核对 run `success`、三包 `npm view ...@0.77.0`、`dist-tags.latest === 0.77.0`、provenance/attestations、下载 tarball sha/bytes 与 CI manifest 一致；在**全新 `DSH_HOME`** 从 registry 新装 all/host，验证 12/8 行与启动/API；在新 home 种子技能后做 registry 版 Web 真机（默认改动预览/两版正文/原文/首版/长卡/首版 51 行等）；回填本文与 `docs/developer/release-runbook.md`（post-tag docs commit，不移动 tag）。
 5. 3080 不自动升级：保持用户当前 0.76.0；用户另行要求再升级。
 
-## 5. 发布后回填（待 CI/registry 后更新）
+## 5. 发布后回填（已验证）
 
-- GitHub Actions run：_待回填_；build job：_待回填_；publish job/审批：_待回填_。
-- npm：三包版本/`latest`/`integrity`/provenance：_待回填_；VERSION 0.77.0 未发布前 npm 404（已核 old latest=0.76.0）。
-- 公共 npm fresh install（all / host）：_待回填_；fresh profile Web 真机：_待回填_。
-- tag 指向与不变性：_待回填_。
+- **GitHub Actions**：run [51362831328](https://github.com/lmzhen/dsh-evolution/actions/runs/51362831328) 整体 **success**（build job 15:00:12–15:04:07 UTC；publish job 15:04:39–15:09:40 UTC）。build job `158687352218`：24/24 步成功（freeze/assets、upstream rc.4 构建、overlay、build-lib、pack 0.77.0、626 tests、G01–G08、上传工件）。publish job `158690363999`：`npm-publish` environment 已批准（deployment `8794658963`，`environment_ids:[20016144300]`），OIDC 发布三包成功。运行 JSON/工件：`evidence/ci/run.json`、`evidence/ci/gates.json`、`evidence/ci/lmzhen-*.tgz`、`evidence/ci/dist-manifest.json`。
+- **CI 门禁工件**：`evolution-gates/gates.json`（20,545 B）随 run 工件归档于 `evidence/ci/gates.json`；build job 全绿（G01–G08，含 G05 live、G07 25/25、G08 3/3；以工件/运行结果为准）。
+- **Tag**：annotated `v0.77.0` → tag object `281237051d06111e27ee3251639e0f53cd7eb4dc` → commit `b04b7e0c8bfc016c8471cc994d99b1dabd74ed91`（`evolution-1.0`）；发布成功后**未移动**（post-tag docs commit 只追加在分支上；tag 仍指向发布提交）。
+- **公共 npm registry**（`evidence/registry/`）：三包 `0.77.0`、`dist-tags.latest=0.77.0`、带 SLSA provenance/attestations：
+  - `@lmzhen/dsh-evolution@0.77.0`：837,735 B；sha256 `b526394b5a0e97147d26d6e641050db1fe19ebd677796be93e285e1141883f39`；shasum `276635e33fea357c5cdc8ce45461ad445534632e`；integrity `sha512-n48BmnYElCTImnfE42ZIp4NiwhvKtnXB/jh692cKyQ7P4qVth3o/tecgEPWXEgOOVO3Kp6pEO0Eaa83Kyob5Eg==`。
+  - `@lmzhen/dsh-evolution-all@0.77.0`：5,186 B；sha256 `890a2ba912b6f48d55f422c82b80c10154ffe667d9c49c7e879733210fbd4136`；shasum `f07faf33b399afe7fe5491b8af4e72a136e8e62c`；integrity `sha512-PCBrWudRZoAqXxetY9ZeHpyELBPvPz1j5UeGRfu3YsKxZ5z08qraoxW99GSvvWKEF7t+KSxWz3AvcBUIQkYlVQ==`。
+  - `@lmzhen/dsh-evolution-host@0.77.0`：3,998 B；sha256 `6d0913bf63b788141c7c62518fdb97b30e7154a89c117ea8dac63b72a540994e`；shasum `2e38aa109b3a0ca1d63257b978b341b9d39292e9`；integrity `sha512-y/LVwNZDVwveJKVNP2aBGPSBFgsT3OlKwRyc0pmEELCSdpb5/oPXwMYEkfxQUDdvMRp235kmBIyIzLc8H4hn0w==`。
+  - **Registry vs CI 工件逐字节一致（3/3）**：上列 837,735/5,186/3,998 B 的 registry tarball 与 `evidence/ci/lmzhen-*.tgz`（CI Linux pack）sha256 全等。**本地 Windows 候选包（837,813/5,284/4,092 B）与 CI 包大小不同**（预期：Windows 本地 pack vs Linux CI；registry 校验只认 CI 工件，不以本地 pack 绑定）。本地候选仅作 pre-tag 真机证据；发布版真机另见下条。
+- **公共 npm fresh install（真实 rc.4 CLI，`D:\dsh\_lab\dsh-compat-rc4\inst4\...\bin.js`）**：
+  - all：隔离全新 `DSH_HOME=home-public-077-all`；`plugin --profile web add '@lmzhen/dsh-evolution-all@0.77.0' --save-exact --registry=https://registry.npmjs.org/` exit 0；profile deps 仅 `"@lmzhen/dsh-evolution-all":"0.77.0"`；installed runtime/all=0.77.0；`--dump-config` exit 0（1452 行）：rows=10 + runtime=1 + bare root=1 = **12 行**（`evidence/fresh/fresh-all-*`）。
+  - host：全新 `DSH_HOME=home-public-077-host`；`add '@lmzhen/dsh-evolution-host@0.77.0'` exit 0；deps 仅 host 0.77.0；installed runtime/host=0.77.0；`--dump-config` exit 0（1435 行）：rows=7 + runtime=1 + bare=0 = **8 行**（`evidence/fresh/fresh-host-*`）。
+- **Registry 新装 + 种子数据的 Web 真机验收**：全新 `DSH_HOME=home-web-077-accept` 从 registry 新装 `all@0.77.0`（exit 0，installed runtime/all=0.77.0），把隔离种子 Vault（`reading-accept-20261223/home/evolution`，15 个技能/历史版本）复制进全新 home；rc.4 宿主 3127 启动；Chrome headless 1440×900 驱动入库脚本：**29/29 PASS、accept-exit=0、0 console/runtime error、57 evolution API 请求**（`evidence/registry-web/acceptance.log`、`acceptance-results.json`、`shots/01…15`）。覆盖默认改动预览/两版正文/原文、请求计数（默认 1 diff + 0 body；切两版正文 +2 body；切回/原文 0）、关闭焦点回位（`active="与上一版比较"`）、打开后工具栏可见（top 84 / bottom 114 / vh 802）、位置/表头/长卡/refs plain/HTML/行内数学/大块/too-large/25 处截断/首版 51 行 frontmatter/800/390 等；**真实 longtask**：`[56,94,76,59]` ms、max 94ms ≤200ms、>200ms=0、`observer:true`（70ms 校准）；`meta.otherOnly` 断言修正后通过。
+  - 说明：全新浏览器 profile 首次进入平台会弹平台自带 onboarding「预览版说明（继续）」对话框，会抢焦点并干扰焦点回位断言；验收脚本已循环关闭平台 onboarding（不改产品代码；与 0.76.0 Web 验收同样关闭登录弹窗的既有做法）。这不是本插件缺陷；在种子 clone 浏览器 profile（无该弹窗）与关闭弹窗后的全新 profile 上，关闭比较后焦点均回到“与上一版比较”。验收后 3127 已停、端口释放。
+- **3080**：保持用户运行中的 0.76.0（PID 232160、127.0.0.1:3080、HTTP 401），未重启/未改其 home；0.77.0 发布不自动升级 3080，由用户另行决定。
+- **回滚/恢复**：数据/写路径无 schema 变化；用户侧回退可精确安装 `@lmzhen/dsh-evolution-all@0.76.0`；代码回滚见 §6。
 
 ## 6. 未验证 / 边界
 

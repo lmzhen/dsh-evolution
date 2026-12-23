@@ -24,7 +24,7 @@ dsh-evolution 是 DeepSeek Harness（DSH）的能力进化插件：把项目事�
 | 设置 | 8 张 namespace 卡 + 独立 policy 层 | 7 张行卡（44 E3）+ 行配置；policy 字段分配到行；`/evolution params` 只读 99 项 |
 | 数据 | 旧 home 原地演进 | 一次性 `evolve-migrate`（plan/stage/verify/switch/rollback）；0.69 旧管线已删除 |
 
-本文档描述的是当前源码树的真实状态。**当前发布版为 0.77.0（2026-12-23；原生适配 DSH 0.3.0-rc.4；OIDC/provenance 发布记录见 [release-runbook.md](developer/release-runbook.md)）。** 0.77.0 包含 0.76.0 的 Issue #34/#35 与 PR #36 根因修复、技能 Markdown 阅读，以及正常版本差异默认“改动预览”。0.76.0 之前：0.71.1（2026-12-19，run 50352878765）。0.70.0 是首次发布，0.70.1 修复了发布后 npm Web 端真机 QA 发现的缺陷；0.71.0 完成了 E2 Vault 清债回归根治；0.71.1 发布 review 结果通知模式补丁。已发布版本经 GitHub Actions `.github/workflows/release.yml` 以 **npm trusted publishing（OIDC；provenance）** 发布，经 `npm-publish` environment 批准后发布 3 tarball（runtime→all→host）。桌面端按用户 2026-11-18 口径 waived（DCR-G6-1）；证据与口径以 [developer/verification.md](developer/verification.md)、[developer/release-runbook.md](developer/release-runbook.md) 为准。
+本文档描述的是当前源码树的真实状态。**当前发布版为 0.77.0（2026-12-23；GitHub Actions run 51362831328，OIDC/provenance；原生适配 DSH 0.3.0-rc.4）。** 0.77.0 包含 0.76.0 的 Issue #34/#35 与 PR #36 根因修复、技能 Markdown 阅读，以及正常版本差异默认“改动预览”。0.76.0 之前：0.71.1（2026-12-19，run 50352878765）。0.70.0 是首次发布，0.70.1 修复了发布后 npm Web 端真机 QA 发现的缺陷；0.71.0 完成了 E2 Vault 清债回归根治；0.71.1 发布 review 结果通知模式补丁。已发布版本经 GitHub Actions `.github/workflows/release.yml` 以 **npm trusted publishing（OIDC；provenance）** 发布，经 `npm-publish` environment 批准后发布 3 tarball（runtime→all→host）。桌面端按用户 2026-11-18 口径 waived（DCR-G6-1）；证据与口径以 [developer/verification.md](developer/verification.md)、[developer/release-runbook.md](developer/release-runbook.md) 为准。
 
 ## 三个包
 

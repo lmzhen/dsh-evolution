@@ -1,5 +1,19 @@
 # 发布 Runbook
 
+## 0.77.0 正式发布结果
+
+**0.77.0 已发布并验收完成（2026-12-23）**。GitHub Actions run [51362831328](https://github.com/lmzhen/dsh-evolution/actions/runs/51362831328) 整体 `success`：build job 24/24 步（freeze/assets、rc.4 upstream、overlay、build-lib、pack、626 tests、G01–G08 含 G05 live / G07 25-25 / G08 3-3）；`npm-publish` environment 批准后 OIDC 发布 runtime→all→host 成功。
+
+- 发布范围：0.76.0 之后首次发布——技能正文/历史正文 Markdown 阅读（`e90dc4f81`）、版本差异“改动预览”及默认 flip（`562fae32c`/`e7c7e59c9`）、独立审查后清理（`b04b7e0c8`）；平台线保持 DSH `0.3.0-rc.4`；无 schema/写路径变化。
+- 发布提交：`b04b7e0c8bfc016c8471cc994d99b1dabd74ed91`（`evolution-1.0`）；annotated tag `v0.77.0` → tag object `281237051d06111e27ee3251639e0f53cd7eb4dc`，发布成功后未移动；post-tag 仅文档回填（`2a64b7fd6` 及后续）。
+- 独立审查：三份新上下文独立报告（`audits/release-0.77.0/`：代码质量、正确性、发布就绪）P0=0；2 个 P1 性能悬崖与 focus/位置/解析边界等修复；Q-03 经 rc.4 oracle 复核为误报驳回；裁决见 `audits/release-0.77.0/CLEANUP-ADJUDICATION.md`。
+- 本地最终候选：**626 tests / 625 pass / 1 skipped / 0 fail**；G01–G08 **8/8 PASS**（G05 live 12、G06 259/95/0、G07 25/25、G08 3/3）；budget PASS（domain 18928、client 8192、total 44288）；freeze 130 绿、assets exit 0；隔离 rc.4 候选真机 29/29（真实 PerformanceObserver，max 112ms）。
+- **公共 npm**：三包 `latest=0.77.0`、带 provenance/attestations；registry tarball 与 CI 工件逐字节一致 3/3（runtime 837,735 B、all 5,186 B、host 3,998 B）。
+- **fresh install**：全新隔离 home 从 registry 安装 all/host exit 0；all dump-config 12 行（10 rows+runtime+bare root）、host 8 行（7 rows+runtime）；profile deps 仅 all 或 host `0.77.0`。
+- **Registry 新装 Web 真机**：全新 `home-web-077-accept` 装 registry all@0.77.0 + 复制隔离种子 Vault；rc.4 宿主 3127、headless Chrome 1440×900：**29/29 PASS**、0 console error、57 API 请求；真实 longtask `[56,94,76,59]` ms（max 94ms≤200ms）；关闭焦点复位、请求计数、首版/大块/截断/元数据/响应式均通过（平台首启「预览版说明」弹窗由验收脚本关闭，非产品缺陷）。验收后 3127 已停。
+- 3080：保持 0.76.0（PID 232160），未动其 home；发布不自动升级。
+- 完整记录：[0.77.0 发布证据](../../audits/0.77.0/RELEASE-EVIDENCE.md)、`audits/0.77.0/evidence/`（CI 工件/registry/fresh install/registry-web 截图与结果）、`audits/release-0.77.0/`（独立审查与裁决）。
+
 ## 0.76.0 正式发布结果
 
 **0.76.0 已发布**（2026-12-23）。GitHub Actions [run 51247511171](https://github.com/lmzhen/dsh-evolution/actions/runs/51247511171) 整体 `success`：`build + verify release` job `158298597085` 成功，`publish to npm (OIDC trusted publishing)` job `158300981870` 成功；`npm-publish` environment id `20016144300`、deployment `8780788599` 按用户“根治完成后发布新版本”的指令批准。三包以 OIDC trusted publishing 发布，npm `0.76.0` 可见且带 SLSA provenance v1。
