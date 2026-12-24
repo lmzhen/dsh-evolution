@@ -1,0 +1,91 @@
+{
+  "skill": "changes-refs",
+  "ready": true,
+  "errs": [],
+  "shots": {
+    "light-1440-changes-refs": {
+      "inner": [
+        1418,
+        902
+      ],
+      "docScroll": [
+        1418,
+        902
+      ],
+      "bodyBg": "rgb(255, 255, 255)",
+      "bodyColor": "rgb(15, 17, 21)",
+      "hostWidth": 607,
+      "hostScrollW": 607,
+      "overflow": false,
+      "hidden": 1,
+      "ghosts": 5,
+      "ins": 0,
+      "del": 0,
+      "liveBg": "rgba(0, 0, 0, 0)",
+      "htmlClass": ""
+    },
+    "dark-1440-changes-refs": {
+      "inner": [
+        1418,
+        902
+      ],
+      "docScroll": [
+        1418,
+        902
+      ],
+      "bodyBg": "rgb(21, 21, 23)",
+      "bodyColor": "rgb(249, 250, 251)",
+      "hostWidth": 607,
+      "hostScrollW": 607,
+      "overflow": false,
+      "hidden": 1,
+      "ghosts": 5,
+      "ins": 0,
+      "del": 0,
+      "liveBg": "rgba(0, 0, 0, 0)",
+      "htmlClass": ""
+    },
+    "dark-390-changes-refs": {
+      "inner": [
+        390,
+        844
+      ],
+      "docScroll": [
+        390,
+        844
+      ],
+      "bodyBg": "rgb(21, 21, 23)",
+      "bodyColor": "rgb(249, 250, 251)",
+      "hostWidth": 343,
+      "hostScrollW": 343,
+      "overflow": false,
+      "hidden": 1,
+      "ghosts": 5,
+      "ins": 0,
+      "del": 0,
+      "liveBg": "rgba(0, 0, 0, 0)",
+      "htmlClass": ""
+    },
+    "light-390-changes-refs": {
+      "inner": [
+        390,
+        844
+      ],
+      "docScroll": [
+        390,
+        844
+      ],
+      "bodyBg": "rgb(255, 255, 255)",
+      "bodyColor": "rgb(15, 17, 21)",
+      "hostWidth": 343,
+      "hostScrollW": 343,
+      "overflow": false,
+      "hidden": 1,
+      "ghosts": 5,
+      "ins": 0,
+      "del": 0,
+      "liveBg": "rgba(0, 0, 0, 0)",
+      "htmlClass": ""
+    }
+  }
+}

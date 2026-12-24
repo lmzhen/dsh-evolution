@@ -1,0 +1,368 @@
+{
+  "skill": "changes-edit",
+  "ready": true,
+  "opened": true,
+  "diag": {
+    "skill": "changes-edit",
+    "v": 18,
+    "against": 17,
+    "ready": true,
+    "mode": "live-new",
+    "blocks": {
+      "old": 6,
+      "new": 7,
+      "oldKinds": [
+        "h1",
+        "h2",
+        "ul",
+        "h2",
+        "code",
+        "p"
+      ],
+      "newKinds": [
+        "h1",
+        "h2",
+        "ul",
+        "h2",
+        "code",
+        "h2",
+        "p"
+      ]
+    },
+    "counts": {
+      "added": 2,
+      "modified": 2,
+      "removed": 1,
+      "moved": 0,
+      "unchanged": 3
+    },
+    "sections": [
+      "发布核对 › 步骤",
+      "发布核对 › 示例",
+      "发布核对",
+      "发布核对 › 附录"
+    ],
+    "reordered": false,
+    "removed": 1,
+    "inlineApplied": 0,
+    "attrOnly": 0,
+    "oldGhosts": 2,
+    "childDiag": {
+      "childGhosts": 1,
+      "childModified": 1,
+      "childAdded": 0,
+      "childRemoved": 0,
+      "childAttr": 0
+    },
+    "highlights": {
+      "newBefore": [
+        {
+          "shiki": false,
+          "lines": 0,
+          "visible": true
+        }
+      ],
+      "newAfterAnnotate": [
+        {
+          "shiki": true,
+          "lines": 1,
+          "visible": true
+        },
+        {
+          "shiki": false,
+          "lines": 0,
+          "visible": true
+        }
+      ],
+      "oldBefore": [
+        {
+          "shiki": true,
+          "lines": 1,
+          "visible": true
+        }
+      ],
+      "oldAfter": [
+        {
+          "shiki": true,
+          "lines": 1,
+          "visible": true
+        }
+      ],
+      "newSettled": [
+        {
+          "shiki": true,
+          "lines": 1,
+          "visible": true
+        },
+        {
+          "shiki": false,
+          "lines": 0,
+          "visible": true
+        }
+      ]
+    },
+    "liveHighlightSettled": true,
+    "timingsMs": {
+      "oldScroll": 0,
+      "snapshot": 1,
+      "diff": 0,
+      "build": 1,
+      "readyTotal": 31
+    },
+    "live": {
+      "rootClass": "G5Nw3G_markdown",
+      "buttonsBefore": 2,
+      "reactBoundBefore": 2,
+      "buttonsAfter": 2,
+      "reactBoundAfter": 2
+    },
+    "ghosts": {
+      "oldGhosts": 2,
+      "ghostButtons": 2,
+      "ghostReactBound": 0,
+      "domButtons": 0,
+      "reactBoundDom": 0
+    },
+    "textBlocks": {
+      "total": 0,
+      "unannotated": 0,
+      "wrapped": 0,
+      "wrapMode": false,
+      "oldMode": "plain"
+    },
+    "rootIsLive": true,
+    "statuses": [
+      {
+        "i": 0,
+        "kind": "h1",
+        "status": "unchanged",
+        "text": "发布核对"
+      },
+      {
+        "i": 1,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "步骤"
+      },
+      {
+        "i": 2,
+        "kind": "ul",
+        "status": "modified",
+        "text": "打开清单逐项复核记录结果"
+      },
+      {
+        "i": 3,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "示例"
+      },
+      {
+        "i": 4,
+        "kind": "code",
+        "status": "modified",
+        "text": "const x = 2"
+      },
+      {
+        "i": 5,
+        "kind": "h2",
+        "status": "added",
+        "text": "附录"
+      },
+      {
+        "i": 6,
+        "kind": "p",
+        "status": "added",
+        "text": "新增的附录段落。"
+      }
+    ]
+  },
+  "domBefore": {
+    "exists": true,
+    "rootClass": "G5Nw3G_markdown",
+    "staticText": "发布核对\n步骤\n打开清单\n逐项核对\n逐项复核\n记录结果\n示例\nts\nconst x = 1\nts\nconst x = 2\n附录\n\n新增的附录段落。\n\n结尾说明。",
+    "hiddenCount": 0,
+    "hiddenVisible": 0,
+    "ins": 0,
+    "del": 0,
+    "ghosts": 2,
+    "oldGhosts": 2,
+    "attrNotes": 0,
+    "childModified": 1,
+    "childGhosts": 1,
+    "added": 2,
+    "modified": 1,
+    "moved": 0,
+    "statusCounts": {
+      "unchanged": 3,
+      "added": 2,
+      "modified": 2,
+      "moved": 0
+    },
+    "codeInfo": [
+      {
+        "ghost": true,
+        "shiki": true,
+        "preClass": "shiki css-variables",
+        "tokens": 5
+      },
+      {
+        "ghost": false,
+        "shiki": false,
+        "preClass": "Cv2Uha_plain",
+        "tokens": 0
+      }
+    ],
+    "liveButtons": [
+      {
+        "text": "",
+        "aria": "自动换行",
+        "react": true,
+        "top": 1257
+      },
+      {
+        "text": "",
+        "aria": "复制",
+        "react": true,
+        "top": 1257
+      }
+    ],
+    "ghostButtons": [],
+    "liveTextSample": "发布核对\n步骤\n打开清单\n逐项核对\n逐项复核\n记录结果\n示例\nts\nconst x = 1\nts\nconst x = 2\n附录\n\n新增的附录段落。\n\n结尾说明。"
+  },
+  "toggle": {
+    "toggleBtn": true,
+    "toggleBack": true,
+    "expanded": {
+      "exists": true,
+      "rootClass": "G5Nw3G_markdown",
+      "staticText": "发布核对\n步骤\n打开清单\n逐项核对\n逐项复核\n记录结果\n示例\nts\nconst x = 1\nts\nconst x = 2\n附录\n\n新增的附录段落。\n\n结尾说明。",
+      "hiddenCount": 0,
+      "hiddenVisible": 0,
+      "ins": 0,
+      "del": 0,
+      "ghosts": 2,
+      "oldGhosts": 2,
+      "attrNotes": 0,
+      "childModified": 1,
+      "childGhosts": 1,
+      "added": 2,
+      "modified": 1,
+      "moved": 0,
+      "statusCounts": {
+        "unchanged": 3,
+        "added": 2,
+        "modified": 2,
+        "moved": 0
+      },
+      "codeInfo": [
+        {
+          "ghost": true,
+          "shiki": true,
+          "preClass": "shiki css-variables",
+          "tokens": 5
+        },
+        {
+          "ghost": false,
+          "shiki": false,
+          "preClass": "Cv2Uha_plain",
+          "tokens": 0
+        }
+      ],
+      "liveButtons": [
+        {
+          "text": "",
+          "aria": "自动换行",
+          "react": true,
+          "top": 1257
+        },
+        {
+          "text": "",
+          "aria": "复制",
+          "react": true,
+          "top": 1257
+        }
+      ],
+      "ghostButtons": [],
+      "liveTextSample": "发布核对\n步骤\n打开清单\n逐项核对\n逐项复核\n记录结果\n示例\nts\nconst x = 1\nts\nconst x = 2\n附录\n\n新增的附录段落。\n\n结尾说明。"
+    },
+    "collapsed": {
+      "exists": true,
+      "rootClass": "G5Nw3G_markdown",
+      "staticText": "发布核对\n步骤\n打开清单\n逐项核对\n逐项复核\n记录结果\n示例\nts\nconst x = 1\nts\nconst x = 2\n附录\n\n新增的附录段落。\n\n结尾说明。",
+      "hiddenCount": 0,
+      "hiddenVisible": 0,
+      "ins": 0,
+      "del": 0,
+      "ghosts": 2,
+      "oldGhosts": 2,
+      "attrNotes": 0,
+      "childModified": 1,
+      "childGhosts": 1,
+      "added": 2,
+      "modified": 1,
+      "moved": 0,
+      "statusCounts": {
+        "unchanged": 3,
+        "added": 2,
+        "modified": 2,
+        "moved": 0
+      },
+      "codeInfo": [
+        {
+          "ghost": true,
+          "shiki": true,
+          "preClass": "shiki css-variables",
+          "tokens": 5
+        },
+        {
+          "ghost": false,
+          "shiki": false,
+          "preClass": "Cv2Uha_plain",
+          "tokens": 0
+        }
+      ],
+      "liveButtons": [
+        {
+          "text": "",
+          "aria": "自动换行",
+          "react": true,
+          "top": 1257
+        },
+        {
+          "text": "",
+          "aria": "复制",
+          "react": true,
+          "top": 1257
+        }
+      ],
+      "ghostButtons": [],
+      "liveTextSample": "发布核对\n步骤\n打开清单\n逐项核对\n逐项复核\n记录结果\n示例\nts\nconst x = 1\nts\nconst x = 2\n附录\n\n新增的附录段落。\n\n结尾说明。"
+    }
+  },
+  "copyTest": {
+    "overrideOk": true,
+    "writes": [
+      "const x = 2"
+    ],
+    "liveBefore": {
+      "text": "",
+      "aria": "复制",
+      "react": true
+    },
+    "liveAfter": {
+      "text": "",
+      "aria": "已复制",
+      "react": true
+    },
+    "ghostBefore": null,
+    "ghostAfter": null
+  },
+  "afterClose": {
+    "closed": true,
+    "livePanel": false,
+    "bodyLen": 3750,
+    "skillStill": true
+  },
+  "unmountErrors": [],
+  "consoleErrors": []
+}

@@ -1,0 +1,26 @@
+diff --git a/packages/evolution/src/client/workbench/pages/SkillDetail.tsx b/packages/evolution/src/client/workbench/pages/SkillDetail.tsx
+index be4402bb1..ba5e48d7a 100644
+--- a/packages/evolution/src/client/workbench/pages/SkillDetail.tsx
++++ b/packages/evolution/src/client/workbench/pages/SkillDetail.tsx
+@@ -12,7 +12,7 @@ import { useCommands, useQuery, useUi } from '../hooks.tsx'
+ import { useLang, useT } from '../runtime.tsx'
+ import { FailureBlock, LoadingBlock } from '../StateBlocks.tsx'
+ import { BodyReader, PreviewDiff, PreviewSingle } from './SkillDetailReading.tsx'
+-import { ChangeSummary, PreviewChanges } from './SkillDetailChanges.tsx'
++import { DomLiveSpike } from './DomLiveSpike.tsx'
+ import { resolveDiffModes, type DiffMode } from '../../ui/markdown/changes.ts'
+ import { classifyDisplayBody } from '../../ui/markdown/reading.ts'
+ import { ReadingToggle } from '../../ui/markdown/ReadingToggle.tsx'
+@@ -227,10 +227,11 @@ function NormalVersionDiff(props: { readonly name: string; readonly v: number; r
+   const stat = missing ? t('changes.missingStat', { added: d.linesAdded }) : t('v{v} 与 v{against} 比较：+{added} / −{removed} 行', { v: props.v, against: d.against ?? props.against, added: d.linesAdded, removed: d.linesRemoved })
+   const notice = missing ? t('changes.fallbackMissing') : hasDiff && (fallback !== undefined || d.changes === undefined) ? (fallback?.reason === 'parse-failed' ? t('changes.fallbackParse') : t('changes.fallback')) : null
+   const changesShown = effective === 'changes' && readyChanges !== undefined && !missing
++  const forceHuge = fallback?.reason === 'too-large' && typeof window !== 'undefined' && (new URLSearchParams(window.location.search).has('spikeHuge') || new URLSearchParams(window.location.hash.replace(/^#/, '')).has('spikeHuge'))
+   let content: ReactNode
+   if (missing) content = hasDiff ? <SourceBody d={d} t={t} /> : null
+   else if (!hasDiff) content = <p className="evo-hint">{t('这两个版本的正文没有差异。')}</p>
+-  else if (changesShown && readyChanges !== undefined) content = <><ChangeSummary data={readyChanges} /><PreviewChanges data={readyChanges} /></>
++  else if ((changesShown && readyChanges !== undefined) || forceHuge) content = <DomLiveSpike key={`${props.name}-${props.v}-${d.against ?? props.against}`} name={props.name} v={props.v} against={d.against ?? props.against} />
+   else if (effective === 'compare') content = <PreviewDiff name={props.name} v={props.v} against={d.against ?? props.against} />
+   else content = <SourceBody d={d} t={t} />
+   return (

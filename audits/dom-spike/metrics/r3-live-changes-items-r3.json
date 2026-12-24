@@ -1,0 +1,385 @@
+{
+  "skill": "changes-items",
+  "ready": true,
+  "opened": true,
+  "diag": {
+    "skill": "changes-items",
+    "v": 22,
+    "against": 21,
+    "ready": true,
+    "mode": "live-new",
+    "blocks": {
+      "old": 9,
+      "new": 9,
+      "oldKinds": [
+        "h1",
+        "h2",
+        "ul",
+        "h2",
+        "table",
+        "h2",
+        "code",
+        "h2",
+        "p"
+      ],
+      "newKinds": [
+        "h1",
+        "h2",
+        "ul",
+        "h2",
+        "table",
+        "h2",
+        "code",
+        "h2",
+        "p"
+      ]
+    },
+    "counts": {
+      "added": 0,
+      "modified": 4,
+      "removed": 0,
+      "moved": 0,
+      "unchanged": 5
+    },
+    "sections": [
+      "长条目演示 › 清单",
+      "长条目演示 › 表格",
+      "长条目演示 › 代码",
+      "长条目演示 › 说明"
+    ],
+    "reordered": false,
+    "removed": 0,
+    "inlineApplied": 1,
+    "attrOnly": 0,
+    "oldGhosts": 1,
+    "childDiag": {
+      "childGhosts": 2,
+      "childModified": 2,
+      "childAdded": 0,
+      "childRemoved": 0,
+      "childAttr": 0
+    },
+    "highlights": {
+      "newBefore": [
+        {
+          "shiki": false,
+          "lines": 0,
+          "visible": true
+        }
+      ],
+      "newAfterAnnotate": [
+        {
+          "shiki": true,
+          "lines": 30,
+          "visible": true
+        },
+        {
+          "shiki": false,
+          "lines": 0,
+          "visible": true
+        }
+      ],
+      "oldBefore": [
+        {
+          "shiki": false,
+          "lines": 0,
+          "visible": true
+        }
+      ],
+      "oldAfter": [
+        {
+          "shiki": true,
+          "lines": 30,
+          "visible": true
+        }
+      ],
+      "newSettled": [
+        {
+          "shiki": true,
+          "lines": 30,
+          "visible": true
+        },
+        {
+          "shiki": false,
+          "lines": 0,
+          "visible": true
+        }
+      ]
+    },
+    "liveHighlightSettled": true,
+    "timingsMs": {
+      "oldScroll": 758,
+      "snapshot": 1,
+      "diff": 0,
+      "build": 3,
+      "readyTotal": 775
+    },
+    "live": {
+      "rootClass": "G5Nw3G_markdown",
+      "buttonsBefore": 2,
+      "reactBoundBefore": 2,
+      "buttonsAfter": 2,
+      "reactBoundAfter": 2
+    },
+    "ghosts": {
+      "oldGhosts": 1,
+      "ghostButtons": 2,
+      "ghostReactBound": 0,
+      "domButtons": 0,
+      "reactBoundDom": 0
+    },
+    "textBlocks": {
+      "total": 0,
+      "unannotated": 0,
+      "wrapped": 0,
+      "wrapMode": false,
+      "oldMode": "highlight"
+    },
+    "rootIsLive": true,
+    "statuses": [
+      {
+        "i": 0,
+        "kind": "h1",
+        "status": "unchanged",
+        "text": "长条目演示"
+      },
+      {
+        "i": 1,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "清单"
+      },
+      {
+        "i": 2,
+        "kind": "ul",
+        "status": "modified",
+        "text": "第 1 项核对内容第 2 项核对内容第 3 项核对内容第 4 项核对内容第 5 "
+      },
+      {
+        "i": 3,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "表格"
+      },
+      {
+        "i": 4,
+        "kind": "table",
+        "status": "modified",
+        "text": "检查项状态负责人备注说明版本号待核对张三发布前确认证据已补齐李四上线前归档回滚待"
+      },
+      {
+        "i": 5,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "代码"
+      },
+      {
+        "i": 6,
+        "kind": "code",
+        "status": "modified",
+        "text": "const v1 = 1 const v2 = 2 const v3 = 3 c"
+      },
+      {
+        "i": 7,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "说明"
+      },
+      {
+        "i": 8,
+        "kind": "p",
+        "status": "modified",
+        "text": "第一句保持不变，用来验证摘录上下文。第二句修改后。"
+      }
+    ]
+  },
+  "domBefore": {
+    "exists": true,
+    "rootClass": "G5Nw3G_markdown",
+    "staticText": "长条目演示\n清单\n第 1 项核对内容\n第 2 项核对内容\n第 3 项核对内容\n第 4 项核对内容\n第 5 项核对内容\n第 6 项核对内容\n第 7 项核对内容\n第 8 项核对内容\n第 9 项核对内容\n第 10 项核对内容\n第 11 项核对内容\n第 12 项核对内容\n第 13 项核对内容\n第 14 项核对内容\n第 15 项核对内容\n第 15 项核对已修改\n第 16 项核对内容\n第 17 项核对内容\n第 18 项核对内容\n第 19 项核对内容\n第 20 项核对内容\n第 21 项核对内容\n第 22 项核对内容\n第 23 项核对内容\n第 24 项核对内容\n第 25 项核对内容\n第 26 项核对内容\n第 27 项核对内容\n第 28 项核对内容\n第 29 项核对内容\n第 30 项核对内容\n表格\n检查项\t状态\t负责人\t备注说明\n版本号\t待核对\t张三\t发布前确认\n证据\t待补齐\t李四\t上线前归档\n证据\t已补齐\t李四\t上线前归档\n回滚\t待确认\t王五\t保留一步\n通知\t待发送\t赵六\t完成后发送\n归档\t待完成\t钱七\t结束后整理\n代码\nts\nconst v1 = 1\nconst v2 = 2\nconst v3 = 3\nconst v4 = 4\nconst v5 = 5\nconst v6 = 6\nconst v7 = 7\nconst v8 = 8\nconst v9 = 9\nconst v10 = 10\nconst v11 = 11\nconst v12 = 12\nconst v13 = 13\nconst v14 = 14\nconst v15 = 15\nconst v16 = 16\nconst v17 = 17\nconst v18 = 18\nconst v19 = 19\nconst v20 = 20\nconst v21 = 21\nconst v22 = 22\nconst v23 = 23\nconst v24 = 24\nconst v25 = 25\nconst v26 = 26\nconst v27 = 27\nconst v28 = 28\nconst v29 = 29\nconst v30 = 30\nts\nconst v1 = 1\nconst v2 = 2\nconst v3 = 3\nconst v4 = 4\nconst v5 = 5\nconst v6 = 6\nconst v7 = 7\nconst v8 = ",
+    "hiddenCount": 0,
+    "hiddenVisible": 0,
+    "ins": 1,
+    "del": 1,
+    "ghosts": 1,
+    "oldGhosts": 1,
+    "attrNotes": 0,
+    "childModified": 2,
+    "childGhosts": 2,
+    "added": 0,
+    "modified": 2,
+    "moved": 0,
+    "statusCounts": {
+      "unchanged": 5,
+      "added": 0,
+      "modified": 4,
+      "moved": 0
+    },
+    "codeInfo": [
+      {
+        "ghost": true,
+        "shiki": true,
+        "preClass": "shiki css-variables",
+        "tokens": 150
+      },
+      {
+        "ghost": false,
+        "shiki": false,
+        "preClass": "Cv2Uha_plain",
+        "tokens": 0
+      }
+    ],
+    "liveButtons": [
+      {
+        "text": "",
+        "aria": "自动换行",
+        "react": true,
+        "top": 2964
+      },
+      {
+        "text": "",
+        "aria": "复制",
+        "react": true,
+        "top": 2964
+      }
+    ],
+    "ghostButtons": [],
+    "liveTextSample": "长条目演示\n清单\n第 1 项核对内容\n第 2 项核对内容\n第 3 项核对内容\n第 4 项核对内容\n第 5 项核对内容\n第 6 项核对内容\n第 7 项核对内容\n第 8 项核对内容\n第 9 项核对内容\n第 10 项核对内容\n第 11 项核对内容\n第 12 项核对内容\n第 13 项核对内容\n第 14 项核对内容\n第 15 项核对内容\n第 15 项核对已修改\n第 1"
+  },
+  "toggle": {
+    "toggleBtn": true,
+    "toggleBack": true,
+    "expanded": {
+      "exists": true,
+      "rootClass": "G5Nw3G_markdown",
+      "staticText": "长条目演示\n清单\n第 1 项核对内容\n第 2 项核对内容\n第 3 项核对内容\n第 4 项核对内容\n第 5 项核对内容\n第 6 项核对内容\n第 7 项核对内容\n第 8 项核对内容\n第 9 项核对内容\n第 10 项核对内容\n第 11 项核对内容\n第 12 项核对内容\n第 13 项核对内容\n第 14 项核对内容\n第 15 项核对内容\n第 15 项核对已修改\n第 16 项核对内容\n第 17 项核对内容\n第 18 项核对内容\n第 19 项核对内容\n第 20 项核对内容\n第 21 项核对内容\n第 22 项核对内容\n第 23 项核对内容\n第 24 项核对内容\n第 25 项核对内容\n第 26 项核对内容\n第 27 项核对内容\n第 28 项核对内容\n第 29 项核对内容\n第 30 项核对内容\n表格\n检查项\t状态\t负责人\t备注说明\n版本号\t待核对\t张三\t发布前确认\n证据\t待补齐\t李四\t上线前归档\n证据\t已补齐\t李四\t上线前归档\n回滚\t待确认\t王五\t保留一步\n通知\t待发送\t赵六\t完成后发送\n归档\t待完成\t钱七\t结束后整理\n代码\nts\nconst v1 = 1\nconst v2 = 2\nconst v3 = 3\nconst v4 = 4\nconst v5 = 5\nconst v6 = 6\nconst v7 = 7\nconst v8 = 8\nconst v9 = 9\nconst v10 = 10\nconst v11 = 11\nconst v12 = 12\nconst v13 = 13\nconst v14 = 14\nconst v15 = 15\nconst v16 = 16\nconst v17 = 17\nconst v18 = 18\nconst v19 = 19\nconst v20 = 20\nconst v21 = 21\nconst v22 = 22\nconst v23 = 23\nconst v24 = 24\nconst v25 = 25\nconst v26 = 26\nconst v27 = 27\nconst v28 = 28\nconst v29 = 29\nconst v30 = 30\nts\nconst v1 = 1\nconst v2 = 2\nconst v3 = 3\nconst v4 = 4\nconst v5 = 5\nconst v6 = 6\nconst v7 = 7\nconst v8 = ",
+      "hiddenCount": 0,
+      "hiddenVisible": 0,
+      "ins": 1,
+      "del": 1,
+      "ghosts": 1,
+      "oldGhosts": 1,
+      "attrNotes": 0,
+      "childModified": 2,
+      "childGhosts": 2,
+      "added": 0,
+      "modified": 2,
+      "moved": 0,
+      "statusCounts": {
+        "unchanged": 5,
+        "added": 0,
+        "modified": 4,
+        "moved": 0
+      },
+      "codeInfo": [
+        {
+          "ghost": true,
+          "shiki": true,
+          "preClass": "shiki css-variables",
+          "tokens": 150
+        },
+        {
+          "ghost": false,
+          "shiki": false,
+          "preClass": "Cv2Uha_plain",
+          "tokens": 0
+        }
+      ],
+      "liveButtons": [
+        {
+          "text": "",
+          "aria": "自动换行",
+          "react": true,
+          "top": 2964
+        },
+        {
+          "text": "",
+          "aria": "复制",
+          "react": true,
+          "top": 2964
+        }
+      ],
+      "ghostButtons": [],
+      "liveTextSample": "长条目演示\n清单\n第 1 项核对内容\n第 2 项核对内容\n第 3 项核对内容\n第 4 项核对内容\n第 5 项核对内容\n第 6 项核对内容\n第 7 项核对内容\n第 8 项核对内容\n第 9 项核对内容\n第 10 项核对内容\n第 11 项核对内容\n第 12 项核对内容\n第 13 项核对内容\n第 14 项核对内容\n第 15 项核对内容\n第 15 项核对已修改\n第 1"
+    },
+    "collapsed": {
+      "exists": true,
+      "rootClass": "G5Nw3G_markdown",
+      "staticText": "长条目演示\n清单\n第 1 项核对内容\n第 2 项核对内容\n第 3 项核对内容\n第 4 项核对内容\n第 5 项核对内容\n第 6 项核对内容\n第 7 项核对内容\n第 8 项核对内容\n第 9 项核对内容\n第 10 项核对内容\n第 11 项核对内容\n第 12 项核对内容\n第 13 项核对内容\n第 14 项核对内容\n第 15 项核对内容\n第 15 项核对已修改\n第 16 项核对内容\n第 17 项核对内容\n第 18 项核对内容\n第 19 项核对内容\n第 20 项核对内容\n第 21 项核对内容\n第 22 项核对内容\n第 23 项核对内容\n第 24 项核对内容\n第 25 项核对内容\n第 26 项核对内容\n第 27 项核对内容\n第 28 项核对内容\n第 29 项核对内容\n第 30 项核对内容\n表格\n检查项\t状态\t负责人\t备注说明\n版本号\t待核对\t张三\t发布前确认\n证据\t待补齐\t李四\t上线前归档\n证据\t已补齐\t李四\t上线前归档\n回滚\t待确认\t王五\t保留一步\n通知\t待发送\t赵六\t完成后发送\n归档\t待完成\t钱七\t结束后整理\n代码\nts\nconst v1 = 1\nconst v2 = 2\nconst v3 = 3\nconst v4 = 4\nconst v5 = 5\nconst v6 = 6\nconst v7 = 7\nconst v8 = 8\nconst v9 = 9\nconst v10 = 10\nconst v11 = 11\nconst v12 = 12\nconst v13 = 13\nconst v14 = 14\nconst v15 = 15\nconst v16 = 16\nconst v17 = 17\nconst v18 = 18\nconst v19 = 19\nconst v20 = 20\nconst v21 = 21\nconst v22 = 22\nconst v23 = 23\nconst v24 = 24\nconst v25 = 25\nconst v26 = 26\nconst v27 = 27\nconst v28 = 28\nconst v29 = 29\nconst v30 = 30\nts\nconst v1 = 1\nconst v2 = 2\nconst v3 = 3\nconst v4 = 4\nconst v5 = 5\nconst v6 = 6\nconst v7 = 7\nconst v8 = ",
+      "hiddenCount": 0,
+      "hiddenVisible": 0,
+      "ins": 1,
+      "del": 1,
+      "ghosts": 1,
+      "oldGhosts": 1,
+      "attrNotes": 0,
+      "childModified": 2,
+      "childGhosts": 2,
+      "added": 0,
+      "modified": 2,
+      "moved": 0,
+      "statusCounts": {
+        "unchanged": 5,
+        "added": 0,
+        "modified": 4,
+        "moved": 0
+      },
+      "codeInfo": [
+        {
+          "ghost": true,
+          "shiki": true,
+          "preClass": "shiki css-variables",
+          "tokens": 150
+        },
+        {
+          "ghost": false,
+          "shiki": false,
+          "preClass": "Cv2Uha_plain",
+          "tokens": 0
+        }
+      ],
+      "liveButtons": [
+        {
+          "text": "",
+          "aria": "自动换行",
+          "react": true,
+          "top": 2964
+        },
+        {
+          "text": "",
+          "aria": "复制",
+          "react": true,
+          "top": 2964
+        }
+      ],
+      "ghostButtons": [],
+      "liveTextSample": "长条目演示\n清单\n第 1 项核对内容\n第 2 项核对内容\n第 3 项核对内容\n第 4 项核对内容\n第 5 项核对内容\n第 6 项核对内容\n第 7 项核对内容\n第 8 项核对内容\n第 9 项核对内容\n第 10 项核对内容\n第 11 项核对内容\n第 12 项核对内容\n第 13 项核对内容\n第 14 项核对内容\n第 15 项核对内容\n第 15 项核对已修改\n第 1"
+    }
+  },
+  "copyTest": {
+    "overrideOk": true,
+    "writes": [
+      "const v1 = 1\nconst v2 = 2\ncons"
+    ],
+    "liveBefore": {
+      "text": "",
+      "aria": "复制",
+      "react": true
+    },
+    "liveAfter": {
+      "text": "",
+      "aria": "已复制",
+      "react": true
+    },
+    "ghostBefore": null,
+    "ghostAfter": null
+  },
+  "afterClose": {
+    "closed": true,
+    "livePanel": false,
+    "bodyLen": 4598,
+    "skillStill": true
+  },
+  "unmountErrors": [],
+  "consoleErrors": []
+}
