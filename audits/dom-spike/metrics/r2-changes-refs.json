@@ -1,0 +1,444 @@
+{
+  "skill": "changes-refs",
+  "ready": true,
+  "opened": true,
+  "diag": {
+    "skill": "changes-refs",
+    "v": 32,
+    "against": 31,
+    "ready": true,
+    "mode": "live-new",
+    "blocks": {
+      "old": 13,
+      "new": 13,
+      "oldKinds": [
+        "h1",
+        "p",
+        "p",
+        "h2",
+        "code",
+        "h2",
+        "ul",
+        "h2",
+        "math",
+        "p",
+        "h2",
+        "text",
+        "footnotes"
+      ],
+      "newKinds": [
+        "h1",
+        "p",
+        "p",
+        "h2",
+        "code",
+        "h2",
+        "ul",
+        "h2",
+        "math",
+        "p",
+        "h2",
+        "text",
+        "footnotes"
+      ]
+    },
+    "counts": {
+      "added": 0,
+      "modified": 6,
+      "removed": 0,
+      "moved": 0,
+      "unchanged": 7
+    },
+    "sections": [
+      "引用演示",
+      "引用演示 › 代码",
+      "引用演示 › 任务",
+      "引用演示 › 公式",
+      "引用演示 › 补充"
+    ],
+    "reordered": false,
+    "removed": 0,
+    "inlineApplied": 0,
+    "attrOnly": 0,
+    "oldGhosts": 5,
+    "childDiag": {
+      "childGhosts": 1,
+      "childModified": 1,
+      "childAdded": 0,
+      "childRemoved": 0,
+      "childAttr": 1
+    },
+    "highlights": {
+      "newBefore": [
+        {
+          "shiki": false,
+          "lines": 0,
+          "visible": true
+        }
+      ],
+      "newAfterAnnotate": [
+        {
+          "shiki": true,
+          "lines": 1,
+          "visible": true
+        },
+        {
+          "shiki": false,
+          "lines": 0,
+          "visible": true
+        }
+      ],
+      "oldBefore": [
+        {
+          "shiki": false,
+          "lines": 0,
+          "visible": true
+        }
+      ],
+      "oldAfter": [
+        {
+          "shiki": true,
+          "lines": 1,
+          "visible": true
+        }
+      ],
+      "newSettled": [
+        {
+          "shiki": true,
+          "lines": 1,
+          "visible": true
+        },
+        {
+          "shiki": false,
+          "lines": 0,
+          "visible": true
+        }
+      ]
+    },
+    "liveHighlightSettled": true,
+    "timingsMs": {
+      "oldScroll": 432,
+      "snapshot": 2,
+      "diff": 1,
+      "build": 2,
+      "readyTotal": 456
+    },
+    "live": {
+      "rootClass": "G5Nw3G_markdown",
+      "buttonsBefore": 2,
+      "reactBoundBefore": 2,
+      "buttonsAfter": 2,
+      "reactBoundAfter": 2
+    },
+    "ghosts": {
+      "oldGhosts": 5,
+      "ghostButtons": 2,
+      "ghostReactBound": 0,
+      "domButtons": 2,
+      "reactBoundDom": 0
+    },
+    "textBlocks": {
+      "total": 1,
+      "unannotated": 1
+    },
+    "rootIsLive": true,
+    "statuses": [
+      {
+        "i": 0,
+        "kind": "h1",
+        "status": "unchanged",
+        "text": "引用演示"
+      },
+      {
+        "i": 1,
+        "kind": "p",
+        "status": "modified",
+        "text": "参考 发布文档 和脚注1 更新后的说明。"
+      },
+      {
+        "i": 2,
+        "kind": "p",
+        "status": "modified",
+        "text": "直链 网站 可正常渲染修改。"
+      },
+      {
+        "i": 3,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "代码"
+      },
+      {
+        "i": 4,
+        "kind": "code",
+        "status": "modified",
+        "text": "const v = dp[i][j] + 1"
+      },
+      {
+        "i": 5,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "任务"
+      },
+      {
+        "i": 6,
+        "kind": "ul",
+        "status": "modified",
+        "text": "待办一项"
+      },
+      {
+        "i": 7,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "公式"
+      },
+      {
+        "i": 8,
+        "kind": "math",
+        "status": "modified",
+        "text": "a=1b=3"
+      },
+      {
+        "i": 9,
+        "kind": "p",
+        "status": "unchanged",
+        "text": "行内 x[y] 公式。"
+      },
+      {
+        "i": 10,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "补充"
+      },
+      {
+        "i": 11,
+        "kind": "text",
+        "status": "modified",
+        "text": "<details> <summary>折叠说明</summary> 按原样显示的"
+      },
+      {
+        "i": 12,
+        "kind": "footnotes",
+        "status": "unchanged",
+        "text": "脚注说明 ↩"
+      }
+    ]
+  },
+  "domBefore": {
+    "exists": true,
+    "rootClass": "G5Nw3G_markdown",
+    "staticText": "引用演示\n\n参考 发布文档 和脚注1 更新。\n\n参考 发布文档 和脚注1 更新后的说明。\n\n直链 网站 可正常渲染。\n\n直链 网站 可正常渲染修改。\n\n代码\nts\nconst v = dp[i][j]\nts\nconst v = dp[i][j] + 1\n任务\n 待办一项\n属性变化 待办一项\n公式\n𝑎\n=\n1\n𝑏\n=\n2\na=1b=2\n𝑎\n=\n1\n𝑏\n=\n3\na=1b=3\n补充\n\n<details> <summary>折叠说明</summary> 按原样显示的 HTML。 </details>\n\n<details> <summary>折叠说明</summary> 按原样显示的 HTML 修改。 </details>\n脚注\n\n脚注说明 ↩",
+    "hiddenCount": 1,
+    "hiddenVisible": 0,
+    "ins": 0,
+    "del": 0,
+    "ghosts": 5,
+    "oldGhosts": 5,
+    "attrNotes": 1,
+    "childModified": 1,
+    "childGhosts": 1,
+    "added": 0,
+    "modified": 4,
+    "moved": 0,
+    "statusCounts": {
+      "unchanged": 7,
+      "added": 0,
+      "modified": 5,
+      "moved": 0
+    },
+    "codeInfo": [
+      {
+        "ghost": true,
+        "shiki": true,
+        "preClass": "shiki css-variables",
+        "tokens": 5
+      },
+      {
+        "ghost": false,
+        "shiki": false,
+        "preClass": "Cv2Uha_plain",
+        "tokens": 0
+      }
+    ],
+    "liveButtons": [
+      {
+        "text": "",
+        "aria": "自动换行",
+        "react": true,
+        "top": 1245
+      },
+      {
+        "text": "",
+        "aria": "复制",
+        "react": true,
+        "top": 1245
+      }
+    ],
+    "ghostButtons": [
+      {
+        "react": false
+      },
+      {
+        "react": false
+      }
+    ],
+    "liveTextSample": "引用演示\n\n参考 发布文档 和脚注1 更新。\n\n参考 发布文档 和脚注1 更新后的说明。\n\n直链 网站 可正常渲染。\n\n直链 网站 可正常渲染修改。\n\n代码\nts\nconst v = dp[i][j]\nts\nconst v = dp[i][j] + 1\n任务\n 待办一项\n属性变化 待办一项\n公式\n𝑎\n=\n1\n𝑏\n=\n2\na=1b=2\n𝑎\n=\n1\n𝑏\n"
+  },
+  "toggle": {
+    "toggleBtn": true,
+    "toggleBack": true,
+    "expanded": {
+      "exists": true,
+      "rootClass": "G5Nw3G_markdown",
+      "staticText": "引用演示\n\n参考 发布文档 和脚注1 更新。\n\n参考 发布文档 和脚注1 更新后的说明。\n\n直链 网站 可正常渲染。\n\n直链 网站 可正常渲染修改。\n\n代码\nts\nconst v = dp[i][j]\nts\nconst v = dp[i][j] + 1\n任务\n 待办一项\n属性变化 待办一项\n公式\n𝑎\n=\n1\n𝑏\n=\n2\na=1b=2\n𝑎\n=\n1\n𝑏\n=\n3\na=1b=3\n\n行内 \n𝑥\n[\n𝑦\n]\nx[y] 公式。\n\n补充\n\n<details> <summary>折叠说明</summary> 按原样显示的 HTML。 </details>\n\n<details> <summary>折叠说明</summary> 按原样显示的 HTML 修改。 </details>\n脚注\n\n脚注说明 ↩",
+      "hiddenCount": 1,
+      "hiddenVisible": 1,
+      "ins": 0,
+      "del": 0,
+      "ghosts": 5,
+      "oldGhosts": 5,
+      "attrNotes": 1,
+      "childModified": 1,
+      "childGhosts": 1,
+      "added": 0,
+      "modified": 4,
+      "moved": 0,
+      "statusCounts": {
+        "unchanged": 7,
+        "added": 0,
+        "modified": 5,
+        "moved": 0
+      },
+      "codeInfo": [
+        {
+          "ghost": true,
+          "shiki": true,
+          "preClass": "shiki css-variables",
+          "tokens": 5
+        },
+        {
+          "ghost": false,
+          "shiki": false,
+          "preClass": "Cv2Uha_plain",
+          "tokens": 0
+        }
+      ],
+      "liveButtons": [
+        {
+          "text": "",
+          "aria": "自动换行",
+          "react": true,
+          "top": 1245
+        },
+        {
+          "text": "",
+          "aria": "复制",
+          "react": true,
+          "top": 1245
+        }
+      ],
+      "ghostButtons": [
+        {
+          "react": false
+        },
+        {
+          "react": false
+        }
+      ],
+      "liveTextSample": "引用演示\n\n参考 发布文档 和脚注1 更新。\n\n参考 发布文档 和脚注1 更新后的说明。\n\n直链 网站 可正常渲染。\n\n直链 网站 可正常渲染修改。\n\n代码\nts\nconst v = dp[i][j]\nts\nconst v = dp[i][j] + 1\n任务\n 待办一项\n属性变化 待办一项\n公式\n𝑎\n=\n1\n𝑏\n=\n2\na=1b=2\n𝑎\n=\n1\n𝑏\n"
+    },
+    "collapsed": {
+      "exists": true,
+      "rootClass": "G5Nw3G_markdown",
+      "staticText": "引用演示\n\n参考 发布文档 和脚注1 更新。\n\n参考 发布文档 和脚注1 更新后的说明。\n\n直链 网站 可正常渲染。\n\n直链 网站 可正常渲染修改。\n\n代码\nts\nconst v = dp[i][j]\nts\nconst v = dp[i][j] + 1\n任务\n 待办一项\n属性变化 待办一项\n公式\n𝑎\n=\n1\n𝑏\n=\n2\na=1b=2\n𝑎\n=\n1\n𝑏\n=\n3\na=1b=3\n补充\n\n<details> <summary>折叠说明</summary> 按原样显示的 HTML。 </details>\n\n<details> <summary>折叠说明</summary> 按原样显示的 HTML 修改。 </details>\n脚注\n\n脚注说明 ↩",
+      "hiddenCount": 1,
+      "hiddenVisible": 0,
+      "ins": 0,
+      "del": 0,
+      "ghosts": 5,
+      "oldGhosts": 5,
+      "attrNotes": 1,
+      "childModified": 1,
+      "childGhosts": 1,
+      "added": 0,
+      "modified": 4,
+      "moved": 0,
+      "statusCounts": {
+        "unchanged": 7,
+        "added": 0,
+        "modified": 5,
+        "moved": 0
+      },
+      "codeInfo": [
+        {
+          "ghost": true,
+          "shiki": true,
+          "preClass": "shiki css-variables",
+          "tokens": 5
+        },
+        {
+          "ghost": false,
+          "shiki": false,
+          "preClass": "Cv2Uha_plain",
+          "tokens": 0
+        }
+      ],
+      "liveButtons": [
+        {
+          "text": "",
+          "aria": "自动换行",
+          "react": true,
+          "top": 1245
+        },
+        {
+          "text": "",
+          "aria": "复制",
+          "react": true,
+          "top": 1245
+        }
+      ],
+      "ghostButtons": [
+        {
+          "react": false
+        },
+        {
+          "react": false
+        }
+      ],
+      "liveTextSample": "引用演示\n\n参考 发布文档 和脚注1 更新。\n\n参考 发布文档 和脚注1 更新后的说明。\n\n直链 网站 可正常渲染。\n\n直链 网站 可正常渲染修改。\n\n代码\nts\nconst v = dp[i][j]\nts\nconst v = dp[i][j] + 1\n任务\n 待办一项\n属性变化 待办一项\n公式\n𝑎\n=\n1\n𝑏\n=\n2\na=1b=2\n𝑎\n=\n1\n𝑏\n"
+    }
+  },
+  "copyTest": {
+    "overrideOk": true,
+    "writes": [
+      "const v = dp[i][j] + 1"
+    ],
+    "liveBefore": {
+      "text": "",
+      "aria": "复制",
+      "react": true
+    },
+    "liveAfter": {
+      "text": "",
+      "aria": "已复制",
+      "react": true
+    },
+    "ghostBefore": {
+      "text": "",
+      "aria": "复制",
+      "react": false
+    },
+    "ghostAfter": {
+      "text": "",
+      "aria": "复制",
+      "react": false
+    }
+  },
+  "afterClose": {
+    "closed": true,
+    "livePanel": false,
+    "bodyLen": 3904,
+    "skillStill": true
+  },
+  "unmountErrors": [],
+  "consoleErrors": []
+}

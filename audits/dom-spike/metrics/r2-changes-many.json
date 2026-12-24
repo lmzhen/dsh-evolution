@@ -1,0 +1,384 @@
+{
+  "skill": "changes-many",
+  "ready": true,
+  "opened": true,
+  "diag": {
+    "skill": "changes-many",
+    "v": 48,
+    "against": 47,
+    "ready": true,
+    "mode": "live-new",
+    "blocks": {
+      "old": 26,
+      "new": 26,
+      "oldKinds": [
+        "h1",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p"
+      ],
+      "newKinds": [
+        "h1",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p",
+        "p"
+      ]
+    },
+    "counts": {
+      "added": 0,
+      "modified": 25,
+      "removed": 0,
+      "moved": 0,
+      "unchanged": 1
+    },
+    "sections": [
+      "多改动"
+    ],
+    "reordered": false,
+    "removed": 0,
+    "inlineApplied": 25,
+    "attrOnly": 0,
+    "oldGhosts": 0,
+    "childDiag": {
+      "childGhosts": 0,
+      "childModified": 0,
+      "childAdded": 0,
+      "childRemoved": 0,
+      "childAttr": 0
+    },
+    "highlights": {
+      "newBefore": [],
+      "newAfterAnnotate": [],
+      "oldBefore": [],
+      "oldAfter": [],
+      "newSettled": []
+    },
+    "liveHighlightSettled": true,
+    "timingsMs": {
+      "oldScroll": 0,
+      "snapshot": 2,
+      "diff": 3,
+      "build": 2,
+      "readyTotal": 19
+    },
+    "live": {
+      "rootClass": "G5Nw3G_markdown",
+      "buttonsBefore": 0,
+      "reactBoundBefore": 0,
+      "buttonsAfter": 0,
+      "reactBoundAfter": 0
+    },
+    "ghosts": {
+      "oldGhosts": 0,
+      "ghostButtons": 0,
+      "ghostReactBound": 0,
+      "domButtons": 0,
+      "reactBoundDom": 0
+    },
+    "textBlocks": {
+      "total": 0,
+      "unannotated": 0
+    },
+    "rootIsLive": true,
+    "statuses": [
+      {
+        "i": 0,
+        "kind": "h1",
+        "status": "unchanged",
+        "text": "多改动"
+      },
+      {
+        "i": 1,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 0 修改后文字"
+      },
+      {
+        "i": 2,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 1 修改后文字"
+      },
+      {
+        "i": 3,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 2 修改后文字"
+      },
+      {
+        "i": 4,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 3 修改后文字"
+      },
+      {
+        "i": 5,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 4 修改后文字"
+      },
+      {
+        "i": 6,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 5 修改后文字"
+      },
+      {
+        "i": 7,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 6 修改后文字"
+      },
+      {
+        "i": 8,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 7 修改后文字"
+      },
+      {
+        "i": 9,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 8 修改后文字"
+      },
+      {
+        "i": 10,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 9 修改后文字"
+      },
+      {
+        "i": 11,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 10 修改后文字"
+      },
+      {
+        "i": 12,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 11 修改后文字"
+      },
+      {
+        "i": 13,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 12 修改后文字"
+      },
+      {
+        "i": 14,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 13 修改后文字"
+      },
+      {
+        "i": 15,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 14 修改后文字"
+      },
+      {
+        "i": 16,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 15 修改后文字"
+      },
+      {
+        "i": 17,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 16 修改后文字"
+      },
+      {
+        "i": 18,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 17 修改后文字"
+      },
+      {
+        "i": 19,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 18 修改后文字"
+      },
+      {
+        "i": 20,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 19 修改后文字"
+      },
+      {
+        "i": 21,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 20 修改后文字"
+      },
+      {
+        "i": 22,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 21 修改后文字"
+      },
+      {
+        "i": 23,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 22 修改后文字"
+      },
+      {
+        "i": 24,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 23 修改后文字"
+      },
+      {
+        "i": 25,
+        "kind": "p",
+        "status": "modified",
+        "text": "段落 24 修改后文字"
+      }
+    ]
+  },
+  "domBefore": {
+    "exists": true,
+    "rootClass": "G5Nw3G_markdown",
+    "staticText": "多改动\n\n段落 0 修改前后文字\n\n段落 1 修改前后文字\n\n段落 2 修改前后文字\n\n段落 3 修改前后文字\n\n段落 4 修改前后文字\n\n段落 5 修改前后文字\n\n段落 6 修改前后文字\n\n段落 7 修改前后文字\n\n段落 8 修改前后文字\n\n段落 9 修改前后文字\n\n段落 10 修改前后文字\n\n段落 11 修改前后文字\n\n段落 12 修改前后文字\n\n段落 13 修改前后文字\n\n段落 14 修改前后文字\n\n段落 15 修改前后文字\n\n段落 16 修改前后文字\n\n段落 17 修改前后文字\n\n段落 18 修改前后文字\n\n段落 19 修改前后文字\n\n段落 20 修改前后文字\n\n段落 21 修改前后文字\n\n段落 22 修改前后文字\n\n段落 23 修改前后文字\n\n段落 24 修改前后文字",
+    "hiddenCount": 0,
+    "hiddenVisible": 0,
+    "ins": 25,
+    "del": 25,
+    "ghosts": 0,
+    "oldGhosts": 0,
+    "attrNotes": 0,
+    "childModified": 0,
+    "childGhosts": 0,
+    "added": 0,
+    "modified": 25,
+    "moved": 0,
+    "statusCounts": {
+      "unchanged": 1,
+      "added": 0,
+      "modified": 25,
+      "moved": 0
+    },
+    "liveButtons": [],
+    "ghostButtons": [],
+    "liveTextSample": "多改动\n\n段落 0 修改前后文字\n\n段落 1 修改前后文字\n\n段落 2 修改前后文字\n\n段落 3 修改前后文字\n\n段落 4 修改前后文字\n\n段落 5 修改前后文字\n\n段落 6 修改前后文字\n\n段落 7 修改前后文字\n\n段落 8 修改前后文字\n\n段落 9 修改前后文字\n\n段落 10 修改前后文字\n\n段落 11 修改前后文字\n\n段落 12 修改前后文字\n\n段落 "
+  },
+  "toggle": {
+    "toggleBtn": true,
+    "toggleBack": true,
+    "expanded": {
+      "exists": true,
+      "rootClass": "G5Nw3G_markdown",
+      "staticText": "多改动\n\n段落 0 修改前后文字\n\n段落 1 修改前后文字\n\n段落 2 修改前后文字\n\n段落 3 修改前后文字\n\n段落 4 修改前后文字\n\n段落 5 修改前后文字\n\n段落 6 修改前后文字\n\n段落 7 修改前后文字\n\n段落 8 修改前后文字\n\n段落 9 修改前后文字\n\n段落 10 修改前后文字\n\n段落 11 修改前后文字\n\n段落 12 修改前后文字\n\n段落 13 修改前后文字\n\n段落 14 修改前后文字\n\n段落 15 修改前后文字\n\n段落 16 修改前后文字\n\n段落 17 修改前后文字\n\n段落 18 修改前后文字\n\n段落 19 修改前后文字\n\n段落 20 修改前后文字\n\n段落 21 修改前后文字\n\n段落 22 修改前后文字\n\n段落 23 修改前后文字\n\n段落 24 修改前后文字",
+      "hiddenCount": 0,
+      "hiddenVisible": 0,
+      "ins": 25,
+      "del": 25,
+      "ghosts": 0,
+      "oldGhosts": 0,
+      "attrNotes": 0,
+      "childModified": 0,
+      "childGhosts": 0,
+      "added": 0,
+      "modified": 25,
+      "moved": 0,
+      "statusCounts": {
+        "unchanged": 1,
+        "added": 0,
+        "modified": 25,
+        "moved": 0
+      },
+      "liveButtons": [],
+      "ghostButtons": [],
+      "liveTextSample": "多改动\n\n段落 0 修改前后文字\n\n段落 1 修改前后文字\n\n段落 2 修改前后文字\n\n段落 3 修改前后文字\n\n段落 4 修改前后文字\n\n段落 5 修改前后文字\n\n段落 6 修改前后文字\n\n段落 7 修改前后文字\n\n段落 8 修改前后文字\n\n段落 9 修改前后文字\n\n段落 10 修改前后文字\n\n段落 11 修改前后文字\n\n段落 12 修改前后文字\n\n段落 "
+    },
+    "collapsed": {
+      "exists": true,
+      "rootClass": "G5Nw3G_markdown",
+      "staticText": "多改动\n\n段落 0 修改前后文字\n\n段落 1 修改前后文字\n\n段落 2 修改前后文字\n\n段落 3 修改前后文字\n\n段落 4 修改前后文字\n\n段落 5 修改前后文字\n\n段落 6 修改前后文字\n\n段落 7 修改前后文字\n\n段落 8 修改前后文字\n\n段落 9 修改前后文字\n\n段落 10 修改前后文字\n\n段落 11 修改前后文字\n\n段落 12 修改前后文字\n\n段落 13 修改前后文字\n\n段落 14 修改前后文字\n\n段落 15 修改前后文字\n\n段落 16 修改前后文字\n\n段落 17 修改前后文字\n\n段落 18 修改前后文字\n\n段落 19 修改前后文字\n\n段落 20 修改前后文字\n\n段落 21 修改前后文字\n\n段落 22 修改前后文字\n\n段落 23 修改前后文字\n\n段落 24 修改前后文字",
+      "hiddenCount": 0,
+      "hiddenVisible": 0,
+      "ins": 25,
+      "del": 25,
+      "ghosts": 0,
+      "oldGhosts": 0,
+      "attrNotes": 0,
+      "childModified": 0,
+      "childGhosts": 0,
+      "added": 0,
+      "modified": 25,
+      "moved": 0,
+      "statusCounts": {
+        "unchanged": 1,
+        "added": 0,
+        "modified": 25,
+        "moved": 0
+      },
+      "liveButtons": [],
+      "ghostButtons": [],
+      "liveTextSample": "多改动\n\n段落 0 修改前后文字\n\n段落 1 修改前后文字\n\n段落 2 修改前后文字\n\n段落 3 修改前后文字\n\n段落 4 修改前后文字\n\n段落 5 修改前后文字\n\n段落 6 修改前后文字\n\n段落 7 修改前后文字\n\n段落 8 修改前后文字\n\n段落 9 修改前后文字\n\n段落 10 修改前后文字\n\n段落 11 修改前后文字\n\n段落 12 修改前后文字\n\n段落 "
+    }
+  },
+  "copyTest": {
+    "overrideOk": true,
+    "writes": [],
+    "liveBefore": null,
+    "liveAfter": null,
+    "ghostBefore": null,
+    "ghostAfter": null
+  },
+  "afterClose": {
+    "closed": true,
+    "livePanel": false,
+    "bodyLen": 4013,
+    "skillStill": true
+  },
+  "unmountErrors": [],
+  "consoleErrors": []
+}

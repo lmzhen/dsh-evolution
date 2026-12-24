@@ -1,0 +1,208 @@
+{
+  "skill": "changes-reorder",
+  "ready": true,
+  "opened": true,
+  "diag": {
+    "skill": "changes-reorder",
+    "v": 34,
+    "against": 33,
+    "ready": true,
+    "mode": "live-new",
+    "blocks": {
+      "old": 4,
+      "new": 4,
+      "oldKinds": [
+        "h2",
+        "p",
+        "h2",
+        "p"
+      ],
+      "newKinds": [
+        "h2",
+        "p",
+        "h2",
+        "p"
+      ]
+    },
+    "counts": {
+      "added": 0,
+      "modified": 0,
+      "removed": 0,
+      "moved": 2,
+      "unchanged": 2
+    },
+    "sections": [
+      "甲节"
+    ],
+    "reordered": true,
+    "removed": 0,
+    "inlineApplied": 0,
+    "attrOnly": 0,
+    "oldGhosts": 0,
+    "childDiag": {
+      "childGhosts": 0,
+      "childModified": 0,
+      "childAdded": 0,
+      "childRemoved": 0,
+      "childAttr": 0
+    },
+    "highlights": {
+      "newBefore": [],
+      "newAfterAnnotate": [],
+      "oldBefore": [],
+      "oldAfter": [],
+      "newSettled": []
+    },
+    "liveHighlightSettled": true,
+    "timingsMs": {
+      "oldScroll": 0,
+      "snapshot": 1,
+      "diff": 1,
+      "build": 0,
+      "readyTotal": 20
+    },
+    "live": {
+      "rootClass": "G5Nw3G_markdown",
+      "buttonsBefore": 0,
+      "reactBoundBefore": 0,
+      "buttonsAfter": 0,
+      "reactBoundAfter": 0
+    },
+    "ghosts": {
+      "oldGhosts": 0,
+      "ghostButtons": 0,
+      "ghostReactBound": 0,
+      "domButtons": 0,
+      "reactBoundDom": 0
+    },
+    "textBlocks": {
+      "total": 0,
+      "unannotated": 0
+    },
+    "rootIsLive": true,
+    "statuses": [
+      {
+        "i": 0,
+        "kind": "h2",
+        "status": "unchanged",
+        "text": "乙节"
+      },
+      {
+        "i": 1,
+        "kind": "p",
+        "status": "unchanged",
+        "text": "乙节内容。"
+      },
+      {
+        "i": 2,
+        "kind": "h2",
+        "status": "moved",
+        "text": "甲节"
+      },
+      {
+        "i": 3,
+        "kind": "p",
+        "status": "moved",
+        "text": "甲节内容。"
+      }
+    ]
+  },
+  "domBefore": {
+    "exists": true,
+    "rootClass": "G5Nw3G_markdown",
+    "staticText": "甲节\n\n甲节内容。",
+    "hiddenCount": 2,
+    "hiddenVisible": 0,
+    "ins": 0,
+    "del": 0,
+    "ghosts": 0,
+    "oldGhosts": 0,
+    "attrNotes": 0,
+    "childModified": 0,
+    "childGhosts": 0,
+    "added": 0,
+    "modified": 0,
+    "moved": 2,
+    "statusCounts": {
+      "unchanged": 2,
+      "added": 0,
+      "modified": 0,
+      "moved": 2
+    },
+    "liveButtons": [],
+    "ghostButtons": [],
+    "liveTextSample": "甲节\n\n甲节内容。"
+  },
+  "toggle": {
+    "toggleBtn": true,
+    "toggleBack": true,
+    "expanded": {
+      "exists": true,
+      "rootClass": "G5Nw3G_markdown",
+      "staticText": "乙节\n\n乙节内容。\n\n甲节\n\n甲节内容。",
+      "hiddenCount": 2,
+      "hiddenVisible": 2,
+      "ins": 0,
+      "del": 0,
+      "ghosts": 0,
+      "oldGhosts": 0,
+      "attrNotes": 0,
+      "childModified": 0,
+      "childGhosts": 0,
+      "added": 0,
+      "modified": 0,
+      "moved": 2,
+      "statusCounts": {
+        "unchanged": 2,
+        "added": 0,
+        "modified": 0,
+        "moved": 2
+      },
+      "liveButtons": [],
+      "ghostButtons": [],
+      "liveTextSample": "乙节\n\n乙节内容。\n\n甲节\n\n甲节内容。"
+    },
+    "collapsed": {
+      "exists": true,
+      "rootClass": "G5Nw3G_markdown",
+      "staticText": "甲节\n\n甲节内容。",
+      "hiddenCount": 2,
+      "hiddenVisible": 0,
+      "ins": 0,
+      "del": 0,
+      "ghosts": 0,
+      "oldGhosts": 0,
+      "attrNotes": 0,
+      "childModified": 0,
+      "childGhosts": 0,
+      "added": 0,
+      "modified": 0,
+      "moved": 2,
+      "statusCounts": {
+        "unchanged": 2,
+        "added": 0,
+        "modified": 0,
+        "moved": 2
+      },
+      "liveButtons": [],
+      "ghostButtons": [],
+      "liveTextSample": "甲节\n\n甲节内容。"
+    }
+  },
+  "copyTest": {
+    "overrideOk": true,
+    "writes": [],
+    "liveBefore": null,
+    "liveAfter": null,
+    "ghostBefore": null,
+    "ghostAfter": null
+  },
+  "afterClose": {
+    "closed": true,
+    "livePanel": false,
+    "bodyLen": 3724,
+    "skillStill": true
+  },
+  "unmountErrors": [],
+  "consoleErrors": []
+}

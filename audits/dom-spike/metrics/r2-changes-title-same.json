@@ -1,0 +1,186 @@
+{
+  "skill": "changes-title-same",
+  "ready": true,
+  "opened": true,
+  "diag": {
+    "skill": "changes-title-same",
+    "v": 38,
+    "against": 37,
+    "ready": true,
+    "mode": "live-new",
+    "blocks": {
+      "old": 2,
+      "new": 2,
+      "oldKinds": [
+        "h2",
+        "p"
+      ],
+      "newKinds": [
+        "h2",
+        "p"
+      ]
+    },
+    "counts": {
+      "added": 0,
+      "modified": 1,
+      "removed": 0,
+      "moved": 0,
+      "unchanged": 1
+    },
+    "sections": [],
+    "reordered": false,
+    "removed": 0,
+    "inlineApplied": 1,
+    "attrOnly": 0,
+    "oldGhosts": 0,
+    "childDiag": {
+      "childGhosts": 0,
+      "childModified": 0,
+      "childAdded": 0,
+      "childRemoved": 0,
+      "childAttr": 0
+    },
+    "highlights": {
+      "newBefore": [],
+      "newAfterAnnotate": [],
+      "oldBefore": [],
+      "oldAfter": [],
+      "newSettled": []
+    },
+    "liveHighlightSettled": true,
+    "timingsMs": {
+      "oldScroll": 0,
+      "snapshot": 1,
+      "diff": 0,
+      "build": 1,
+      "readyTotal": 13
+    },
+    "live": {
+      "rootClass": "G5Nw3G_markdown",
+      "buttonsBefore": 0,
+      "reactBoundBefore": 0,
+      "buttonsAfter": 0,
+      "reactBoundAfter": 0
+    },
+    "ghosts": {
+      "oldGhosts": 0,
+      "ghostButtons": 0,
+      "ghostReactBound": 0,
+      "domButtons": 0,
+      "reactBoundDom": 0
+    },
+    "rootIsLive": true,
+    "statuses": [
+      {
+        "i": 0,
+        "kind": "h2",
+        "status": "modified",
+        "text": "排查"
+      },
+      {
+        "i": 1,
+        "kind": "p",
+        "status": "unchanged",
+        "text": "正文内容保持不变。"
+      }
+    ]
+  },
+  "domBefore": {
+    "exists": true,
+    "rootClass": "G5Nw3G_markdown",
+    "staticText": "安装排查",
+    "hiddenCount": 1,
+    "hiddenVisible": 0,
+    "ins": 1,
+    "del": 1,
+    "ghosts": 0,
+    "oldGhosts": 0,
+    "attrNotes": 0,
+    "childModified": 0,
+    "childGhosts": 0,
+    "added": 0,
+    "modified": 1,
+    "moved": 0,
+    "statusCounts": {
+      "unchanged": 1,
+      "added": 0,
+      "modified": 1,
+      "moved": 0
+    },
+    "liveButtons": [],
+    "ghostButtons": [],
+    "liveTextSample": "安装排查"
+  },
+  "toggle": {
+    "toggleBtn": true,
+    "toggleBack": true,
+    "expanded": {
+      "exists": true,
+      "rootClass": "G5Nw3G_markdown",
+      "staticText": "安装排查\n\n正文内容保持不变。",
+      "hiddenCount": 1,
+      "hiddenVisible": 1,
+      "ins": 1,
+      "del": 1,
+      "ghosts": 0,
+      "oldGhosts": 0,
+      "attrNotes": 0,
+      "childModified": 0,
+      "childGhosts": 0,
+      "added": 0,
+      "modified": 1,
+      "moved": 0,
+      "statusCounts": {
+        "unchanged": 1,
+        "added": 0,
+        "modified": 1,
+        "moved": 0
+      },
+      "liveButtons": [],
+      "ghostButtons": [],
+      "liveTextSample": "安装排查\n\n正文内容保持不变。"
+    },
+    "collapsed": {
+      "exists": true,
+      "rootClass": "G5Nw3G_markdown",
+      "staticText": "安装排查",
+      "hiddenCount": 1,
+      "hiddenVisible": 0,
+      "ins": 1,
+      "del": 1,
+      "ghosts": 0,
+      "oldGhosts": 0,
+      "attrNotes": 0,
+      "childModified": 0,
+      "childGhosts": 0,
+      "added": 0,
+      "modified": 1,
+      "moved": 0,
+      "statusCounts": {
+        "unchanged": 1,
+        "added": 0,
+        "modified": 1,
+        "moved": 0
+      },
+      "liveButtons": [],
+      "ghostButtons": [],
+      "liveTextSample": "安装排查"
+    }
+  },
+  "copyTest": {
+    "overrideOk": true,
+    "writes": [],
+    "liveBefore": null,
+    "liveAfter": null,
+    "ghostBefore": null,
+    "ghostAfter": null
+  },
+  "afterClose": {
+    "closed": true,
+    "livePanel": false,
+    "bodyLen": 3795,
+    "skillStill": true
+  },
+  "unmountErrors": [],
+  "consoleErrors": []
+}
