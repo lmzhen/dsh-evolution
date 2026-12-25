@@ -50,7 +50,7 @@ dsh plugin --profile <profile> --dump-config
 
 ### 2.2 发布之后
 
-npm `latest` 当前仍是 **0.77.0**（DSH `0.3.0-rc.4` 用户固定 `0.77.0`）；**0.79.0（DSH `0.3.0-rc.5`，新增模型白名单模式）已发布到 npm `next`**：rc5 用户在目标 profile 安装 `@lmzhen/dsh-evolution-all@0.78.0` 或 `@lmzhen/dsh-evolution-host@0.78.0`（或 `@next`），重启宿主；不要把 rc5 的 `@latest` 安装当作 0.78.0（latest 仍是 rc.4 线）。0.78.0 已在全新 registry home 完成 all/host 无豁免安装（12/8 行）、空 Vault 首开技能库、clean Vault 29/29 真机验收与 host 启动验证；详见 release-runbook 0.78.0 节与 `audits/0.78.0/RELEASE-EVIDENCE.md`。
+npm `latest` 当前仍是 **0.77.0**（DSH `0.3.0-rc.4` 用户固定 `0.77.0`）；**0.79.0（DSH `0.3.0-rc.5`，新增模型白名单模式）已发布到 npm `next`**（2026-12-26；GitHub Actions run 51827905048，三包 `next=0.79.0`，registry fresh 验收见 `audits/0.79.0/RELEASE-EVIDENCE.md`）：rc5 用户在目标 profile 安装 `@lmzhen/dsh-evolution-all@0.78.0` 或 `@lmzhen/dsh-evolution-host@0.78.0`（或 `@next`），重启宿主；不要把 rc5 的 `@latest` 安装当作 0.78.0（latest 仍是 rc.4 线）。0.78.0 已在全新 registry home 完成 all/host 无豁免安装（12/8 行）、空 Vault 首开技能库、clean Vault 29/29 真机验收与 host 启动验证；详见 release-runbook 0.78.0 节与 `audits/0.78.0/RELEASE-EVIDENCE.md`。
 
 ### 2.3 从旧 1.0 home 迁移到 E2 Vault
 

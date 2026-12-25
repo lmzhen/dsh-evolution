@@ -1,5 +1,18 @@
 # 发布 Runbook
 
+## 0.79.0 正式发布结果
+
+**0.79.0 已发布并完成发布后验收（2026-12-26）**。GitHub Actions run [51827905048](https://github.com/lmzhen/dsh-evolution/actions/runs/51827905048) 整体 `success`：build job `160229690042`（freeze/assets、rc5 upstream、overlay、单元测试、G01–G08）、publish job `160231597497`（`npm-publish` 环境批准，OIDC trusted publishing）。
+
+- 范围与平台线：实现 v31「模型白名单模式」（`review.modelWhitelistMode` / `review.modelWhitelist`；写门、投递门、治理门、curator/condense skip、设置页子节、Curator/Review 降级）；三包 `0.79.0`，平台线保持 DSH `0.3.0-rc.5`，`npmTag: next`；`latest` 保持 0.77.0，`v0.78.0` tag 未移动。
+- 发布提交：`07b3f815cf097db5af8f5dec50a6fa3325b0f65a`（`evolution-1.0`）；annotated tag `v0.79.0`（tag object `b3e1b065254887a32eb810ccb4dd3ab8528e0c94`），发布成功后未移动；post-tag 仅文档/证据回填（本记录与 `audits/0.79.0/`）。
+- 独立复核（只读子智能体）：架构/协议 P0=0（确认白名单开启时未发现 memory/skill_manage 写入绕过、两门 fail-closed、off/legacy 旧路径、TOCTOU/notice 归属）；产品/UI P0×1（开启且名单非空时「恢复默认」第二次 unset 复用旧 revision 必被栅栏拒绝且误报成功）→ 修复（第二次写入不传旧 revision；失败单独报错），并修收起/取消 dirty 确认、`modeOn=null` 修复入口、写工具拒绝边界说明、`feedbackDegraded`、刷新失败提示、readError 优先与 review 降级带 whitelist、notice 过滤统一为 `isReviewNotice`、pipeline TTL sweep。未修项与边界见 `audits/0.79.0/RELEASE-EVIDENCE.md` §5。
+- 候选最终验证：全量 **637 tests / 636 pass / 1 skipped / 0 fail**（skip 为未设 `DSH_EVOLUTION_PLATFORM_SOURCE` 的 WP0 anchor；CI 设置）；G01–G08 **8/8 PASS**（G07 25/25 killed；G06 259/95/0）；freeze 130/130、assets exit 0。
+- **公共 npm**：三包 `0.79.0` 在 `next`、带 provenance/attestations；`latest` 仍 `0.77.0`；CI `evolution-dist` artifact 与 registry `npm pack` 逐字节一致 **3/3**（runtime 870,497 B / all 5,345 B / host 4,194 B）。
+- **真实宿主真机（候选 tarball）**：全新 `home-079-all4`（本地代理 4882、fresh store）安装 all；隔离 rc5 宿主 3166/3167/3168 + headless Chrome 1440×1100：设置→能力进化→会话回顾→白名单子节可操作，读取真实模型目录（DeepSeek 2 模型），勾选 `deepseek-official/deepseek-v4-pro` 保存并开启，`review.view` 返回 `state:on`、名单 1；真实 DeepSeek key：`curator.run` 在名单 `[v4-pro]` 时 `llm.status=ran`（真实调用成功），名单 `[flash]` 时 `llm.status=skipped` / `code=MODEL_WHITELIST` / `reason=not-allowed` / `route=deepseek-official/deepseek-v4-pro`，确定性流程照常。证据：`audits/0.79.0/evidence/`。
+- **registry fresh 验收**：全新 `home-pub-079-all` + fresh pnpm store，`dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.79.0 --save-exact` exit 0（profile 仅 all；runtime+all 0.79.0）；隔离 rc5 宿主 3170 启动，`review.view.whitelist` 为 `state:off,count:0,modeOn:false,readError:false`，模型目录 2 项（`deepseek-flash`、`deepseek-v4-pro`）。证据：`evidence/registry-fresh-*`。
+- **未逐项真机验证的边界**：真实模型发出 `memory`/`skill_manage` 调用时的写门放行/拒绝、aux 自动复核真实模型路径、readError/degraded 的真实配置注入、390/暗色/多语截图、host 形态 registry fresh、桌面端；写门/投递/治理门由单测+集成测试覆盖。完整记录：[0.79.0 发布证据](../../audits/0.79.0/RELEASE-EVIDENCE.md)。
+
 ## 0.78.0 正式发布结果
 
 **0.78.0 已发布并完成发布后验收（2026-12-25）**。GitHub Actions run [51708157351](https://github.com/lmzhen/dsh-evolution/actions/runs/51708157351) 整体 `success`：build job `159845563587`（freeze/assets、rc.5 upstream、overlay、build-lib、pack、626 tests/626 pass/0 skip、G01–G08 8/8）；`npm-publish` environment（id `20016144300`，deployment `8834693462`）按用户“发新版本升级适配 rc5”指令批准后，OIDC trusted publishing 发布 runtime→all→host 成功（publish job `159846852933`）。
