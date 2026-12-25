@@ -10,6 +10,8 @@ import { errorsRows } from './catalog/errors.ts'
 import { overrideRows } from './catalog/overrides.ts'
 import { readingRows } from './catalog/reading.ts'
 import { changesRows } from './catalog/changes.ts'
+import { whitelistRows } from './catalog/whitelist.ts'
+import { whitelistUiRows } from './catalog/whitelist-ui.ts'
 import { LOCALES, isLang, normalizeLang, type Lang, type Localized, type MessageParams } from './rows.ts'
 
 export { LOCALES, isLang, normalizeLang }
@@ -23,6 +25,8 @@ export const CATALOG = {
   ...readingRows,
   ...changesRows,
   ...overrideRows,
+  ...whitelistRows,
+  ...whitelistUiRows,
 } as const
 
 export type MessageKey = keyof typeof CATALOG

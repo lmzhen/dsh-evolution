@@ -2,6 +2,9 @@
 import { REVIEW_RESULT_SUMMARY, reviewNoticeAllowed, type DeliveryPlan } from './model.ts'
 import type { ReviewService } from './service.ts'
 import type { ReviewPorts } from './executor.ts'
+import type { ModelRoute } from '../../shared/model-whitelist.ts'
+import { routeKey } from '../../shared/model-whitelist.ts'
+import { whitelistFailureReason, type WhitelistSnapshot } from '../model-whitelist/snapshot.ts'
 
 interface ReviewAgentLike {
   model?: { current?: () => { provider?: string; model?: string } | undefined }
@@ -18,15 +21,41 @@ export async function deliverAuxReview(input: {
   readonly messages: unknown[]
   readonly get: (service: string) => unknown
   readonly diagnostics: (code: string, detail: string) => void
-  readonly createPorts?: (llm: unknown, agent: unknown, tools?: unknown) => ReviewPorts | undefined
+  readonly createPorts?: (llm: unknown, agent: unknown, tools?: unknown, selection?: { readonly provider: string; readonly model: string }) => ReviewPorts | undefined
   readonly signal?: AbortSignal
+  readonly model?: ModelRoute | undefined
+  readonly readWhitelist?: () => WhitelistSnapshot
 }): Promise<void> {
   const { review, plan, sessionId, turn } = input
   const aborted = (): boolean => input.signal?.aborted === true
   if (aborted()) return
   const agents = input.get('agents') as ReviewAgentsLike | undefined
   const agent = agents?.get?.(sessionId)
-  const ports = input.createPorts?.(input.get('llm'), agent, input.get('tools'))
+  const snapshot = input.readWhitelist?.()
+  let reviewMode: 'aux' | 'inject' = 'aux'
+  if (snapshot !== undefined) {
+    const skipAux = (reason: string): void => {
+      input.diagnostics('review.model-whitelist-skip', JSON.stringify({ reason, roundModels: '', whitelist: String(snapshot.count), disallowed: '' }))
+      review.ackDelivery(sessionId, plan, false)
+    }
+    if (snapshot.readError) { skipAux('read-error'); return }
+    if (snapshot.state !== 'off') {
+      try {
+        const settings = review.settings()
+        reviewMode = settings.reviewMode
+        if (!settings.reviewEnabled) { skipAux('review-disabled'); return }
+      } catch { skipAux(whitelistFailureReason(snapshot, true)); return }
+      if (reviewMode === 'inject') { skipAux('requires-aux'); return }
+      if (snapshot.state === 'on-empty') { skipAux('empty-list'); return }
+      if (snapshot.state === 'on-invalid') { skipAux('config-invalid'); return }
+      if (input.model === undefined) { skipAux('no-pinned'); return }
+      if (!snapshot.models.some((route) => routeKey(route) === routeKey(input.model!))) {
+        input.diagnostics('review.model-whitelist-skip', JSON.stringify({ reason: 'not-allowed', roundModels: String(plan.trigger ?? ''), whitelist: String(snapshot.count), disallowed: `${input.model.provider}/${input.model.model}` }))
+        review.ackDelivery(sessionId, plan, false); return
+      }
+    }
+  }
+  const ports = input.createPorts?.(input.get('llm'), agent, input.get('tools'), input.model)
   if (ports === undefined) {
     input.diagnostics('aux-review-unavailable', 'NEEDS_LIVE_SESSION: platform parent boundary/model/tool ports are not mounted')
     review.ackDelivery(sessionId, plan, false)
@@ -39,6 +68,7 @@ export async function deliverAuxReview(input: {
     kind: plan.kind,
     boundary: { sessionId, boundarySeq: 0, turn, messages: input.messages, toolAllow: (ports.toolsCatalog ?? []).map((tool) => tool.name).filter((name) => allow.has(name)) },
     ports,
+    modelRoute: input.model,
     ...(input.signal === undefined ? {} : { signal: input.signal }),
   }).catch((error: unknown) => {
     review.ackDelivery(sessionId, plan, false)

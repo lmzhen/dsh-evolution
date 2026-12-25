@@ -15,6 +15,7 @@ import type { HomeKernel } from '../kernel/home.ts'
 import type { HomePaths } from '../shared/paths.ts'
 import type { RunStore } from '../jobs/types.ts'
 import { isEvolutionError } from '../shared/errors.ts'
+import { readWhitelist, type WhitelistReader, type WhitelistSnapshot } from '../domain/model-whitelist/snapshot.ts'
 
 /** Public Cordis Context surface used by rows (no Cordis import; see module doc). */
 export interface RowContext {
@@ -22,6 +23,7 @@ export interface RowContext {
   provide(name: string, value: unknown): unknown
   effect?(execute: () => (() => void) | void): unknown
   inject?(deps: string[], callback: (scope: RowContext) => void): unknown
+  on?(name: string, listener: (...args: never[]) => unknown, options?: unknown): unknown
 }
 
 /** Service provided by the runtime row as `evolution`. */
@@ -66,6 +68,20 @@ export function runtimeOf(ctx: RowContext): RuntimeHost {
 /** Optional-service read: a missing/throwing Cordis seat counts as absent, never as a fatal row error. */
 export function safeGet(ctx: RowContext): (name: string) => unknown {
   return (key: string): unknown => { try { return ctx.get(key) } catch { return undefined } }
+}
+
+/** Single whitelist reader factory: wrap the already-built ConfigPort (never liveConfigPort(config)); active probe is lazy. */
+export function createWhitelistReader(ctx: RowContext, port: ConfigPort): WhitelistReader {
+  const get = safeGet(ctx)
+  return {
+    get: <T>(key: string): T => port.get<T>(key),
+    isReviewActive: () => get('evolutionReview') !== undefined,
+  }
+}
+
+/** Read the whitelist snapshot through the single factory (rows entry points). */
+export function readWhitelistFrom(ctx: RowContext, port: ConfigPort): WhitelistSnapshot {
+  return readWhitelist(createWhitelistReader(ctx, port))
 }
 
 /** Review-channel predicate: the review row's live mark when mounted, else the legacy `review:` actor convention. */

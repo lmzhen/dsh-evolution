@@ -120,6 +120,7 @@ export const extraCss = String.raw`
 .evo-stat-top { flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .evo-stat.is-stacked .evo-k { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .evo-stat .evo-v { flex: 0 0 auto; }
+.evo-stat .evo-v.evo-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; word-break: break-word; text-align: right; }
 @media (max-width: 640px) {
   .evo-table-wrap > table { min-width: 680px; }
   .evo-table-wrap > table.evo-params-table { min-width: 960px; }
@@ -138,6 +139,20 @@ export const extraCss = String.raw`
 .evo-notice.warn { border-color: var(--evo-warn-line); background: var(--evo-notice-warn-bg); color: var(--evo-notice-warn-ink); }
 .evo-notice.danger { border-color: var(--evo-danger-line); background: var(--evo-notice-danger-bg); color: var(--evo-notice-danger-ink); }
 .evo-notice.ok { border-color: var(--evo-accent-line); background: var(--evo-notice-ok-bg); color: var(--evo-notice-ok-ink); }
+.evo-notice.info { border-color: var(--evo-line); background: var(--evo-surface); color: var(--evo-ink); }
+.evo-skip-line { margin: 0 0 8px; font-size: var(--evo-fs-13); line-height: 1.5; color: var(--evo-ink); overflow-wrap: anywhere; }
+.evo-wl-section { padding: 12px 0 4px; border-top: .5px solid var(--evo-line-soft); display: flex; flex-direction: column; gap: 10px; }
+.evo-wl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.evo-wl-head > div:first-child { flex: 1 1 220px; min-width: 0; }
+.evo-wl-head .evo-field-help { margin-bottom: 0; }
+.evo-wl-section .evo-notice { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.evo-wl-section .evo-notice p { margin: 0; flex: 1 1 180px; }
+.evo-wl-panel { border: .5px solid var(--evo-line); background: var(--evo-hover); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.evo-wl-models { display: flex; flex-direction: column; gap: 2px; }
+.evo-wl-option { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: var(--evo-fs-12-5); color: var(--evo-ink); cursor: pointer; overflow-wrap: anywhere; }
+.evo-wl-option:hover { background: var(--evo-surface); }
+.evo-wl-option input { width: 15px; height: 15px; margin: 0; accent-color: var(--evo-accent-solid); flex: none; }
+.evo-wl-option .evo-meta { margin-left: auto; flex: none; }
 .evo-notice strong { font-weight: 650; }
 /* help popover (portal to body) */
 .evo-popover { font-family: var(--evo-font); font-size: var(--evo-fs-14); line-height: 1.55; color: var(--evo-ink); }

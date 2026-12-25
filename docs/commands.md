@@ -68,6 +68,10 @@
 
 `/skill-domain` 已按 DCR-12 退役，不再注册；`skill-search.mode` 仅保留检索开关，domain-map/发现域没有运行时消费者。
 
+## 模型白名单（0.79.0）
+
+白名单开启后，`curator run|report` 若负责挑选/改写的模型不在名单内，输出为：跳过原因（含是否可加入白名单）一行，加上确定性规则计数一行（“不靠模型的规则已照常运行（过期 …、归档 …、待批 …、合并 …、失败 …）。”）；报告里 `llm.status=skipped`、`llm.code=MODEL_WHITELIST`、`reason` 与 `route` 可查。`condense` 同样跳过改写并给出原因。`/evolution review` 与自动复核在名单外/未知路由/读取或配置失败时不调用模型。开关与名单在设置页「能力进化」→「会话回顾」卡底部的「白名单模式」子节配置；关闭后旧命令行为不变。
+
 ## 两条 exact 路由
 
 平台 `connection.fetch` 只接受 exact route。1.0 注册且只注册两条，均为 `POST`：

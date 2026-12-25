@@ -19,12 +19,14 @@ export interface SettingsCardProps {
   readonly onDraft: (field: ParamField, value: string) => void
   readonly onSave: (field: ParamField, value: string | boolean) => void
   readonly onReset: (field: ParamField) => void
+  readonly extra?: ReactNode
 }
 export function SettingsCard(props: SettingsCardProps): ReactNode {
   const { card, open, t } = props
   const snapshot = useConfigForm(card.row)
   const bodyId = useId().replace(/:/g, '')
-  const count = t('{n} 项', { n: card.fields.length })
+  const visibleFields = card.fields.filter((field) => field.key !== 'modelWhitelistMode' && field.key !== 'modelWhitelist')
+  const count = t('{n} 项', { n: visibleFields.length })
   const loading = snapshot === undefined || (snapshot.status === 'loading' && snapshot.value === undefined && snapshot.base === undefined)
   const unavailable = snapshot?.status === 'unavailable'
   const readonly = snapshot?.writable === false
@@ -44,7 +46,7 @@ export function SettingsCard(props: SettingsCardProps): ReactNode {
           {unavailable ? <p className="evo-notice-inline" role="status">{t('这个功能没有启动（对应的插件没有安装），暂时无法查看或修改这些设置。')}</p> : null}
           {snapshot === undefined && !loading ? <p className="evo-notice-inline" role="status">{t('设置服务尚未就绪或不可读，暂时无法查看或修改这些设置。')}</p> : null}
           {readonly ? <p className="evo-notice-inline" role="status">{t('当前设置为只读，暂时不能修改。')}</p> : null}
-          {snapshot !== undefined && !unavailable ? card.fields.map((field) => (
+          {snapshot !== undefined && !unavailable ? visibleFields.map((field) => (
             <SettingsField
               key={field.key}
               card={card}
@@ -61,6 +63,7 @@ export function SettingsCard(props: SettingsCardProps): ReactNode {
               onReset={() => { props.onActivity(); props.onReset(field) }}
             />
           )) : null}
+          {props.extra}
           <p className="evo-compat-note">
             <b>{t('兼容旧版设置')}</b> · {t('旧命名空间')} {card.oldNamespaces.map((ns, i) => <span key={ns}>{i > 0 ? ' / ' : ''}<code>{ns}</code></span>)}
           </p>

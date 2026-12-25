@@ -22,6 +22,7 @@ class FakeCtx {
     return this.provided.get(name)
   }
   provide(name: string, value: unknown): void { this.provided.set(name, value) }
+  on(_name: string, _listener: unknown, _options?: unknown): () => void { return () => {} }
   effect(execute: () => (() => void) | void): void {
     const dispose = execute()
     if (typeof dispose === 'function') this.disposers.push(dispose)

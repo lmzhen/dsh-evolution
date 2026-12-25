@@ -31,6 +31,8 @@ import {
 } from './model.ts'
 import { REVIEW_PROMPTS, reviewPrompt, type ReviewKind } from '../../shared/review-prompts.ts'
 import { runWithEditRound } from '../skills/edit-round.ts'
+import { runWithReviewModel } from './context.ts'
+import { UNKNOWN } from '../../shared/model-whitelist.ts'
 import type { ReviewViewPayload } from '../../shared/contract.ts'
 import { buildRunReport, isCompletedRun, reviewStateKey, runEventPayload, warningsOf, type ReviewRunReport } from './report.ts'
 
@@ -134,6 +136,8 @@ export interface ReviewRunInput {
   maxRounds?: number
   maxToolCalls?: number
   deadlineAt?: number
+  /** Pinned route for this aux run; absent legacy/off runs attribute UNKNOWN to the ALS. */
+  modelRoute?: import('../../shared/model-whitelist.ts').ModelRoute | undefined
 }
 
 export interface ReviewRunSuccess {
@@ -562,10 +566,10 @@ export class ReviewService {
     const runId = claim.runId
     const startedAt = this.#now()
     const boundary = input.boundary
-    const execution = await runWithEditRound(
+    const execution = await runWithReviewModel(input.modelRoute ?? UNKNOWN, () => runWithEditRound(
       { kind: 'run', source: 'review-aux', runId },
       () => this.#executeAux(input, boundary, ports, kind, deadlineAt, timeoutMs, maxRounds, maxToolCalls),
-    )
+    ))
     if (input.signal?.aborted === true) { await this.#host.home.run.finish(runId, owner, 'cancelled', { status: execution.status, kind, sessionId: input.sessionId }); if (trigger === 'completion') { this.#debt.rollbackCompletion(input.sessionId); await this.#clearCompletionLatch(input.sessionId) }; return { ok: false, status: 'aborted', code: 'REVIEW_ABORTED', detail: 'review cancelled by lifecycle signal' } }
     return this.#withStateLock(input.sessionId, () => this.#persistRunOutcome(input, { runId, owner, kind, trigger, startedAt, execution }))
   }

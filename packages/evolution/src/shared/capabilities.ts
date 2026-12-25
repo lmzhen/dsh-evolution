@@ -12,7 +12,7 @@ export const ROWS = [
   { id: 'skill-authoring', install: ['all'], tools: ['skill_manage'] },
   { id: 'skill-search', install: ['all'], config: { searchEnabled: true }, tools: ['skill_search'] },
   { id: 'skill-health', install: ['all'], disabled: true },
-  { id: 'review', install: ['all', 'host'], config: { sessionScoped: true, reviewMode: 'aux', reviewEnabled: true, analyzers: { threat: { enabled: true }, feedback: { enabled: true }, learningGraph: { enabled: true }, replay: { enabled: true } }, activity: { enabled: true } } },
+  { id: 'review', install: ['all', 'host'], config: { sessionScoped: true, reviewMode: 'aux', reviewEnabled: true, modelWhitelistMode: false, analyzers: { threat: { enabled: true }, feedback: { enabled: true }, learningGraph: { enabled: true }, replay: { enabled: true } }, activity: { enabled: true } } },
   { id: 'evolution-approval', install: ['all', 'host'], config: { enabled: false, stageForeground: true } },
   { id: 'curator', install: ['all', 'host'], config: { enabled: true } },
   { id: 'merge', install: ['all', 'host'] },

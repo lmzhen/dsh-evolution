@@ -42,10 +42,10 @@ function parentText(message: unknown): string {
   return parts.join('')
 }
 
-export function createReviewPorts(llm: unknown, agent: unknown, toolsService?: unknown): ReviewPortsLike | undefined {
+export function createReviewPorts(llm: unknown, agent: unknown, toolsService?: unknown, selection?: { readonly provider: string; readonly model: string }): ReviewPortsLike | undefined {
   const service = streamOf(llm)
   if (service === undefined || typeof agent !== 'object' || agent === null) return undefined
-  const modelSelection = (agent as { model?: AgentModelLike }).model?.current?.()
+  const modelSelection = selection ?? (agent as { model?: AgentModelLike }).model?.current?.()
   const provider = typeof modelSelection?.provider === 'string' ? modelSelection.provider : ''
   const model = typeof modelSelection?.model === 'string' ? modelSelection.model : ''
   if (provider === '' || model === '') return undefined

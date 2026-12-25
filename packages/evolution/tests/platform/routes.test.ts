@@ -55,6 +55,7 @@ class FakeCtx {
     return this.services.get(name)
   }
   provide(name: string, value: unknown): void { this.provided.set(name, value) }
+  on(_name: string, _listener: unknown, _options?: unknown): () => void { return () => {} }
   inject(deps: string[], callback: (scope: FakeCtx) => void): void { if (deps.every((name) => this.get(name) !== undefined)) callback(this) }
   effect(execute: () => unknown): void {
     const before = this.disposers.length

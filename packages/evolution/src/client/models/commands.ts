@@ -40,6 +40,7 @@ export const curatorRunDef: CommandDef<{ readonly mode?: string }, MutationAck> 
       return { status: 'neutral', noticeTone: 'info', noticeKey: key, invalidate: null }
     }
     if (r.failed.length > 0) return { status: 'partial', noticeTone: 'error', noticeKey: '本次整理部分完成，有技能没有处理成功；详情见结果。', invalidate: 'all-data' }
+    if (r.llm?.status === 'skipped') return { status: 'ok', noticeTone: 'info', noticeKey: '已跳过模型步骤（白名单）', invalidate: 'all-data' }
     return { status: 'ok', noticeTone: 'ok', noticeKey: '本次整理已完成。', invalidate: 'all-data' }
   },
 })

@@ -29,6 +29,8 @@ export function ReviewPage(props: ViewProps): ReactNode {
   if (review.snapshot.data === undefined && review.snapshot.status === 'failed' && review.snapshot.failure !== undefined) return <PageFrame {...frame}><FailureBlock failure={review.snapshot.failure} onRetry={refresh} /></PageFrame>
   if (review.snapshot.data === undefined) return <PageFrame {...frame}><LoadingBlock /></PageFrame>
   const model = normalizeReview(review.snapshot.data)
+  const lastRunDegraded = review.snapshot.data.view.lastRunDegraded === true
+  const feedbackDegraded = review.snapshot.data.feedbackDegraded === true
   const skillRows = skills.snapshot.data?.skills
   const findings = model.findings.map((f) => plainReviewFinding(f, model.findings, skillRows, t))
   const quality = qualityFindingModels(model, skillRows, t)
@@ -36,9 +38,15 @@ export function ReviewPage(props: ViewProps): ReactNode {
   const warnings = plainReviewWarnings(model.warnings, t)
   const headNote = model.enabled ? t('自动复核已开启') : t('自动复核已停用')
   const actions = <Button type="button" loading={review.snapshot.refreshing || skills.snapshot.refreshing} onClick={refresh}>{t('common.refresh')}</Button>
+  if (review.snapshot.data.view.whitelist?.readError === true) {
+    return <PageFrame {...frame} actions={actions}><div className="evo-notice danger" role="alert">{t('无法读取模型白名单配置：自动复核不会运行，模型通过插件工具写入也会被拒绝。请重试。')}</div></PageFrame>
+  }
+  if (review.snapshot.data.view.degraded === true) {
+    return <PageFrame {...frame} actions={actions}><div className="evo-notice danger" role="alert">{t('无法读取复核状态，暂时无法显示复核结果。')}</div></PageFrame>
+  }
   const stats: StatItem[] = [
     { key: 'findings', label: t('复核发现'), value: String(model.findings.length), tone: model.findings.length > 0 ? 'warn' : 'muted' },
-    { key: 'feedback', label: t('反馈'), value: String(model.feedback.length), tone: model.feedback.length > 0 ? 'default' : 'muted' },
+    { key: 'feedback', label: t('反馈'), value: feedbackDegraded ? '—' : String(model.feedback.length), tone: feedbackDegraded ? 'muted' : model.feedback.length > 0 ? 'default' : 'muted' },
     { key: 'quality', label: t('质量提示'), value: String(quality.length + warnScores.length), tone: quality.length + warnScores.length > 0 ? 'warn' : 'ok' },
     { key: 'last', label: t('上次复核'), value: model.lastRunAt === undefined ? '—' : formatDateTime(model.lastRunAt), tone: 'default', text: true },
   ]
@@ -53,18 +61,19 @@ export function ReviewPage(props: ViewProps): ReactNode {
           <div className="evo-empty-main">
             <div className="evo-empty">
               <div className="evo-empty-glyph" aria-hidden="true"><Glyph kind="check" /></div>
-              <h3>{model.lastRunPresent ? t('这次复核没有需要关注的问题。') : t('还没有复核记录。')}</h3>
-              <p>{model.lastRunPresent ? t('需要留意的发现会列在这里；可以继续查看下方的反馈、质量提示与提示。') : t('输入 /evolution review 可以立即复核；不操作时，复核会在对话空闲时自动运行。')}</p>
+              <h3>{lastRunDegraded ? t('上次复核结果读取失败，暂时无法显示。') : model.lastRunPresent ? t('这次复核没有需要关注的问题。') : t('还没有复核记录。')}</h3>
+              {lastRunDegraded ? null : <p>{model.lastRunPresent ? t('需要留意的发现会列在这里；可以继续查看下方的反馈、质量提示与提示。') : t('输入 /evolution review 可以立即复核；不操作时，复核会在对话空闲时自动运行。')}</p>}
             </div>
           </div>
         ) : (
           <div className="evo-finding-list">
+            {lastRunDegraded ? <div className="evo-notice warn" role="status">{t('上次复核结果读取失败，暂时无法显示。')}</div> : null}
             {findings.map((finding, index) => <FindingRow key={index} finding={finding} onAction={() => { if (finding.action?.kind === 'skill') props.openSkill(finding.action.name); else if (finding.action?.kind === 'health') props.openView('health', { focusHeading: true }) }} t={t} />)}
           </div>
         )}
         <div className="evo-flat-section">
           <h3>{t('反馈')}</h3>
-          {model.feedback.length === 0 ? <p>{t('还没有反馈记录。')}</p> : (
+          {model.feedback.length === 0 ? <p>{feedbackDegraded ? t('反馈读取失败，暂时无法显示。') : t('还没有反馈记录。')}</p> : (
             <div className="evo-entry-list">{model.feedback.map((fb) => {
               const target = fb.target.replace(/^skill:/, '')
               return (

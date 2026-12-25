@@ -65,8 +65,8 @@ test('i18n: every Chinese t() literal in the new client has a catalog row; place
   assert.deepEqual(hanOutsideJa.slice(0, 10), [])
 })
 
-test('i18n: param copy has 44 fields + groups/units/values in 8 languages', () => {
-  const fields = Object.keys(PARAM_COPY.fields); assert.equal(fields.length, 44)
+test('i18n: param copy has 46 fields + groups/units/values in 8 languages', () => {
+  const fields = Object.keys(PARAM_COPY.fields); assert.equal(fields.length, 46)
   for (const key of fields) for (const lang of LOCALES) { const row = PARAM_COPY.fields[key]!; assert.ok(row.label[lang]!.trim() !== '', `${key}/label/${lang}`); assert.ok(row.hint[lang]!.trim() !== '', `${key}/hint/${lang}`) }
   for (const group of Object.keys(PARAM_COPY.groups)) for (const lang of LOCALES) assert.ok(PARAM_COPY.groups[group]![lang]!.trim() !== '')
   for (const unit of Object.keys(PARAM_COPY.units)) for (const lang of LOCALES) assert.ok(PARAM_COPY.units[unit]![lang]!.trim() !== '')

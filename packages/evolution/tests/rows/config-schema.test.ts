@@ -131,6 +131,7 @@ const E3_DEFAULTS: Record<RowId, Record<string, unknown>> = {
   review: {
     reviewSkillInterval: 10, reviewMemoryInterval: 10, skillReviewTrigger: 'cadence', skillReviewCompletionMinToolCalls: 20,
     reviewEnabled: true, reviewMode: 'aux', reviewWakeInject: true, reviewNotice: 'errors',
+    modelWhitelistMode: false, modelWhitelist: [],
   },
   memory: { memoryChars: 2_200, userChars: 1_375, memoryTokens: 800, userTokens: 500, addDatePrefix: false, maxConsolidationFailures: 3, entryPreviewChars: 200 },
 }
@@ -153,7 +154,7 @@ test('7 rows export Config schemas and keep the Cordis row exports', () => {
   assert.equal(skillAuthoringRow.name, 'evolution-skill-authoring')
 })
 
-test('volatileForm projection exposes exactly the 44 E3 fields across the 7 namespaces', () => {
+test('volatileForm projection exposes exactly the 46 E3 fields across the 7 namespaces', () => {
   const seen: string[] = []
   let total = 0
   for (const card of PARAM_CARDS) {
@@ -185,8 +186,8 @@ test('volatileForm projection exposes exactly the 44 E3 fields across the 7 name
     assert.equal(typeof json.refs, 'object')
     assert.equal(JSON.stringify(json).includes('"volatile":true'), false, `${rowId}: form JSON must not carry volatile markers`)
   }
-  assert.equal(total, 44)
-  assert.equal(new Set(seen).size, 44)
+  assert.equal(total, 46)
+  assert.equal(new Set(seen).size, 46)
   assert.deepEqual([...seen].sort(), PARAM_CARDS.flatMap(card => card.fields).map((field) => field.id).sort())
   assert.deepEqual(E3_DEFAULTS['evolution-approval'] && Object.keys(E3_DEFAULTS['evolution-approval']), ['enabled', 'pendingTtlMs', 'approvalConfirm'])
 })
@@ -198,7 +199,7 @@ test('E3 schema defaults equal the domain reader defaults', () => {
     for (const field of card.fields) {
       const node = schema.dict[field.key]
       assert.equal(node.meta.volatile, true, `${field.id}: must be volatile`)
-      assert.equal(node.meta.default, E3_DEFAULTS[rowId][field.key], `${field.id}: schema default`)
+      assert.deepEqual(node.meta.default, E3_DEFAULTS[rowId][field.key], `${field.id}: schema default`)
     }
   }
   // approval + merge + maintenance: defaults live in write-shared / merge config / maintenance settings.
@@ -315,7 +316,7 @@ test('shipped bundle-patch configs resolve through each row schema (all and host
       }
       const resolved = plain(SCHEMAS[rowId](raw))
       for (const field of PARAM_CARDS.find((card) => card.row === rowId)!.fields) {
-        assert.equal(resolved[field.key], E3_DEFAULTS[rowId][field.key], `${rowId} (${form}) ${field.key} default/shipped value`)
+        assert.deepEqual(resolved[field.key], E3_DEFAULTS[rowId][field.key], `${rowId} (${form}) ${field.key} default/shipped value`)
       }
       if (rowId === 'memory') {
         assert.deepEqual(resolved.files, { enabled: true })
@@ -460,7 +461,7 @@ test('settings-page projection reads plain E3 values; overrides are user-layer p
         assert.equal(effectiveValue(snapshot, field), undefined)
       } else {
         assert.equal(Object.hasOwn(value, field.key), true, `${field.id}: default present in value`)
-        assert.equal(effectiveValue(snapshot, field), expected, `${field.id}: effectiveValue`)
+        assert.deepEqual(effectiveValue(snapshot, field), expected, `${field.id}: effectiveValue`)
       }
       assert.equal(isOverridden(snapshot, field), false)
     }

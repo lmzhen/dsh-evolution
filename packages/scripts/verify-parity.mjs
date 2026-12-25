@@ -658,8 +658,8 @@ async function main() {
         const rowToOld = new Map(cardPairs.map((c) => [c.row, [...c.old].sort().join(',')]))
         const e3Count = (paramsText.match(/\n\s*f\('/g) ?? []).length
         const bad = Object.entries(WANT_CARD_OLD).filter(([row, old]) => rowToOld.get(row) !== [...old].sort().join(','))
-        if (cardPairs.length !== 7 || bad.length > 0 || e3Count !== 44) add('PARITY_CARD', cardBase.id, `PARAM_CARDS must be 7 row cards mapping the 8 old namespaces → target rows ${JSON.stringify(WANT_CARD_OLD)} with 44 E3 fields; got ${cardPairs.length} cards, e3=${e3Count}, bad=${bad.map(([r]) => `${r}:${String(rowToOld.get(r))}`).join(' ') || 'none'}`)
-        else item(cardBase, 'implemented', `PARAM_CARDS: 7 row cards (${cardPairs.map((c) => c.row).join(', ')}) carry the 8 old namespaces → 7 target rows + 44 E3 fields metadata`)
+        if (cardPairs.length !== 7 || bad.length > 0 || e3Count !== 46) add('PARITY_CARD', cardBase.id, `PARAM_CARDS must be 7 row cards mapping the 8 old namespaces → target rows ${JSON.stringify(WANT_CARD_OLD)} with 46 E3 fields; got ${cardPairs.length} cards, e3=${e3Count}, bad=${bad.map(([r]) => `${r}:${String(rowToOld.get(r))}`).join(' ') || 'none'}`)
+        else item(cardBase, 'implemented', `PARAM_CARDS: 7 row cards (${cardPairs.map((c) => c.row).join(', ')}) carry the 8 old namespaces → 7 target rows + 46 E3 fields metadata`)
       } else pending.push({ ...cardBase, reason: 'no OLD_CARDS map and no PARAM_CARDS card→oldNamespaces table yet (G4-UI)' })
       // ---- 15. workbench UI functions (C1 §F7-F12) → 1.0 view equivalents ----
       const uiText = [...texts.entries()].filter(([rel]) => (rel.startsWith('client/') || rel.startsWith('rows/')) && !rel.startsWith('client/i18n/')).map(([, t]) => t).join('\n')

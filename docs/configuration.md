@@ -100,6 +100,8 @@
 
 `review.sessionScoped`（非 E3 字段，默认 `false`；`all`/`host` 生成补丁设为 `true`）：仅当当前会话经平台公开 `tools.get(name, agent)` 能看到家族工具时才自动复核。DSH 0.3.0-rc.5 的 `chat` 预设原生过滤家族工具后，该探针自然不通过，自动复核跳过并记 `review.scoped-probe-miss`；沿用旧的“预设名 deny-list”不属于 1.0。手动 `/evolution review` 与工作台不受此开关影响。`skills.usage.sessionScoped` 使用同一探针与同一规则（记 `usage.scoped-probe-miss`）。
 
+`review.modelWhitelistMode`（开关，默认 `false`）与 `review.modelWhitelist`（模型路由数组，默认 `[]`）：模型白名单模式的 V1 设置，在设置页「能力进化」→「会话回顾」卡底部的「白名单模式」子节里通过同一 configForms 表单保存，实时生效。白名单开启后，自动 aux 复核、`curator` 模型提名、`condense` 技能改写只允许名单内路由；`memory` 与 `skill_manage` 写工具在模型路由不在名单内/未知/配置或读取失败时返回 `[PROTECTED]` 并拒绝写入。关闭时保持旧行为。名单按 provider/model 归一、去重；坏项计入 `invalidCount`，开启状态遇到坏名单按配置无效处理（fail-closed），关闭状态不拦截。详见 [features.md](features.md#模型白名单模式0790)。
+
 #### write-caps
 
 | 旧 id | 1.0 key | tier | applies |
@@ -225,9 +227,9 @@
 - `RETIRED_CONFIG` 记录已退役键：`evolution-merge.mergeModelsRoot`（vendor 合并引擎移除，由确定性预筛 + golden 取代；旧 0.69 迁移管线已按 DCR-21 删除）。
 - 现状口径（DCR-G5-2）：7 个 E3 行（`evolution-approval`、`merge`、`skill-authoring`、`curator`、`maintenance`、`review`、`memory`）在 `src/platform/config-schema.ts` 导出 Cordis `Config` schema：44 个 E3 字段 `.volatile()`（与设置页 7 卡逐项一致）+ 35 个顶层非 E3 键（含嵌套 `analyzers.*`/`activity.*`/`files.*`/`threat.*` 旧别名）；7 行前缀内代码读取键 100% 覆盖，未知键保留；其余 5 行（`runtime`/`skills`/`skill-search`/`skill-health`/`ui`）无 `Config` schema（不出现于 `settings/describe`，经 profile 行配置/`--patch` 设置）。extras 仍是元数据声明 + 部分领域的 `ConfigPort` 读取（如 `skill-search.mode`、`searchEnabled`、`mapReferenceCwd`、`threatExemptLabels`）；36 extras 未全部有消费者，未接线的 discovery 生成/卡片/裁剪字段按默认值不产生行为（G4/G5 待补）。不把“声明存在”写成“功能已生效”。
 
-## 44 个 E3 字段与 7 张设置卡
+## 46 个 E3 字段与 7 张设置卡
 
-设置页把旧 8 张命名空间卡合并为 7 张行卡（按任务分三组：write / organize / memory），共 44 个 E3 字段；每字段带 8 语 label/hint/单位/枚举/取值标签/分组，写用户层。旧卡与新行卡对应：
+设置页把旧 8 张命名空间卡合并为 7 张行卡（按任务分三组：write / organize / memory），共 46 个 E3 字段；每字段带 8 语 label/hint/单位/枚举/取值标签/分组（含 V1 白名单两字段），写用户层。旧卡与新行卡对应：
 
 | 新卡（行 id） | 旧 namespace | E3 字段 |
 |---|---|---|
@@ -236,12 +238,12 @@
 | skill-authoring | `tool-skill-manage`、`evolution-skills` | `skillContentChars`、`maxSkillFileBytes`、`maxSkillNameLength`、`maxDescriptionLength`、`descriptionStrict`、`strictCrossSource`、`citationPolicy`、`supportFileCharPolicy`、`skillWriteConfirm`、`skillWriteConfirmTimeoutSeconds`（10） |
 | curator | `evolution-curator` | `curatorIntervalHours`、`staleAfterDays`、`archiveAfterDays`、`minIdleHours`、`minIdleFailOpen`、`llmReview`、`curatorReviewMaxTokens`、`curatorReviewTimeoutMs`、`healthSoftBodyTokens`、`healthSoftBodyChars`、`healthStampDensityPerKb`、`healthChurnMinPatches`（12） |
 | maintenance | `evolution-commands` | `maintainHandoffOnSettle`（1，卡标题为“维护扫描”） |
-| review | `evolution-review` | `reviewSkillInterval`、`reviewMemoryInterval`、`skillReviewTrigger`、`skillReviewCompletionMinToolCalls`、`reviewEnabled`、`reviewMode`、`reviewWakeInject`、`reviewNotice`（8） |
+| review | `evolution-review` | `reviewSkillInterval`、`reviewMemoryInterval`、`skillReviewTrigger`、`skillReviewCompletionMinToolCalls`、`reviewEnabled`、`reviewMode`、`reviewWakeInject`、`reviewNotice`（8），以及 V1 白名单字段 `modelWhitelistMode`、`modelWhitelist`（2；设置页由独立子节渲染，不出现通用字段行） |
 | memory | `memory-files`、`tool-memory` | `memoryChars`、`userChars`、`memoryTokens`、`userTokens`、`addDatePrefix`、`maxConsolidationFailures`、`entryPreviewChars`（7） |
 
 - 唯一跨字段约束：`curator.archiveAfterDays >= curator.staleAfterDays`（设置页在保存前校验；运行时读设置时若违反会纠正为 `staleAfterDays` 并告警）。
 - 设置页另有诊断卡；旧“检索凭证（Retrieval）”卡随 vendor 合并引擎退役，不再默认提供。
-- 8 种语言：`zh`、`en`、`ja`、`es`、`fr`、`de`、`ru`、`pt`。44 字段的 label/hint 与 3 包元数据、UI 文案都有 8 语；`verify-parity` 校验 3×8 locale、UI 文案与 44 E3 文案非空。当前常见设置标签/hint 已是中文，其余语种在 8 语文案目录中维护。
+- 8 种语言：`zh`、`en`、`ja`、`es`、`fr`、`de`、`ru`、`pt`。46 字段的 label/hint 与 3 包元数据、UI 文案都有 8 语；`verify-parity` 校验 3×8 locale、UI 文案与 46 E3 文案非空。当前常见设置标签/hint 已是中文，其余语种在 8 语文案目录中维护。
 
 ## 常用设置的默认值
 
@@ -268,6 +270,7 @@
 | 复核 | `review.reviewEnabled` | true | 复核总开关；自动复核在 turnEnd 经 live agent 投递（inject 走 agent.inject，aux 走平台 model/tool 端口，缺端口 typed unavailable） |
 | 复核 | `review.reviewMode` | aux | `inject` 将复核提示注入 live 父会话并发 notice；`aux` 在 live 会话内用平台 model/tool 端口执行并按 review_done JSON 上报 |
 | 复核 | `review.reviewSkillInterval` / `reviewMemoryInterval` | 10 / 10 | 活动量间隔 |
+| 白名单 | `review.modelWhitelistMode` / `review.modelWhitelist` | false / [] | 模型白名单开关与名单；开启时自动 aux 复核/curator 模型提名/condense 只允许名单内路由，memory/skill_manage 写工具拒绝名单外/未知路由；关闭时旧行为 |
 | 复核 | `review.skillReviewTrigger` | cadence | `cadence|completion|both` |
 | 复核 | `review.skillReviewCompletionMinToolCalls` | 20 | 完成通道阈值 |
 | 复核 | `review.reviewTimeoutMs` / `reviewMaxRounds` / `reviewMaxToolCalls` | 300000 / 12 / 50 | 单次执行预算 |

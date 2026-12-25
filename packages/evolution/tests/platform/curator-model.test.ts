@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createCuratorModelPort } from '../../src/platform/curator-model.ts'
+import { createCuratorModelPort, readGovernanceRoute } from '../../src/platform/curator-model.ts'
 
-test('curator model port uses configured provider/model and collects text deltas', async () => {
+test('curator model port: available needs a live stream; complete uses the given route; legacy keeps fallback defaults', async () => {
   const seen: Array<Record<string, unknown>> = []
   const llm = {
     async *stream(options: Record<string, unknown>) {
@@ -14,11 +14,17 @@ test('curator model port uses configured provider/model and collects text deltas
   }
   const config = { get: (key: string) => key === 'curator.curatorProvider' ? 'p1' : key === 'curator.curatorModel' ? 'm1' : undefined }
   const port = createCuratorModelPort(config, llm)
-  assert.ok(port !== undefined)
-  const out = await port.complete({ prompt: 'nominate', maxTokens: 64, timeoutMs: 1_000 })
+  assert.equal(port.available(), true)
+  const out = await port.complete({ prompt: 'nominate', maxTokens: 64, timeoutMs: 1_000 }, { provider: 'explicit', model: 'route' })
   assert.equal(out.text, '{"prunings":[]}')
-  assert.equal(seen[0]?.provider, 'p1')
-  assert.equal(seen[0]?.model, 'm1')
+  assert.equal(seen[0]?.provider, 'explicit')
+  assert.equal(seen[0]?.model, 'route')
   assert.equal(seen[0]?.maxTokens, 64)
-  assert.equal(createCuratorModelPort(config, undefined), undefined)
+  await port.completeLegacy({ prompt: 'nominate', maxTokens: 64, timeoutMs: 1_000 })
+  assert.equal(seen[1]?.provider, 'p1')
+  assert.equal(seen[1]?.model, 'm1')
+  assert.equal(createCuratorModelPort(config, undefined).available(), false)
+  const empty = { get: () => undefined }
+  assert.deepEqual(readGovernanceRoute(empty), { provider: 'deepseek-official', model: 'deepseek-v4-pro' })
+  assert.deepEqual(readGovernanceRoute({ get: (key: string) => key.endsWith('Provider') ? '' : 42 }), { provider: 'deepseek-official', model: 'deepseek-v4-pro' })
 })

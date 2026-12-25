@@ -3,11 +3,14 @@ import { deliverAuxReview } from './aux-delivery.ts'
 import type { DeliveryPlan } from './model.ts'
 import type { ReviewService } from './service.ts'
 import type { ReviewPorts } from './executor.ts'
+import type { ModelRoute } from '../../shared/model-whitelist.ts'
+import type { WhitelistSnapshot } from '../model-whitelist/snapshot.ts'
 
 interface PendingAux {
   plan: DeliveryPlan
   turn: number
   messages: unknown[]
+  model?: ModelRoute | undefined
 }
 
 export function createAuxQueue(deps: {
@@ -15,9 +18,10 @@ export function createAuxQueue(deps: {
   readonly get: (service: string) => unknown
   readonly diagnostics: (code: string, detail: string) => void
   readonly signal: AbortSignal
-  readonly createPorts?: (llm: unknown, agent: unknown, tools?: unknown) => ReviewPorts | undefined
+  readonly createPorts?: (llm: unknown, agent: unknown, tools?: unknown, selection?: { readonly provider: string; readonly model: string }) => ReviewPorts | undefined
   readonly deliver?: typeof deliverAuxReview
-}): { push(sessionId: string, plan: DeliveryPlan, turn: number, messages: unknown[]): Promise<void> } {
+  readonly readWhitelist?: () => WhitelistSnapshot
+}): { push(sessionId: string, plan: DeliveryPlan, turn: number, messages: unknown[], model?: ModelRoute): Promise<void> } {
   const pending = new Map<string, PendingAux>()
   const flushing = new Set<string>()
   const deliver = deps.deliver ?? deliverAuxReview
@@ -47,7 +51,7 @@ export function createAuxQueue(deps: {
         try {
           if (deps.signal.aborted) { pending.clear(); break }
           try {
-            await deliver({ review: deps.review, plan: item.plan, sessionId, turn: item.turn, messages: item.messages, get: deps.get, diagnostics: deps.diagnostics, signal: deps.signal, ...(deps.createPorts === undefined ? {} : { createPorts: deps.createPorts }) })
+            await deliver({ review: deps.review, plan: item.plan, sessionId, turn: item.turn, messages: item.messages, get: deps.get, diagnostics: deps.diagnostics, signal: deps.signal, ...(item.model === undefined ? {} : { model: item.model }), ...(deps.readWhitelist === undefined ? {} : { readWhitelist: deps.readWhitelist }), ...(deps.createPorts === undefined ? {} : { createPorts: deps.createPorts }) })
             if (deps.signal.aborted) { pending.clear(); break }
           } catch { /* advisory: a failed trailing review does not break the boundary loop */ }
         } finally { release() }
@@ -55,8 +59,8 @@ export function createAuxQueue(deps: {
     } finally { flushing.delete(sessionId) }
   }
   return {
-    async push(sessionId, plan, turn, messages) {
-      pending.set(sessionId, { plan, turn, messages: [...messages] })
+    async push(sessionId, plan, turn, messages, model) {
+      pending.set(sessionId, { plan, turn, messages: [...messages], ...(model === undefined ? {} : { model }) })
       await flush(sessionId)
     },
   }

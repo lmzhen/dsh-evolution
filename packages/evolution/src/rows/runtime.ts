@@ -27,8 +27,13 @@ import { runtimeConfig } from '../platform/config-schema.ts'
 import { resolveHomeRoots, type ConfigEditorLike, type ProfileContextLike } from '../platform/home-paths.ts'
 import { createNodeVaultIo } from '../platform/node-io.ts'
 import { registerEvolutionRoutes, type ApiDeps, type ReaderLike } from '../platform/routes.ts'
+import { attachModelPolicyGate, ATTACH_FAILED_MESSAGE } from '../platform/model-policy.ts'
+import { readWhitelist } from '../domain/model-whitelist/snapshot.ts'
+import { evaluateToolGate } from '../domain/model-whitelist/policy.ts'
+import { currentReviewModel } from '../domain/review/context.ts'
+import { readLastUsed, readRequestHeader } from '../domain/review/tool-context.ts'
 import { openVaultMemoryHome } from '../jobs/vault-home.ts'
-import { domainHost, liveConfigPort, unavailableConfirmPort, type RowContext, type RuntimeHost } from './row-kit.ts'
+import { createWhitelistReader, domainHost, liveConfigPort, unavailableConfirmPort, type RowContext, type RuntimeHost } from './row-kit.ts'
 
 export const name = 'evolution-runtime'
 /** configEditor guarantees profileContext (its own inject) before this row applies (V1). */
@@ -69,6 +74,18 @@ export async function apply(ctx: RowContext): Promise<void> {
       home, paths: roots.paths, config, diagnostics, confirm: unavailableConfirmPort, now, history,
       jobStore,
       services: { get: (serviceName) => ctx.get(serviceName) },
+    }
+    try {
+      attachModelPolicyGate(ctx, {
+        evaluateToolGate: (call) => evaluateToolGate(readWhitelist(createWhitelistReader(ctx, config)), call),
+        currentReviewModel,
+        readLastUsed: (session) => readLastUsed((name) => ctx.get(name), session),
+        readRequestHeader: (session) => readRequestHeader(session),
+        recordDenial: (diagnostic) => { diagnostics.record('model-whitelist', { code: 'model-whitelist.tool-denied', detail: JSON.stringify(diagnostic) }) },
+      })
+    } catch (error) {
+      try { diagnostics.record('model-whitelist', { code: 'model-whitelist.attach-failed', detail: error instanceof Error ? error.message : String(error) }) } catch { /* advisory */ }
+      throw new Error(ATTACH_FAILED_MESSAGE, { cause: error })
     }
     ctx.provide('evolution', host)
     const domain = domainHost(host)

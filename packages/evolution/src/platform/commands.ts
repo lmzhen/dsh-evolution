@@ -13,7 +13,7 @@ import { isEvolutionError } from '../shared/errors.ts'
 import { reviewPrompt, type ReviewKind } from '../shared/review-prompts.ts'
 import { OpError, approvalGateOn, runCommandOp, runQueryOp, serviceOf, type ApiDeps, type GraphNodeReadLike } from './routes.ts'
 import { mapServiceCode } from './op-kit.ts'
-import { createCuratorModelPort } from './curator-model.ts'
+import { curatorSummaryText } from '../shared/curator-summary.ts'
 
 export interface CommandFlagDef { name: string; kind: 'boolean' | 'value' }
 export interface CommandPosDef { name: string; required: boolean; variadic?: boolean }
@@ -146,10 +146,25 @@ function formatResult(value: unknown): string {
   if (isRecord(value) && typeof value.report === 'string') return value.report
   return json(value)
 }
+interface CuratorLlmLike { readonly status?: unknown; readonly message?: unknown }
+interface CuratorLikeResult { readonly llm?: CuratorLlmLike; readonly report?: unknown }
+/** Skip results render two lines: localized-free skip sentence + deterministic rule counts (never a machine `run:` string). */
+function curatorText(value: unknown): string {
+  const top = isRecord(value) ? value as CuratorLikeResult : undefined
+  const nested = isRecord(top?.report) ? (top!.report as CuratorLikeResult).llm : undefined
+  const llm = top?.llm ?? nested
+  if (isRecord(llm) && llm.status === 'skipped') {
+    const report = isRecord(value) ? (value as CuratorLikeResult).report : undefined
+    const msg = typeof llm.message === 'string' ? llm.message : ''
+    const summary = isRecord(report) && report.llm !== undefined ? curatorSummaryText(report as unknown as import('../shared/curator-summary.ts').CuratorSummaryLike) : ''
+    return summary === '' ? msg : `${msg}\n不靠模型的规则已照常运行（${summary}）。`
+  }
+  return formatResult(value)
+}
 function curatorResult(value: unknown): CommandResultLike {
   return isRecord(value) && value.ok === false
     ? fail(mapServiceCode(typeof value.code === 'string' ? value.code : undefined), { command: 'curator', message: typeof value.message === 'string' ? value.message : 'service refused' })
-    : ok(formatResult(value))
+    : ok(curatorText(value))
 }
 function formatPending(data: ApprovalPendingData, detail: boolean): string {
   if (data.rows.length === 0) return '当前没有待批准的提案。'
@@ -307,7 +322,7 @@ async function runOpsCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<string
       if (verb === 'pause') return ok(formatResult(await svc.pause(true)))
       if (verb === 'resume') return ok(formatResult(await svc.pause(false)))
       if (verb === 'status') return ok(formatResult(await svc.status()))
-      if (verb === 'report') return ok(formatResult(await svc.report(args[1])))
+      if (verb === 'report') return ok(curatorText(await svc.report(args[1])))
       if (verb === 'scope') return ok(formatResult(await svc.scope()))
       if (verb === 'restore') {
         if (typeof svc.restore !== 'function') return fail('NOT_IMPLEMENTED', { command: 'curator', reason: 'curator.restore is not available' })
@@ -402,29 +417,10 @@ async function runOffloadCommand(flags: ReadonlyMap<string, string | true>, args
 async function runCondenseCommand(flags: ReadonlyMap<string, string | true>, args: readonly string[], deps: ApiDeps, invocation: InvocationLike): Promise<CommandResultLike> {
   const name = args[0]
   if (name === undefined || name === '') return fail('BAD_REQUEST', { command: 'condense', field: 'name', reason: 'required' })
-  const model = createCuratorModelPort(deps.config, deps.services.get('llm'))
-  if (model === undefined) return fail('NOT_IMPLEMENTED', { command: 'condense', name, reason: 'no platform llm route is mounted for the governance model' })
-  const doc = deps.skills.readDoc(name)
-  if (doc === null) return fail('SKILL_NOT_FOUND', { skillId: name })
-  const maxTokensRaw = deps.config.get<unknown>('curator.curatorReviewMaxTokens')
-  const timeoutRaw = deps.config.get<unknown>('curator.curatorReviewTimeoutMs')
-  const maxTokens = typeof maxTokensRaw === 'number' && maxTokensRaw > 0 ? maxTokensRaw : 2_048
-  const timeoutMs = typeof timeoutRaw === 'number' && timeoutRaw > 0 ? timeoutRaw : 300_000
-  try {
-    const compressed = await model.complete({
-      prompt: `Compress the following SKILL.md while preserving its YAML frontmatter (name/description), all operational instructions, examples and safety constraints. Return ONLY the complete SKILL.md markdown, no code fence or commentary.\n\n${doc.content}`,
-      maxTokens,
-      timeoutMs,
-      ...(invocation.signal === undefined ? {} : { signal: invocation.signal }),
-    })
-    const content = compressed.text.trim()
-    if (content === '') return fail('INTERNAL_ERROR', { command: 'condense', reason: 'empty-model-output' })
-    if (flags.has('dry-run')) return ok(content)
-    const result = await deps.write.execute({ action: 'update', args: { name, content, summary: `condense ${name}` }, actor: { type: 'user' }, origin: 'command' })
-    return ok(formatResult(result))
-  } catch (error) {
-    return failFromError(error)
-  }
+  const svc = serviceOf<{ condense(input: { name: string; dryRun?: boolean; signal?: AbortSignal }): Promise<{ ok: true; text: string } | { ok: false; code?: string; message?: string; params?: Record<string, unknown> }> }>(deps, 'evolutionCondense')
+  const outcome = await svc.condense({ name, ...(flags.has('dry-run') ? { dryRun: true } : {}), ...(invocation.signal === undefined ? {} : { signal: invocation.signal }) })
+  if (outcome.ok) return ok(outcome.text)
+  return fail(mapServiceCode(outcome.code), { ...(outcome.params ?? { command: 'condense', name }), ...(outcome.message === undefined ? {} : { message: outcome.message }) })
 }
 
 /** Write/approval group: merge, pending/approve/reject, skill.*, skills.*, learn, review, governance. */

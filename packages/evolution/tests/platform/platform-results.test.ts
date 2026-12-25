@@ -22,7 +22,7 @@ test('WP5 review/curator adapters reject model stream failures/truncation instea
     const review = createReviewPorts(llm, agent)!
     await assert.rejects(() => review.model.next({ boundary: { messages: [] }, conversation: { instruction: 'review', turns: [] }, tools: [], signal: new AbortController().signal }), new RegExp(kind))
     const curator = createCuratorModelPort(config, llm)!
-    await assert.rejects(() => curator.complete({ prompt: 'nominate', maxTokens: 64, timeoutMs: 1000 }), new RegExp(kind))
+    await assert.rejects(() => curator.complete({ prompt: 'nominate', maxTokens: 64, timeoutMs: 1000 }, { provider: 'p', model: 'm' }), new RegExp(kind))
   }
 })
 

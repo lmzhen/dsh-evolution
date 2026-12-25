@@ -1,6 +1,6 @@
 # 功能指南
 
-dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。1.0 当前发布 0.78.0（2026-12-25；原生适配 DSH 0.3.0-rc.5，npm `next` 发布通道；DSH 0.3.0-rc.4 的正式发布线为 0.77.0 / npm `latest`）；本文以当前源码树为准，两类状态要分开看：
+dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。1.0 当前发布 0.79.0（2026-12-26；原生适配 DSH 0.3.0-rc.5，npm `next` 发布通道；DSH 0.3.0-rc.4 的正式发布线为 0.77.0 / npm `latest`）；本文以当前源码树为准，两类状态要分开看：
 
 - **运行时可用的路径**：由 row 装配并由命令/工具/路由/查询直接触发的行为。本文标为“可用”。
 - **受端口/配置约束或未接的边界**：缺少宿主事件、模型、子代理或会话端口时返回明确的 typed 错误或空结果，不会伪造成功。汇总见[能力边界与明确结果](#能力边界与明确结果)。
@@ -29,6 +29,20 @@ dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，
 | 工作台/设置 | 工作台 10 页、技能库正文/历史 Markdown 预览、版本差异“改动预览 | 两版正文 | 原文”、设置页 7 张 configForms 行卡、8 语 | 审批预览/合并正文仍纯文本；工作台仅 Web 端真机验收（桌面端未验收）；部分运行面依赖外部模型/子会话/搜索 provider，缺失时返回 typed 错误或空结果 |
 
 Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` 时，其 `skill_manage`/`memory` 工具写调用返回 `[PROTECTED] {reason:"job-child-read-only"}`（E2 授权层同义 `JOB_READ_ONLY`）；读工具仍可读取技能/记忆。
+
+### 模型白名单模式（0.79.0）
+
+**何时用**：只想让指定模型触发自动复核、执行技能整理/改写，或通过记忆/技能工具写入插件数据时开启。默认关闭，行为与旧版一致。
+
+**配置**：设置页「能力进化」→「会话回顾」卡底部的「白名单模式」子节：打开选择模型（来自当前 provider 的模型目录，可多选）、保存选择、切换开关、恢复默认。底层两个字段是 `review.modelWhitelistMode`（默认 `false`）和 `review.modelWhitelist`（`{provider, model}` 数组，默认 `[]`，按 provider/model 归一、去重）；两个字段经同一 configForms 表单写入并实时生效（`applies: live`），不需要重启宿主。`/evolution params` 的 C2 参数目录仍为 99 项，白名单两字段是 1.0 新增的 V1 设置，不在旧 C2 目录内。
+
+**白名单开启时**：
+- **复核**：只有本次回合实际使用且全部在白名单内的模型（`assistant-message` 路由证据；未知路由不猜）才能触发 aux 自动复核；allow 时固定使用该回合最后路由执行。名单外、空名单、配置无效、白名单读取失败都跳过并记诊断，不调用模型。`reviewMode=inject` 时不自动触发（aux 专属）；关闭白名单或 `reviewEnabled=false` 走旧行为。foreground 判定仍先于白名单；非 completed 回合仍原样 `turnEnd`。
+- **写入门**：`tools/pre-execute` 前置拦截 `memory` 工具与 `skill_manage` 的写 action（只读 `inspect`/`review` 与 `skill_search` 等放行）；路由证据优先取工具调用所绑定的模型，其次平台 projection 的 `lastUsed`、`EpochHeader.config`。路由未知、名单外、空名单、配置无效或读取失败一律 fail-closed 返回 `[PROTECTED] … (reason:"model-whitelist")`，并记 `model-whitelist.tool-denied` 诊断；白名单关闭时不拦截。门挂载失败时运行时行抛错并记 `model-whitelist.attach-failed`，不会静默放行。
+- **整理与技能改写**：`curator.run` 的模型提名（`llmReview`）与 `condense` 走同一治理 gate：allow 用指定路由、名单外/未知/读取失败跳过模型步骤并给出白话原因（确定性整理、归档、合并计划照常执行）；`off`/legacy 模式仍走原路径。
+- **可观测与降级**：`review.view` 附带 `whitelist` 快照（含模型目录）与 `lastRunDegraded`/`degraded`；`curator.view` 附带 `llm` 报告与 `reportDegraded`。读取失败时 UI 显式报错/提示上次结果不可用，不显示成“没有记录”。`/evolution curator run|report` 在 skipped 时打印跳过原因 + 确定性计数。
+
+**边界**：白名单只约束本插件的自动复核、整理/改写与 `memory`/`skill_manage` 写工具，不是全宿主模型权限系统；平台自带工具、其它插件与命令行写文件不在此门内。模型目录读取失败时仍可编辑已保存的名单。
 
 ## 记忆
 
@@ -372,3 +386,4 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 ## 错误速查
 
 所有命令错误渲染为 `[CODE] {json params}`；路由错误为 `{ok:false,error:{code,params}}`；工具失败抛 typed 错误对象并带 `code`。完整分组、旧码映射与 Stale/Confirm 语义见 [errors.md](errors.md)。
+

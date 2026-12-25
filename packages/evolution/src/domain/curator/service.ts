@@ -13,7 +13,10 @@
  */
 import { isEvolutionError } from '../../shared/errors.ts'
 import type { Actor } from '../../kernel/plan.ts'
-import type { CuratorStatusData } from '../../shared/contract.ts'
+import type { CuratorStatusData, CuratorViewData } from '../../shared/contract.ts'
+import type { ModelRoute } from '../../shared/model-whitelist.ts'
+import { isLlmReport } from '../../shared/curator-summary.ts'
+import { curatorSkipMessage, type GovernanceGate } from '../model-whitelist/gate.ts'
 import type { DomainHost } from '../policy/ports.ts'
 import { ArchiveService } from '../skills/archive-service.ts'
 import { isSkillName } from '../skills/skill-identity.ts'
@@ -30,7 +33,9 @@ export type { CuratorScan } from './scan.ts'
 
 /** Optional model port for the LLM nomination pass (old `curator.llmReview`). No port → typed unavailable. */
 export interface CuratorModelPort {
-  complete(input: { prompt: string; maxTokens: number; timeoutMs: number; signal?: AbortSignal }): Promise<{ text: string }>
+  available?(): boolean
+  complete(input: { prompt: string; maxTokens: number; timeoutMs: number; signal?: AbortSignal }, route?: ModelRoute): Promise<{ text: string }>
+  completeLegacy?(input: { prompt: string; maxTokens: number; timeoutMs: number; signal?: AbortSignal }): Promise<{ text: string }>
 }
 
 /** Optional platform probe: whether any session was active recently (old `minIdleHours` gate). */
@@ -44,6 +49,8 @@ export interface CuratorServiceDeps {
   usage?: UsageService
   archive?: ArchiveService
   model?: CuratorModelPort
+  /** Lazy whitelist gate; absent = legacy behavior (tests/off). */
+  gate?: () => GovernanceGate
   activity?: CuratorActivityPort
   now?: () => number
   owner?: { instanceId: string; pid: number }
@@ -114,6 +121,7 @@ export class CuratorService {
   readonly #usage: UsageService
   readonly #archive: ArchiveService
   readonly #model: CuratorModelPort | undefined
+  readonly #gate: (() => GovernanceGate) | undefined
   readonly #activity: CuratorActivityPort | undefined
   readonly #now: () => number
   readonly #owner: { instanceId: string; pid: number } | undefined
@@ -126,6 +134,7 @@ export class CuratorService {
     this.#usage = deps.usage ?? new UsageService(host)
     this.#archive = deps.archive ?? new ArchiveService(host)
     this.#model = deps.model
+    this.#gate = deps.gate
     this.#activity = deps.activity
     this.#now = deps.now ?? host.now
     this.#owner = deps.owner
@@ -163,6 +172,34 @@ export class CuratorService {
     const runs = this.#host.home.read((reader) => reader.listRuns({ kind: 'curator', limit: 10 }))
       .map((run) => ({ runId: run.runId, status: run.status, at: run.updatedAt, result: run.result }))
     return { ...state, runs }
+  }
+
+  /** One read-model assembly for `curator.view`: status+plan+suppressed, and the report LLM subset/degraded flag. */
+  viewPayload(): CuratorViewData {
+    const base = this.status()
+    const scan = this.scan()
+    const status: CuratorStatus = {
+      ...base,
+      plan: [
+        ...scan.staleCandidates.map((name) => ({ name, kind: 'stale' as const })),
+        ...scan.archiveCandidates.map((name) => ({ name, kind: 'archive' as const })),
+        ...scan.wouldReactivate.map((name) => ({ name, kind: 'reactivate' as const })),
+      ],
+      lifecycle: [
+        ...scan.staleCandidates.map((name) => ({ name, state: 'stale' as const })),
+        ...scan.archiveCandidates.map((name) => ({ name, state: 'archived' as const })),
+      ],
+    }
+    const suppressed = this.suppressed()
+    if (base.reportRunId === undefined || base.reportRunId === '') return { status, suppressed }
+    try {
+      const envelope = this.report(base.reportRunId)
+      if (envelope === null) return { status, suppressed, reportDegraded: true }
+      const llm = envelope.report.llm
+      return isLlmReport(llm) ? { status, suppressed, llm } : { status, suppressed }
+    } catch {
+      return { status, suppressed, reportDegraded: true }
+    }
   }
 
   /** Persisted suppressed names (`curator.suppressed`; old `.curator-suppressed.json` semantics). */
@@ -283,10 +320,14 @@ export class CuratorService {
 
   /* ---------------- LLM nomination (optional; typed unavailable without a live model port) ---------------- */
 
-  async #nominate(scan: CuratorScan): Promise<{ status: 'ran'; nominations: CuratorNominations; archiveCandidates: string[] } | { status: 'unavailable'; code: string; detail: string }> {
+  async #nominate(scan: CuratorScan): Promise<{ status: 'ran'; nominations: CuratorNominations; archiveCandidates: string[] } | { status: 'unavailable'; code: string; detail: string } | { status: 'skipped'; reason: string; route?: ModelRoute | undefined; message: string }> {
     const model = this.#model
-    if (model === undefined) {
+    if (model === undefined || model.available?.() === false) {
       return { status: 'unavailable', code: 'NEEDS_LIVE_SESSION', detail: 'curator.llmReview is on, but no live model port (AuxModel) is attached to this runtime; deterministic rules ran alone' }
+    }
+    const gate = this.#gate?.()
+    if (gate !== undefined && gate.allowed === false) {
+      return { status: 'skipped', reason: gate.reason, ...(gate.route === undefined ? {} : { route: gate.route }), message: curatorSkipMessage('nominate', gate.reason, gate.route) }
     }
     const settings = scan.settings
     const pool = [...new Set([...scan.staleCandidates, ...scan.archiveCandidates])]
@@ -297,7 +338,12 @@ export class CuratorService {
       boundaries: ['An archive/pruning may only name a stale candidate; a consolidation source/target must be in the candidate pool.'],
     })
     try {
-      const { text } = await model.complete({ prompt, maxTokens: settings.curatorReviewMaxTokens, timeoutMs: settings.curatorReviewTimeoutMs })
+      const input = { prompt, maxTokens: settings.curatorReviewMaxTokens, timeoutMs: settings.curatorReviewTimeoutMs }
+      let text: string
+      if (gate !== undefined && gate.allowed === true && 'route' in gate) text = (await model.complete(input, gate.route)).text
+      else if (gate !== undefined && gate.allowed === true && model.completeLegacy !== undefined) text = (await model.completeLegacy(input)).text
+      else if (gate === undefined && model.completeLegacy !== undefined) text = (await model.completeLegacy(input)).text
+      else text = (await model.complete(input)).text
       const parsed = parseCuratorNominations(text)
       const blocked = new Set(protectedNames)
       const treeSet = new Set(scan.tree)
@@ -374,11 +420,16 @@ export class CuratorService {
     try {
     const scan = this.scan()
     let llm: CuratorReport['llm']
+    let skipMessage: string | undefined
     let archiveCandidates = scan.archiveCandidates
     let nominations: CuratorNominations = { prunings: [], consolidations: [], warnings: [] }
     if (settings.llmReview) {
       const outcome = await this.#nominate(scan)
-      if (outcome.status === 'unavailable') {
+      if (outcome.status === 'skipped') {
+        skipMessage = outcome.message
+        llm = { enabled: true, status: 'skipped', code: 'MODEL_WHITELIST', message: outcome.message, op: 'nominate', reason: outcome.reason, ...(outcome.route === undefined ? {} : { route: `${outcome.route.provider}/${outcome.route.model}` }) }
+        try { this.#host.diagnostics.record('curator', { code: 'curator.model-whitelist-skip', detail: JSON.stringify({ op: 'nominate', ...(outcome.route === undefined ? {} : { route: `${outcome.route.provider}/${outcome.route.model}` }), reason: outcome.reason }) }) } catch { /* advisory */ }
+      } else if (outcome.status === 'unavailable') {
         llm = { enabled: true, status: 'unavailable', code: outcome.code, warnings: [outcome.detail] }
       } else {
         nominations = outcome.nominations
@@ -411,7 +462,7 @@ export class CuratorService {
       dryRun,
       ...(llm === undefined ? {} : { llm: llm.status }),
     })
-    const message = `${dryRun ? 'dry-run ' : ''}完成：stale ${scan.staleCandidates.length}，归档 ${pass.archived.length}，待批 ${pass.pending.length}，合并 ${pass.consolidated.length}，失败 ${pass.failed.length}。`
+    const message = skipMessage ?? `${dryRun ? 'dry-run ' : ''}完成：stale ${scan.staleCandidates.length}，归档 ${pass.archived.length}，待批 ${pass.pending.length}，合并 ${pass.consolidated.length}，失败 ${pass.failed.length}。`
     return {
       ok: true,
       runId,

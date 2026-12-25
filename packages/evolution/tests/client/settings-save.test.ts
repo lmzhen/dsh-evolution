@@ -7,11 +7,11 @@ import { fieldHint, fieldLabel, valueLabel, groupLabel, unitLabel } from '../../
 
 const t = makeT('zh'); const lang = 'zh' as const
 
-test('params: 44 fields / 7 cards / 27 number 10 switch 7 select; only 4 non-live; old namespaces present; order preserved', () => {
-  assert.equal(PARAM_CARDS.length, 7); assert.equal(PARAM_FIELDS.length, 44)
+test('params: 46 fields / 7 cards / 27 number 11 switch 7 select 1 text; only 4 non-live; old namespaces present; order preserved', () => {
+  assert.equal(PARAM_CARDS.length, 7); assert.equal(PARAM_FIELDS.length, 46)
   assert.deepEqual(PARAM_CARDS.map((c) => c.row), ['evolution-approval', 'merge', 'skill-authoring', 'curator', 'maintenance', 'review', 'memory'])
   const by = (c: string): number => PARAM_FIELDS.filter((f) => f.control === c).length
-  assert.deepEqual([by('number'), by('switch'), by('select')], [27, 10, 7])
+  assert.deepEqual([by('number'), by('switch'), by('select'), by('text')], [27, 11, 7, 1])
   assert.deepEqual(PARAM_FIELDS.filter((f) => f.applies !== 'live').map((f) => f.id).sort(), ['memory.maxConsolidationFailures', 'merge.mergeRunTimeoutMinutes', 'merge.mergeSkippedTtlDays', 'skill-authoring.strictCrossSource'].sort())
   assert.deepEqual(PARAM_CARDS.map((c) => c.oldNamespaces), [['evolution-approval'], ['evolution-merge'], ['tool-skill-manage', 'evolution-skills'], ['evolution-curator'], ['evolution-commands'], ['evolution-review'], ['memory-files', 'tool-memory']])
   assert.equal(groupCards().map((g) => g.group).join(','), 'write,organize,memory')

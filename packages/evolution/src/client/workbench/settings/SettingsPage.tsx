@@ -7,6 +7,7 @@ import { WORKBENCH_ID } from '../WorkbenchRoot.tsx'
 import { DiagnosticsCard } from './DiagnosticsCard.tsx'
 import { FAMILY_VERSION } from './install-scope.ts'
 import { SettingsCard } from './SettingsCard.tsx'
+import { ModelWhitelistSection } from './ModelWhitelistSection.tsx'
 export { FAMILY_VERSION, PRODUCT_BUNDLE } from './install-scope.ts'
 
 export function SettingsPage(props: { readonly onClose?: () => void }): ReactNode {
@@ -79,6 +80,7 @@ export function SettingsPage(props: { readonly onClose?: () => void }): ReactNod
                 onDraft={(field, value) => { setDraft(field.key, value) }}
                 onSave={(field, value) => { void saveFieldAction(opsCtx, card.row, field, value) }}
                 onReset={(field) => { void resetFieldAction(opsCtx, card.row, field) }}
+                extra={card.row === 'review' ? <ModelWhitelistSection t={t} /> : undefined}
               />
             ))}
           </div>

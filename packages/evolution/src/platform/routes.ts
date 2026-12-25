@@ -9,7 +9,7 @@ import {
   type MaintainFactsData, type MaintainReportEnvelopeData, type MaintainStatusData, type ReachabilityReportData,
   type HistoryBodyData, type HistoryChangesData, type HistoryDiffData,
   type HistoryVersionsData, type MaintenanceViewData, type MemoryViewData, type MutationAck, type OverviewData, type ParamApplies,
-  type ParamRow, type ParamTier, type ParamsViewData, type QueryOp, type ReviewViewData, type ReviewViewPayload, type SkillDetailData, type TextDiffHunk,
+  type ParamRow, type ParamTier, type ParamsViewData, type QueryOp, type SkillDetailData, type TextDiffHunk,
   type EditRoundContext, type UndoData, type VersionActionKind, type VersionProvenance, type VersionRow, type WriteAck,
 } from '../shared/contract.ts'
 import { isEvolutionError } from '../shared/errors.ts'
@@ -17,6 +17,7 @@ import { ROWS } from '../shared/capabilities.ts'
 import { mapServiceCode, bad, optString, reqString, reqName, optInt, optBool, optEnum, reqEnum, OpError, approvalGateOn, serviceOf, applyOrPropose, run } from './op-kit.ts'
 import { archivedSkillDetail, queryHistorySkills } from './skill-reads.ts'
 import { queryApprovalPending } from './approval-queue.ts'
+import { reviewViewOf } from './review-view.ts'
 export { OpError, approvalGateOn, serviceOf } from './op-kit.ts'
 
 export interface ActorRef { type: string; id?: string }
@@ -333,19 +334,6 @@ function querySkillHealthRows(deps: ApiDeps, params: Record<string, unknown>): H
   const fallbackScan: HealthScan = { status: 'unavailable', unreadable: [], supportUnknown: [], supportIncomplete: [], truncated: false, reasons: [] }
   return { rows: rows.slice(0, limit), truncated: rows.length > limit, readAt: deps.now(), scan: scan ?? fallbackScan }
 }
-function feedbackViewOf(deps: ApiDeps): ReviewViewData['feedback'] {
-  if (typeof deps.feedback.qualityRows === 'function') {
-    return deps.feedback.qualityRows().map((row) => ({
-      target: row.skillId, positive: row.positive, negative: row.negative, score: row.score, warn: row.warn,
-      ...(row.lastNote !== undefined ? { note: row.lastNote } : {}),
-    }))
-  }
-  return deps.feedback.aggregate().map((row) => {
-    const quality = deps.feedback.quality(row.skillId)
-    return { target: row.skillId, positive: row.positive, negative: row.negative, score: quality.score, warn: quality.warn, ...(row.lastNote !== undefined ? { note: row.lastNote } : {}) }
-  })
-}
-
 export function runQueryOp(op: string, params: Record<string, unknown>, deps: ApiDeps): Promise<OpOutcome> {
   return run(async () => {
     switch (op as QueryOp) {
@@ -373,9 +361,10 @@ export function runQueryOp(op: string, params: Record<string, unknown>, deps: Ap
         }
       }
       case 'merge.history': return await serviceOf<{ history(): unknown }>(deps, 'evolutionMerge').history()
-      case 'review.view': return { feedback: feedbackViewOf(deps), view: serviceOf<{ view(): ReviewViewPayload }>(deps, 'evolutionReview').view() } satisfies ReviewViewData
+      case 'review.view': return await reviewViewOf(deps)
       case 'curator.view': {
-        const svc = serviceOf<{ status(): CuratorStatusData; suppressed(): CuratorSuppressedData; scan?(): { staleCandidates: string[]; archiveCandidates: string[]; wouldReactivate: string[] } }>(deps, 'evolutionCurator')
+        const svc = serviceOf<{ status(): CuratorStatusData; suppressed(): CuratorSuppressedData; viewPayload?(): CuratorViewData; scan?(): { staleCandidates: string[]; archiveCandidates: string[]; wouldReactivate: string[] } }>(deps, 'evolutionCurator')
+        if (typeof svc.viewPayload === 'function') return svc.viewPayload()
         const base = svc.status()
         const scan = typeof svc.scan === 'function' ? svc.scan() : undefined
         const status: CuratorStatusData = scan === undefined ? base : {

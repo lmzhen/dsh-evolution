@@ -5,6 +5,8 @@
  * epoch milliseconds; previews are bounded by API_LIMITS; G3-owned views pass through under stable keys.
  */
 import type { ErrorCode } from './errors.ts'
+import type { CuratorLlmReport } from './curator-summary.ts'
+import type { ModelRoute } from './model-whitelist.ts'
 
 /** Exact route paths registered via the platform `connection.fetch` registry (POST only). */
 export const API_ROUTES = { query: '/api/evolution/v1/query', command: '/api/evolution/v1/command' } as const
@@ -100,15 +102,30 @@ export interface ReviewFindingData { area: 'threat' | 'feedback' | 'quality' | '
 export interface ReviewQualityScoreData { skillId: string; score: number; warn: boolean }
 export interface ReviewSettingsData { reviewEnabled: boolean; reviewMode: 'aux' | 'inject'; reviewMemoryInterval: number; reviewSkillInterval: number; reviewTimeoutMs: number; reviewMaxRounds: number; reviewMaxToolCalls: number; skillReviewTrigger: 'cadence' | 'completion' | 'both'; skillReviewCompletionMinToolCalls: number; reviewWakeInject: boolean; reviewNotice: 'errors' | 'all' | 'off'; substantiveMinToolCalls: number; substantiveMinUserChars: number; substantiveMinAgentChars: number }
 export interface ReviewSessionStateData { turnsSinceMemory: number; turnsSinceSkill: number; lastTurn: number; pendingDebt?: { memory: boolean; skill: boolean }; completionToolCalls?: number; completionFired?: boolean }
-export interface ReviewViewPayload { enabled: boolean; mode: 'aux' | 'inject'; settings: ReviewSettingsData; state: { sessions: Array<{ key: string } & ReviewSessionStateData>; count: number; persisted: boolean }; lastRun: Record<string, unknown> | null; findings: ReviewFindingData[]; quality: ReviewQualityScoreData[]; warnings: string[]; generatedAt: number }
-export interface ReviewViewData { feedback: FeedbackView[]; view: ReviewViewPayload }
+export interface WhitelistEnable { readonly ok: boolean; readonly reason?: 'read-error' | 'invalid' | 'empty' }
+/** Whitelist view snapshot (wire; models is the ordered valid subset, never the raw config). */
+export interface WhitelistView {
+  readonly state: 'off' | 'on' | 'on-empty' | 'on-invalid'
+  readonly count: number
+  readonly invalidCount: number
+  readonly models: readonly ModelRoute[]
+  readonly reviewMode: 'aux' | 'inject' | null
+  readonly readError: boolean
+  readonly enable: WhitelistEnable
+  readonly modeOn: boolean | null
+  readonly degraded?: true
+  /** Optional model catalog for the settings multi-select (host-provided when llm is mounted). */
+  readonly catalog?: readonly ModelRoute[]
+}
+export interface ReviewViewPayload { enabled: boolean; mode: 'aux' | 'inject'; settings: ReviewSettingsData; state: { sessions: Array<{ key: string } & ReviewSessionStateData>; count: number; persisted: boolean }; lastRun: Record<string, unknown> | null; findings: ReviewFindingData[]; quality: ReviewQualityScoreData[]; warnings: string[]; generatedAt: number; whitelist?: WhitelistView; lastRunDegraded?: true; degraded?: boolean }
+export interface ReviewViewData { feedback: FeedbackView[]; feedbackDegraded?: true; view: ReviewViewPayload }
 export interface CuratorStateData { schemaVersion: 1; lastRunAt: number | null; runCount: number; lastSummary: string | null; paused: boolean; reportRunId?: string; reportArtifactId?: string }
 export interface CuratorRunData { runId: string; status: string; at: number; result: Record<string, unknown> | null }
 export interface CuratorPlanData { name: string; kind: 'stale' | 'archive' | 'reactivate' }
 export interface CuratorLifecycleData { name: string; state: 'stale' | 'archived' }
 export interface CuratorStatusData extends CuratorStateData { runs: CuratorRunData[]; plan?: CuratorPlanData[]; lifecycle?: CuratorLifecycleData[] }
 export interface CuratorSuppressedData { names: string[]; version: number | null; future: boolean }
-export interface CuratorViewData { status: CuratorStatusData; suppressed: CuratorSuppressedData }
+export interface CuratorViewData { status: CuratorStatusData; suppressed: CuratorSuppressedData; llm?: CuratorLlmReport; reportDegraded?: true }
 export interface MaintainFindingData { signal: string; verdict: string; value: string; skillId?: string; threshold?: string; detail?: string }
 export interface MaintenanceCountsData { skills: number; warned: number; unreadable: number; supportUnknown: number; supportIncomplete: number; findings: number }
 export interface ReachabilityReadingData { domain: 'history.content' | 'reports.artifacts' | 'archive.packages'; unit: 'blobs' | 'files' | 'packages'; total: number; reachable: number; unreachable: number; unmeasured?: string; detail: Record<string, unknown> }

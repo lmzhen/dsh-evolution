@@ -159,6 +159,10 @@ export const reviewConfig = z.object({
   reviewNotice: z.union([z.const('errors'), z.const('all'), z.const('off'), z.boolean()]).default('errors').volatile(),
   /** `review.reviewWakeInject`: inject a wake message for a pending notice. */
   reviewWakeInject: z.boolean().default(true).volatile(),
+  /** `review.modelWhitelistMode`: optional model whitelist mode (default off); any raw type is accepted so bad values never reject the row. */
+  modelWhitelistMode: z.any().default(false).volatile(),
+  /** `review.modelWhitelist`: ordered ModelRoute[]; any raw type is accepted and validated by readWhitelist. */
+  modelWhitelist: z.any().default([]).volatile(),
   /** `review.reviewTimeoutMs`: one review execution budget. */
   reviewTimeoutMs: z.number().min(1).max(2_147_483_647).default(300_000),
   /** `review.reviewMaxRounds`: tool rounds per review execution. */

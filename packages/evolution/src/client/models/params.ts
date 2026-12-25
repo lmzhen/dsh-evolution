@@ -125,6 +125,8 @@ export const PARAM_CARDS: readonly ParamCard[] = [
       f('review.reviewMode', 'reviewMode', 'reviewMode', 'review', 'select', { values: ['aux', 'inject'], valueCopyKey: 'reviewMode' }),
       f('review.reviewNotice', 'reviewNotice', 'reviewNotice', 'review', 'select', { values: ['errors', 'all', 'off'], valueCopyKey: 'reviewNotice' }),
       f('review.reviewWakeInject', 'reviewWakeInject', 'reviewWakeInject', 'review', 'switch'),
+      f('review.modelWhitelistMode', 'modelWhitelistMode', 'modelWhitelistMode', 'review', 'switch', { applies: 'live' }),
+      f('review.modelWhitelist', 'modelWhitelist', 'modelWhitelist', 'review', 'text', { applies: 'live' }),
     ],
   },
   {

@@ -1,0 +1,43 @@
+2026-12-25T17:11:34.378Z listening 4881
+2026-12-25T17:11:53.818Z GET proxy /pnpm
+2026-12-25T17:11:57.196Z   -> 200 1943661 B
+2026-12-25T17:12:08.846Z GET proxy /pnpm
+2026-12-25T17:12:09.019Z GET packument (/@lmzhen%2Fdsh-evolution)
+2026-12-25T17:12:09.035Z GET proxy /@deepseek-ai%2Fschemastery
+2026-12-25T17:12:09.037Z GET proxy /minisearch
+2026-12-25T17:12:09.039Z GET proxy /yaml
+2026-12-25T17:12:09.041Z GET proxy /@deepseek-ai%2Fdsh-error
+2026-12-25T17:12:09.043Z GET proxy /@deepseek-ai%2Fdsh-atomic-write
+2026-12-25T17:12:11.883Z   -> 200 162224 B
+2026-12-25T17:12:11.884Z   -> 200 16783 B
+2026-12-25T17:12:11.888Z   -> 200 166311 B
+2026-12-25T17:12:11.889Z   -> 200 47082 B
+2026-12-25T17:12:11.894Z   -> 200 13147 B
+2026-12-25T17:12:11.910Z GET proxy /@standard-schema%2Fspec
+2026-12-25T17:12:11.912Z GET proxy /@deepseek-ai%2Fcosmokit
+2026-12-25T17:12:13.738Z   -> 200 14535 B
+2026-12-25T17:12:13.741Z   -> 200 6141 B
+2026-12-25T17:12:13.810Z GET tarball (/@lmzhen/dsh-evolution/-/dsh-evolution-0.79.0.tgz) 868924 B
+2026-12-25T17:12:14.248Z   -> 200 1943661 B
+2026-12-25T17:39:07.413Z GET tarball (/@lmzhen/dsh-evolution/-/dsh-evolution-0.79.0.tgz) 868924 B
+2026-12-25T17:39:21.528Z listening 4881
+2026-12-25T17:39:59.567Z GET tarball (/@lmzhen/dsh-evolution/-/dsh-evolution-0.79.0.tgz) 869084 B
+2026-12-25T17:40:09.605Z GET tarball (/@lmzhen/dsh-evolution/-/dsh-evolution-0.79.0.tgz) 869084 B
+2026-12-25T17:41:09.667Z GET tarball (/@lmzhen/dsh-evolution/-/dsh-evolution-0.79.0.tgz) 869084 B
+2026-12-25T17:41:26.709Z listening 4882
+2026-12-25T17:41:36.658Z GET packument (/@lmzhen%2Fdsh-evolution)
+2026-12-25T17:41:36.682Z GET proxy /@deepseek-ai%2Fschemastery
+2026-12-25T17:41:36.694Z GET proxy /minisearch
+2026-12-25T17:41:36.696Z GET proxy /@deepseek-ai%2Fdsh-error
+2026-12-25T17:41:36.698Z GET proxy /@deepseek-ai%2Fdsh-atomic-write
+2026-12-25T17:41:36.701Z GET proxy /yaml
+2026-12-25T17:41:37.329Z   -> 200 16783 B
+2026-12-25T17:41:37.750Z   -> 200 166311 B
+2026-12-25T17:41:37.765Z   -> 200 162224 B
+2026-12-25T17:41:37.767Z   -> 200 13147 B
+2026-12-25T17:41:37.769Z   -> 200 47082 B
+2026-12-25T17:41:37.778Z GET proxy /@standard-schema%2Fspec
+2026-12-25T17:41:37.782Z GET proxy /@deepseek-ai%2Fcosmokit
+2026-12-25T17:41:37.995Z   -> 200 14535 B
+2026-12-25T17:41:38.008Z   -> 200 6141 B
+2026-12-25T17:41:38.167Z GET tarball (/@lmzhen/dsh-evolution/-/dsh-evolution-0.79.0.tgz) 869084 B

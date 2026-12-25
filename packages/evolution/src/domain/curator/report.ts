@@ -97,7 +97,7 @@ export interface CuratorReport {
   wouldReactivate: string[]
   suppressed: string[]
   llmReviewEnabled: boolean
-  llm?: { enabled: boolean; status: 'off' | 'ran' | 'unavailable'; code?: string; warnings?: string[] }
+  llm?: import('../../shared/curator-summary.ts').CuratorLlmReport
   scanWarnings?: string[]
   reportArtifactId: string
   resultRef: string

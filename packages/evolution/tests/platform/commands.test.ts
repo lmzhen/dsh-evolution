@@ -59,6 +59,7 @@ class FakeCtx {
     return this.services.get(name)
   }
   provide(name: string, value: unknown): void { this.provided.set(name, value) }
+  on(_name: string, _listener: unknown, _options?: unknown): () => void { return () => {} }
   inject(deps: string[], callback: (scope: FakeCtx) => void): void {
     if (deps.every((name) => this.get(name) !== undefined)) callback(this)
   }
@@ -644,7 +645,7 @@ test('commands without a 1.0 port answer typed NOT_IMPLEMENTED (no fake injectio
   try {
     const condense = await ev(ctx, 'condense demo')
     assert.equal(condense.kind, 'error')
-    assert.equal(codeOf(condense), 'NOT_IMPLEMENTED', condense.text)
+    assert.equal(codeOf(condense), 'SERVICE_UNAVAILABLE', condense.text)
     assert.equal(codeOf(await ev(ctx, 'offload demo')), 'BAD_REQUEST')
     const badTarget = await ev(ctx, 'review bogus')
     assert.equal(codeOf(badTarget), 'BAD_REQUEST')
@@ -684,6 +685,17 @@ test('condense: uses mounted platform llm for dry-run and update', async () => {
         yield { type: 'finish', reason: { kind: 'stop' } }
       },
     })
+    const { CondenseService } = await import('../../src/domain/condense/service.ts')
+    const { createCuratorModelPort } = await import('../../src/platform/curator-model.ts')
+    const { SkillWriteService } = await import('../../src/domain/skills/skill-write-service.ts')
+    const write = new SkillWriteService(domainHost(host))
+    ctx.services.set('evolutionCondense', new CondenseService({
+      model: createCuratorModelPort(host.config, ctx.services.get('llm')),
+      skill: new SkillService(domainHost(host)),
+      write: { execute: (request) => write.execute({ args: { ...request.args, action: 'update' }, actor: request.actor, origin: 'command' }) },
+      settings: () => ({ maxTokens: 2_048, timeoutMs: 300_000 }),
+      formatResult: (value: unknown) => (value as { message?: string }).message ?? JSON.stringify(value),
+    }))
     const dry = await ev(ctx, 'condense demo --dry-run')
     assert.equal(dry.kind, 'success', dry.text)
     assert.ok(dry.text.includes('Short.'))

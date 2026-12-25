@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { formatDateTime } from '../../core/format.ts'
 import { q } from '../../core/queries.ts'
 import { curatorPause, curatorRunDef, curatorSuppress, curatorUnsuppress } from '../../models/commands.ts'
-import { normalizeCurator, normalizeCuratorRun, plainCuratorResultReason, plainCuratorSummary, type CuratorRunResult, type CuratorRunSummaryView } from '../../models/curator.ts'
+import { curatorLlmLine, normalizeCurator, normalizeCuratorRun, plainCuratorResultReason, plainCuratorSummary, type CuratorRunResult, type CuratorRunSummaryView } from '../../models/curator.ts'
 import { Button } from '../../ui/primitives/Button.tsx'
 import { Pill, StatRow, cx, type PillTone, type StatItem } from '../../ui/primitives/index.tsx'
 import { PageFrame } from '../PageFrame.tsx'
@@ -47,14 +47,15 @@ function ResultCard(props: { readonly result: CuratorRunResult; readonly onClose
   const groups: { key: string; label: string; items: readonly { name: string; note?: string }[] }[] = [
     { key: 'stale', label: t('过期'), items: result.stale.map((name) => ({ name })) },
     { key: 'archived', label: t('归档'), items: result.archived.map((name) => ({ name })) },
-    { key: 'pending', label: t('待确认'), items: result.pending.map((name) => ({ name })) },
-    { key: 'consolidated', label: t('已合并'), items: result.consolidated.map((entry) => ({ name: entry })) },
+    { key: 'pending', label: t('待批'), items: result.pending.map((name) => ({ name })) },
+    { key: 'consolidated', label: t('合并'), items: result.consolidated.map((entry) => ({ name: entry })) },
     { key: 'failed', label: t('失败'), items: result.failed.map((entry) => { const p = failedParts(entry); return { name: p.name, ...(p.reason === undefined ? {} : { note: plainCuratorResultReason(t, p.reason) }) } }) },
   ]
   return (
     <div className="evo-callout-card">
       <div className="evo-callout-copy">
         <h2>{t('本次整理结果')}</h2>
+        {result.llm?.status === 'skipped' ? <p className="evo-skip-line" role="status">{curatorLlmLine(t, result.llm, undefined)}</p> : null}
         {groups.map((g) => (
           <div key={g.key} className="evo-flat-section">
             <h3>{g.label} · {g.items.length}</h3>
@@ -70,24 +71,21 @@ function ResultCard(props: { readonly result: CuratorRunResult; readonly onClose
   )
 }
 
-interface CuratorActionCtx { readonly commands: CommandsHandle; readonly t: Translate; readonly paused: boolean; readonly setNotice: (n: { readonly tone: 'ok' | 'error'; readonly text: string } | null) => void }
+interface CuratorActionCtx { readonly commands: CommandsHandle; readonly t: Translate; readonly paused: boolean }
 async function togglePauseAction(ctx: CuratorActionCtx): Promise<void> {
-  const { commands, t, paused, setNotice } = ctx
-  setNotice(null)
-  const result = await commands.run(curatorPause, { paused: !paused }, { onSuccess: (r) => { setNotice({ tone: 'ok', text: r.ok === false ? t('未能切换自动整理的状态，请稍后重试。') : paused ? t('已恢复自动整理。') : t('已暂停自动整理。') }) } })
-  if (result !== undefined && result.ok !== false) setNotice({ tone: 'ok', text: paused ? t('已恢复自动整理。') : t('已暂停自动整理。') })
+  const { commands, t, paused } = ctx
+  const result = await commands.run(curatorPause, { paused: !paused }, { onSuccess: (r) => { commands.setNotice({ tone: 'ok', text: r.ok === false ? t('未能切换自动整理的状态，请稍后重试。') : paused ? t('已恢复自动整理。') : t('已暂停自动整理。') }) } })
+  if (result !== undefined && result.ok !== false) commands.setNotice({ tone: 'ok', text: paused ? t('已恢复自动整理。') : t('已暂停自动整理。') })
 }
 async function suppressAction(ctx: CuratorActionCtx, name: string): Promise<void> {
-  const { commands, t, setNotice } = ctx
-  setNotice(null)
-  const result = await commands.run(curatorSuppress, { name }, { onSuccess: () => { setNotice({ tone: 'ok', text: t('不再整理「{name}」。', { name }) }) } })
-  if (result !== undefined) setNotice({ tone: 'ok', text: t('不再整理「{name}」。', { name }) })
+  const { commands, t } = ctx
+  const result = await commands.run(curatorSuppress, { name }, { onSuccess: () => { commands.setNotice({ tone: 'ok', text: t('不再整理「{name}」。', { name }) }) } })
+  if (result !== undefined) commands.setNotice({ tone: 'ok', text: t('不再整理「{name}」。', { name }) })
 }
 async function unsuppressAction(ctx: CuratorActionCtx, name: string): Promise<void> {
-  const { commands, t, setNotice } = ctx
-  setNotice(null)
-  const result = await commands.run(curatorUnsuppress, { name }, { onSuccess: () => { setNotice({ tone: 'ok', text: t('恢复整理「{name}」。', { name }) }) } })
-  if (result !== undefined) setNotice({ tone: 'ok', text: t('恢复整理「{name}」。', { name }) })
+  const { commands, t } = ctx
+  const result = await commands.run(curatorUnsuppress, { name }, { onSuccess: () => { commands.setNotice({ tone: 'ok', text: t('恢复整理「{name}」。', { name }) }) } })
+  if (result !== undefined) commands.setNotice({ tone: 'ok', text: t('恢复整理「{name}」。', { name }) })
 }
 
 export function CuratorPage(props: ViewProps): ReactNode {
@@ -96,7 +94,6 @@ export function CuratorPage(props: ViewProps): ReactNode {
   const view = useQuery(q.curator, undefined)
   const commands = useCommands(lang)
   const [ui, patchUi] = useUi('curator')
-  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const focusHeading = props.focusRequest?.target === 'page' && props.focusRequest.view === 'curator'
   const refresh = (): void => { view.refresh() }
   const frame = {
@@ -121,10 +118,10 @@ export function CuratorPage(props: ViewProps): ReactNode {
   const runCount = data.runCount ?? 0
   const firstRun = runCount === 0 && (data.lastSummary === 'first-run-deferred' || data.lastSummary === undefined || data.runs.length === 0)
   const runs = data.runs.slice(0, 8)
-  const noticeText = notice ?? (commands.notice === null ? null : { tone: commands.notice.tone === 'error' ? 'error' as const : 'ok' as const, text: commands.notice.text })
+  const noticeText = commands.notice
   const commandBusy = commands.busy
-  const actionCtx: CuratorActionCtx = { commands, t, paused, setNotice }
-  const lastResult = plainCuratorSummary(t, data.lastSummary)
+  const actionCtx: CuratorActionCtx = { commands, t, paused }
+  const lastResult = data.reportDegraded === true ? t('上次整理结果读取失败，暂时无法显示。') : (curatorLlmLine(t, data.llm, data.lastSummary) ?? plainCuratorSummary(t, data.lastSummary))
   const curatorStats: StatItem[] = [
     { key: 'last', label: firstRun ? t('上次检查') : t('上次整理'), value: data.lastRunAt === undefined ? '—' : formatDateTime(data.lastRunAt), text: true },
     { key: 'runs', label: t('运行次数'), value: t('{n} 次', { n: runCount }), tone: runCount === 0 ? 'muted' : 'default' },
@@ -133,7 +130,7 @@ export function CuratorPage(props: ViewProps): ReactNode {
   return (
     <PageFrame {...frame} actions={actions}>
       {view.snapshot.refreshFailure !== undefined ? <div className="evo-notice warn" role="status">{t('刷新失败，仍显示上次读取的内容。')}</div> : null}
-      {noticeText !== null ? <div className={cx('evo-notice', noticeText.tone === 'error' ? 'danger' : 'ok')} role={noticeText.tone === 'error' ? 'alert' : 'status'}>{noticeText.text}</div> : null}
+      {noticeText !== null ? <div className={cx('evo-notice', noticeText.tone === 'error' ? 'danger' : noticeText.tone === 'info' ? 'info' : 'ok')} role={noticeText.tone === 'error' ? 'alert' : 'status'}>{noticeText.text}</div> : null}
       <div className="evo-handoff">
         <div className="evo-handoff-copy">
           <span className="evo-handoff-title">{paused ? t('自动整理已暂停') : t('自动整理已开启')}</span>
