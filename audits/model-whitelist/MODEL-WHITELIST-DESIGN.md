@@ -1,371 +1,393 @@
-# 模型白名单模式（Model Whitelist）设计 v2（评审后修订）
+# 模型白名单模式（Model Whitelist）设计 v3（第二轮评审后修订）
 
-- 主题：Evolution 1.0 插件可选「白名单模式」：仅当会话轮次实际模型命中白名单时，自动复核（skill 自动总结 / 记忆自动保存）才运行；不在名单的模型不能通过模型工具修改技能或记忆；白名单只允许 aux 模式；开关与多选模型白名单进入设置页 UI；默认关闭；merge 命令不管。
-- 基线：仓库 `D:\dsh\dsh-evolution-1.0`，HEAD `1f906523c`（0.78.0 已发布）；平台 DSH `0.3.0-rc.5`（干净源码 `D:\dsh\_lab\rc5-source`，HEAD `42235f12`）。
-- 评审：v1（sha256 `3cf7dd262ac40888a15689363b41b33b9b3751beec294d5c04a3e78ee1a3024e`）经三位上下文独立评审；报告 `reviews/round-1/R1-protocol.md`、`R2-architecture.md`、`R3-product.md`；逐条回查与采纳见 `REVIEW-ROUND-1.md`。本文件为 v2；**无实现代码**。
-- 状态：设计已按评审修订，待用户确认后另行排期实现/发布；不属于 0.78.0。
+- 主题：Evolution 1.0 插件可选「白名单模式」：仅当会话轮次按实际使用模型命中白名单时，自动复核（技能总结 / 记忆保存）才运行；名单外模型不能通过插件的写入工具修改技能或记忆；白名单只允许「插件内辅助」（aux）；开关与多选模型白名单进入设置页 UI；默认关闭；merge 命令不管。
+- 基线：仓库 `D:\dsh\dsh-evolution-1.0`，设计基线 HEAD `0f1257a09`（v2 冻结时写 `1f906523c` 为旧基线；v2 评审实际源码树 `0f1257a09`，无产品源码差异）；平台 DSH `0.3.0-rc.5`（干净源码 `D:\dsh\_lab\rc5-source`，HEAD `42235f12`）。
+- 评审：v1 三透镜（报告 `reviews/round-1/`）→ v2（按用户五条确认冻结，sha256 `749b8ae6…0965`）→ **第二轮三位全新上下文独立评审**（`reviews/round-2/R4-protocol.md`、`R5-architecture.md`、`R6-product.md`；记录与裁决 `REVIEW-ROUND-2.md`）→ 本 v3。
+- 状态：设计经两轮评审修订；**仅设计，无实现代码、未发布**；实现前按 §8 Phase 0 逐项过闸。
+- 配套文案：[COPY-DECK.md](COPY-DECK.md)（中文母稿与 8 语计划，v3 同步修订）。
 
-## 0. v1 → v2 关键修订（评审结果）
+## 0. v2 → v3 关键修订（第二轮评审采纳）
 
-1. **轮次模型捕获改用实际提交的模型响应**：`request/header` 只在 initial/resume/change/series 追加，稳态同模型轮次没有该事件（`core/agent-loop/src/agent.ts:657-673`、`core/session/src/types.ts:386-395`）。v2 从本轮 `assistant/message.message.source.{provider,model}`（`agent.ts:549-575`；`core/llm/llm/src/message.ts:192-195`）累加实际使用路由；不依赖 `request/header`、不需要新增 tracker/服务/事件监听。
-2. **工具写门禁改到平台公开 `tools/pre-execute` waterfall**（`core/tools/src/events.ts:18`、`contracts.ts:481-485`、`pipeline.ts:312-340`）：一个 platform adapter 拦截 `memory` / `skill_manage` 写调用，早于 approval/confirm/body，覆盖 native/PTC/aux；`rows/memory.ts`、`rows/skill-authoring.ts`、`rows/runtime.ts` **零改动**。直接调用模型归属读平台公开投影 `sessionProjections.getProjections(session,['modelSelection']).values.modelSelection.lastUsed`（`session-projection/src/index.ts:561-579`；`model-selection.ts:82-86`），aux 内由 pinned 模型（domain ALS）优先；取不到→fail-closed；删除 v1 的 `evolutionModelPolicy`/tracker/`lastRequestModel`/current() 回退。
-3. **分层修正**：`domain/model-whitelist/`（纯策略 + AsyncLocalStorage，参考 `domain/skills/edit-round.ts`）；`platform/model-policy.ts`（只读 config/投影/ALS、注册 `tools/pre-execute`、组装 deny；不 import domain）；`rows/review.ts` 接线、传回调；pinned ALS 在 `ReviewService.run` 绑定（`domain/review/service.ts:565-568` 的 `runWithEditRound` 处）。
-4. **aux 竞态与开启前旧队列**：PendingAux 携带 `model?: ModelRoute`；`deliverAuxReview` 执行前按 live 配置复检——模式开时无 pinned 或 pinned 不在白名单 → 不调 LLM、不发完成通知、`ackDelivery(false)`、记诊断；模式关时保留旧行为（有 pinned 用 pinned，否则 current() 回退仅用于旧 aux）。`reviewMode` 与白名单在 `deliver`/`turnEnd` 前后复检，杜绝已判 inject 仍注入。
-5. **不自动改写 `reviewMode`**：开启白名单模式要求当前**生效** `reviewMode` 为 aux（默认）；为 inject 时阻止开启并提示先改「插件内辅助」，不跨字段写；模式开启时把运行位置改成 inject 的保存被拒绝（提示先关白名单模式）；手工配置 inject+白名单开：如实显示 inject + 警告 + 「改为插件内辅助」动作，运行时跳过自动复核（`reviewMode === 'inject'` 才判 requires-aux），写门仍生效。关闭白名单不回滚 reviewMode。
-6. **空列表不再允许开启**：启用/保存时要求至少一个模型；模式开启中清空/恢复默认需确认并原子关闭模式或拒绝（§5.3）；运行时空/非法名单仍 fail-closed。
-7. **UI 按平台 `ui-settings-subagent` 同型实现**：独立 `ModelWhitelistField` + controller（自持 draft/revision/conflict/回读/目录代际/刷新/冻结），不扩通用 `SettingsField` 的 `string|boolean` 草稿 union；放 review 卡**末尾**独立子节；`PARAM_CARDS` 仍提供两字段元数据；草稿规则、目录状态、保存中冻结、折叠保护、不丢已保存项全部锁死（§5）。
-8. **预算/账重算**：只动 `rows/review.ts`（+16~23 非空行；迁出 `messageTextChars`/`emptyTurn` 19 行到 domain → rows 1489~1496）；`platform` 新增 ~60–85 行（余 109）；`domain` 新增 ~120–160 行（余 11072）；`createReviewPorts` 98/100 需压缩回 ≤100；`fn.ge80` 仅 1 余量、`SettingsPage` 80 行、`tests.maxSpec` 922/1000；G06/verify-parity 是冻结 360 条闭集，新增 2 E3 参数需要**显式 DCR/基线更新**（C2_PARAMS +2、99→101、E3 44→46、360→362、sha 重算、G06 259→261），不是只改 copy 计数（§6）。
-9. **用户可见状态**：`review.view` 增加最小 `whitelist` 状态（mode/count/reviewMode/lastSkip），复核页按状态给白话说明；诊断给 plain 映射；不在全局设置卡展示“当前会话模型”；用户文案不出现 aux/memory/skill_manage 内部词（§4/§5）。
-10. **保留的 v1 正确项**：按轮次实际模型（拒绝仅 `current()`）、精确 `{provider,model}` 对象数组、忽略 reasoningEffort、pinned aux、fail-closed、`PROTECTED` + `reason=model-whitelist` 复用（不新增 error code）、只读 `inspect/list/review` 放行、默认 off 无变化、merge 不管。
+### 0.1 用户确认（2026-12-25，硬约束，沿用）
+
+1. 空列表阻止开启；模式关闭时可先配置名单。
+2. 第一版不做搜索框（按提供方分组多选列表）；不做筛选/全选/清空全部/硬上限。
+3. 运行位置采用「阻止 + 提示，不自动改写」：白名单只支持「插件内辅助」；关闭白名单不自动回滚 reviewMode；手工配置 inject+白名单如实显示实际值+警告+「改为插件内辅助」。
+4. 白名单放「会话回顾」卡最下面独立子节；不新增第 8 卡/新 row/新模块；review 行缺失时功能随该模块关闭（标准 all/host 安装恒含该行）。
+5. 允许名单外模型“看”技能/搜技能及读记忆视图，仍写 usage/read-evidence 统计；不算修改内容；白名单只阻止自动复核与 `memory`/`skill_manage` 写入。
+
+### 0.2 第二轮高严重度采纳（全部实锤）
+
+1. **aux 运行中开白名单的绕过（R4-H1）**：所有 aux 运行（含旧队列、无 pinned）在 `ReviewService.run` 一律绑定 domain ALS：有 pinned 用 pinned，无 pinned 用 `UNKNOWN` 哨兵。写门在模式开时读到 `UNKNOWN` → 拒绝 `model-unknown`；模式关时哨兵不生效（走投影/旧行为）。旧 aux 无 pinned、运行中才开模式时，弱模型写会被拒（此前 `lastUsed` 会误放行）。新增 G0-4/G0-9。
+2. **aux 执行前漏查 live `reviewEnabled`/`reviewMode`（R4-H2）**：`deliverAuxReview` 入口读取 live `review.settings()` + `readWhitelist`；模式开且（`reviewEnabled=false` 或 `reviewMode==='inject'`）→ 不调 LLM、不发通知、`ackDelivery(false)`、诊断；`createAuxQueue` deps 增加 `readWhitelist` 透传（R5 M-2）。
+3. **curator 自动 LLM 提名范围缺口（R4-H3）**：白名单 on 且自动整理配置的治理模型（`curator.curatorProvider/curatorModel`）不在名单 → **跳过自动 tick 的 LLM 提名**（确定性整理规则照常；`merge` 命令仍不管）；诊断 `curator.model-whitelist-skip`；手动 `/evolution condense`、用户操作不受限；G0-11 验证路径。UI/文档范围句不再写「不影响自动整理」，改为「确定性整理规则、合并命令、工作台与用户操作、待批确认不受影响；自动整理中用模型挑选候选时会先核对治理模型是否在名单」。
+4. **写门挂 review 行 fail-open（R5 H-2）**：`attachModelPolicyGate` 改由 **`rows/runtime.ts`**（all+host 恒在、是 memory/skill 行的依赖）调用；review 行只保留自动复核门/轮次路由。行未激活/配置不可读时的边界见 I5/§3.7；G0-9 实测 row 失败粒度；文档/发布不写无条件 fail-closed。
+5. **platform/domain 分层闭合（R5 H-1）**：platform `model-policy.ts` 不调用 domain helper；它只读原始配置（`config.get` 两个 key）、`currentReviewModel` 回调、`sessionProjections.lastUsed`、`session.requestHeader()`，把原始数据交给 rows 传入的 **单个 domain `evaluateToolGate(raw)` 回调**（domain 内做 normalize/分类/路由解析/deny 文案）；platform 仅按 decision `deny/allow` 组装 waterfall 结果；不 import domain。
+6. **卡级 `ModelWhitelistSection`（R5 H-3 / R6 H1/H7）**：开关+列表+状态+草稿状态机做成卡级 Section（同平台 `ui-settings-subagent` 思路），不像普通字段逐字段走 `SettingsField`；`SettingsCard` 在现有 8 字段之后、兼容旧版脚注之前渲染 Section；`SettingsPage` 增加专门 dispatch/guards（开关、reviewMode、列表保存/重置、折叠 dirty 拦截、busy 冻结、冲突重试）。
+7. **预算闭合（R5 H-4）**：rows 实际新增按 v2 会 27–38 行（1492-19+27~38=1500~1511），再加 runtime 挂门 +4~8 必爆；改为：轮次路由归约/交付判定/deny 格式化/view 状态组装放 domain helper，`recordOf`/`messageTextChars`/`emptyTurn` 等迁 domain，`rows/review.ts` 只转发（目标新增 ≤10–12 行），`rows/runtime.ts` +4~8；总 rows 目标 **≤1496**；实现前 AST/probe 实测，超限停下走 DCR，不偷改 LIMITS。
+8. **G06 不篡改 C2 闭集（R5 M-1）**：不把 `C2_PARAMS` 从 99 改 101；改为 **C2 冻结 + V1 独立桶**：`PARAM_CATALOG` = 99 C2 + 2 V1（新 `V1_PARAMS`）；新增 `V1.params.review.modelWhitelistMode` / `V1.params.review.modelWhitelist` 两个 registry id → `EXPECTED_REQUIREMENTS` 360→362、sha 重算、G06 259→261；C2 的 99/44/tier 14/39/44/2 保持；E3 copy 并集 C2 44 + V1 2=46；`PARAM_CARDS` 用独立 `v1(...)` 或显式 bucket 以免 C2 `f(` 44 计数误伤；`/evolution params` = 101（99 C2 + 2 V1）；配置 schema/volatile 46（两字段**追加在 `reviewConfig` 末尾**）；仅此一次显式 DCR/基线记录。
+9. **范围与绝对句修正（R4 H3/M4/M8、R6 P2/P3）**：白名单只拦**自动复核 + 插件写入工具 `memory`/`skill_manage`**；模型用 shell/文件编辑工具直接改物化技能/记忆文件、或外部编辑经 external sync 导入，**不在本拦截范围**（不改 DSH 对 shell/文件的权限）。用户文案改为「名单外模型尝试**通过插件工具**改技能或记忆会被拒绝」，删“弱模型绕不过/完全不能改”等全称句；`feedback`/`pin`/`unpin` 属写（会被拒）；只读/搜索仍计入 usage/read-evidence（`skills.usage.enabled` 开启时）；文档（含 `security-and-operations.md`）写明边界。
+10. **`lastSkip`/`lastDenied` MVP 砍掉（R4 H4/L-2、R6 H6）**：`review.view` 只增静态 `whitelist:{mode,count,reviewMode}`；不展示“最近跳过/被拒”（跨会话归属/写入接缝不清，易误导）；跳过/拒绝原因看诊断页（白话映射 + 原文回退）与会话内工具错误；`ReviewPage` 只显示静态状态句；若后续要“最近记录”另立有归属的状态设计，不先做半成品。
+11. **非 completed/弱轮边界写死（R4 M5、R5 M-3）**：只对 `completed` 轮做白名单预判；非 completed 轮照旧调用 `review.turnEnd`（不改变 notice/aborted/pending debt 行为）。completed 弱轮跳过时不调 `turnEnd`：不结算既有 inject notice window（留待下一次允许的强轮或关闭白名单后的原逻辑）、不合并 pending/aborted debt、不增 completion 计数；矩阵/测试锁定；`reviewEnabled` 判定提前于 inject/route 判定。
+12. **配置读取异常 fail-closed 定义（R4 M6）**：`readWhitelistConfig` 只有字面 `undefined`/`false` 才判 off；`config.get` 抛错、mode 非布尔、列表非数组/含非法条目 → `on+invalid`（拒绝写/跳过自动复核）；`review` 行未激活/配置不可读的边界另列 I5（不宣称无条件 fail-closed）。列表 schema 用**宽松数组**（`z.array(z.unknown()).default([]).volatile()`，G0-6 验证；若 `.volatile()` 不支持再回退对象数组 union），单条坏数据不使 review 行整体拒载，由运行时 parser fail-closed + UI 修复流程处理；mode 仍布尔（非布尔手工值可能使 row schema 失败 → G0-9 边界）。
+13. **UI 草稿联动/阻断层（R6 H4、R4 M7）**：`SettingsPage`/Section 专门 dispatch：开关、reviewMode、列表保存、原子重置；面板/字段 dirty 或 busy 时禁用开关、reviewMode、折叠、恢复默认（或提示先保存/取消）；reviewMode 草稿 inject 未保存时不允许开启白名单；冲突后用**最新 revision** 重试（不永久锁旧 revision），保留草稿；保存中全冻结。
+14. **文案/术语/可发现性（R6 H1/H5/H9）**：子节名改「只允许指定模型自动复核（白名单模式）」；全篇白名单文案统一「自动复核」，不用「自动整理」（现有 curator 用语）；不做 `lastSkip`；ReviewPage 状态优先级：名单空/非法 > reviewEnabled=false > inject > 正常；`reviewEnabled=false`+白名单 on 显示「自动复核已停用；白名单模式仍会拒绝名单外模型写技能或记忆」；诊断 AREA_PLAIN 加 `review`/`model-whitelist` 白话映射（未知 detail 回退原文）；中文定稿看 `COPY-DECK.md`，实现前走 `catalog/pages.ts` 8 语行 + 母语审校/390 截图验收。
+15. **G0 扩充（R4/R5/R6）**：G0-1..G0-8 保留并细化；新增 G0-9 row 失败粒度/runtime 挂门；G0-10 预算 AST/对象数组 schema 顺序与读取异常；G0-11 curator LLM 提名路径；G0-12 读取异常/降级升回配置保留；G0-13 notice/aborted/pending debt/重启边界；G0-5 必须在只装 family 的 fresh profile 验证 `remote.models` 来源（由 `api/remotes` 提供，若不在图里需加包触发 G05 或走 host 路由——不降级手输）；G0-8 先由源码确认 `--deep`/`curate.nominate` prompt 只读（`jobs/specs.ts:65-109`）、`learn` 为 inject，仍需验 job 子会话工具面；真实模型发布门槛、8 语母语、390 截图列入验收。
+
+### 0.3 底层保留（v1/v2 正确项）
+
+按轮次实际模型（`assistant/message.message.source`；非 request/header、非 current）、精确 `{provider,model}` 对象身份、忽略 reasoningEffort、pinned aux、domain ALS（带 `UNKNOWN` 哨兵）、公开 `tools/pre-execute` 单点写门（memory 全写；skill_manage 只读 `inspect/list/review` 其余/未知/缺 action 写）、默认 off 零变化、空列表阻止开启、不自动改 reviewMode、无搜索、不做新 error code（`PROTECTED`+`reason=model-whitelist`）、不新增 row/路由/服务、merge 命令不管。
 
 ## 1. 范围、不变量与边界
 
-### 1.1 需求（用户确认）
+### 1.1 一句话机制
 
-- **只做 all 范围**：白名单模式开启后同时限制：① 自动复核（`turn/end` 触发，含 skill 自动总结/记忆自动保存）；② 模型写工具 `memory` 与 `skill_manage` 的所有写操作。只读保留（§3.6）。
-- 开关名 **「白名单模式」**，默认关闭；关闭时与 0.78.0 完全一致，无诊断噪声；关闭不删除已保存白名单。
-- **强模型轮次触发、弱模型轮次不触发**：按轮次实际提交的模型判定；会话中途切模型，后续轮次按新模型。混合模型轮次（同一轮出现名单外模型）不触发。
-- **只允许 aux 模式**：白名单开时自动复核仅 `reviewMode=aux` 可运行；inject 不运行自动复核；写门不受 reviewMode 影响。
-- **UI**：开关 + 多选模型白名单（模型目录多选）在设置页；文案白话。
-- **merge 命令不管**。
+**自动复核**：只统计每轮实际提交的模型响应路由；一轮里所有路由都在白名单才触发，由该轮最后一条模型响应的路由 P 执行 aux 复核；名单外/未知/混合轮次不触发、不记债务、不通知。
+**写入**：所有 `memory` 与 `skill_manage` 写调用在平台 `tools/pre-execute` 被拦（早于审批/确认/执行）；当前调用所属模型（aux 内为 pinned P，否则为最新已记录请求模型）不在名单 → 拒绝并返回可行动错误；只读/搜索放行。
+**白名单模式默认关闭**；开启时必须有至少一个模型、运行位置为「插件内辅助」；关闭时行为与 0.78.0 完全一致。
 
 ### 1.2 不变量
 
-- **I1 关闭无副作用**：`modelWhitelistMode` 非 true（默认 false）→ 自动复核、旧 aux、工具调用、诊断全部原行为；列表仅保存不生效。
-- **I2 强轮次才自动复盘**：自动复核仅当该轮 `assistant/message` 记录的所有实际模型路由都非空且在白名单内；任一不在/未知/混合含名单外 → 不触发、不调用 `review.turnEnd`、不增/耗债务、不推进完成计数、不注入；记录诊断。
-- **I3 谁执行谁受限**：aux 由该轮最后一次 `assistant/message` 的模型 P 执行（pinned，不随之后切模型改变），且执行入口复检 live 配置；工具写调用用“本次调用所属模型”：aux 内为 pinned P（domain ALS），其他为 `lastUsed`（平台投影/最新请求头）；不用 `pending/current()`。
-- **I4 写入失败不落盘**：写门在 `memory`/`skill_manage` 的 `tools/pre-execute` 以 `deny` 返回，早于 approval/confirm/body；不产生半写；threat/budget/approval/保护顺序不变。
-- **I5 fail-closed**：模式开且模型未知、名单空/非法、配置异常、无 pinned、aux 执行时 pinned 不在名单 → 自动复核不运行；写调用拒绝。模式关闭时无视名单异常（保持关闭即原行为，但配置 schema 仍可报错，见 §3.2）。
-- **I6 非模型写者不受限**：工作台/路由/命令、用户审批/拒绝、`/evolution skill undo|restore|pin|unpin`、`/graph edit|delete`、curator 自动整理、merge、迁移、用户动作不拦；`skill`/`skill_search`/`memory` 读取视图/自动注入（只读）不拦。注意：`skill`/`skill_search`/`skill_manage inspect/list/review` 作为读取工具仍可能写 usage/read-evidence 遥测（`platform/tool-evidence.ts`），这不属于修改 skill 正文/记忆内容，文档明确。
-- **I7 配置不丢**：目录加载/刷新/失败、只读、冲突均不自动改/清已保存名单；只有用户明确保存移除、或恢复默认（模式开时确认）才移除；面板草稿规则见 §5.3。
-- **I8 不自动跨字段写**：白名单开关不改写 `reviewMode`；不新增 row/card/route/error code；不改平台源码/不要求新平台 API。
+- **I1 关闭无副作用**：`modelWhitelistMode` 非 `true` → 自动复核、旧 aux、工具、诊断全部原行为；名单保留不生效。
+- **I2 强轮次才自动复盘**：仅对 `completed` 轮、该轮所有 `assistant/message.source` 路由非空且在白名单内 → 触发；否则不调 `review.turnEnd`、不增/耗债务、不改 completion 计数、不通知；诊断记录。非 completed 轮走现有 `turnEnd`。
+- **I3 谁执行谁受限**：aux 由 pinned P（该轮最后 assistant 路由）或 `UNKNOWN` 执行；工具调用所属模型：aux 内为 ALS（pinned 或 `UNKNOWN`），其他为平台投影 `lastUsed`（备选 `session.requestHeader()`）；不用 `current()`/pending。
+- **I4 写入失败不落盘**：pre-execute deny 早于 approval/confirm/body；被拒调用不产生 DB/file 写入；threat/budget/approval/保护顺序不变。
+- **I5 fail-closed（收窄且定义清楚）**：当 review 模块已激活、白名单配置可读且 mode 为 on 时，以下均判“不允许”：模型未知（含 ALS `UNKNOWN`、无投影/请求头）、名单空、配置非法/读取异常、aux 无 pinned、pinned 不在名单、执行时 reviewEnabled=false 或 reviewMode=inject（仅 aux 门）；自动复核不运行、写调用拒绝。**若整个 `会话回顾`（review）模块未安装/未激活/其配置不可读**：白名单 UI、自动复核与配置一起不存在（功能随模块关闭）；不在标准 all/host 安装中出现；release notes/docs 不声称“任何情况下 fail-closed”，G0-9 实测行失败粒度。
+- **I6 非模型写者与边界**：工作台/路由/命令、用户审批/拒绝、`/evolution skill undo|restore|pin|unpin`、`/graph edit|delete`、手动 `/evolution condense`、merge 命令、迁移不拦；`curator` 自动 tick 的 LLM 提名在治理模型不在名单时跳过（确定性规则仍跑，见 §3.5）；`skill`/`skill_search`/`skill_manage` 只读三动作/`memory` 读取视图/自动注入（只读）不拦，但读取仍可能写 usage/read-evidence 遥测（不改内容）。`feedback`/`pin`/`unpin` 是写，会被拦。
+- **I7 配置不丢**：目录加载/刷新/失败/只读/冲突均不自动改/清名单；只有用户显式保存移除、或恢复默认（模式开时确认并原子关模式）才移除；面板草稿规则见 §5.3。
+- **I8 不自动跨字段写、不新增 row/card/route/error code、不改平台**。
 
-### 1.3 边界（写入用户文档/设置提示，不用全称句）
+### 1.3 边界（写入 UI「更多说明」、COPY-DECK、docs 与发布记录）
 
-- 用户可见范围句：「不在名单里的模型不能直接改技能或记忆；它们在名单外时不会触发自动总结/自动保存」——不写「弱模型不会以任何方式修改」。
-- 手动 `/evolution review`、`/evolution review --deep --skills`、`/evolution learn`：用户主动触发；自动门控不拦，若由非白名单模型执行写入，写工具门禁仍拒绝（弱模型绕不过）；真实模型/子会话行为待 Phase 0/验收。
-- 手动命令 `/evolution merge` 及自动整理 curator：不在白名单范围（merge 按用户要求不管；curator 使用治理模型/活跃门控，不改）。**白名单模式与 `reviewEnabled=false` 同时存在**：自动复核关闭（原有总开关），写门仍生效。
-- 工作台、`/evolution skill undo|restore` 等用户操作不受限；job 子会话已有 `job-child-read-only`；子代理按自己会话的轮次模型判定（继承/覆盖后的实际模型）。
-- review 行未挂载/配置不可读时功能静默关闭（与现有 review 行缺席一致）；配置 schema 加载失败按平台既有行为，行可能不激活（Phase 0 记录）；运行解析异常时按模式开+非法名单 fail-closed（§3.2）。
+- 白名单拦截范围 = **自动复核** + **通过插件写入工具 `memory`/`skill_manage` 的修改**。**不拦**模型用 shell/文件编辑/run_code 等其它工具直接改磁盘上的技能/记忆文件或 DB，也不拦外部编辑经 external sync 导入（`docs/features.md:47,59`、`docs/security-and-operations.md:3-12`）；不改 DSH 对 shell/文件工具的权限与沙箱。用户句写「尝试**通过插件**改技能或记忆会被拒绝」，不写「弱模型不会以任何方式修改」。
+- 查看/搜索永不拦；仍记 usage/read-evidence（`skills.usage.enabled` 开启时）；`feedback` 计入写会被拒。
+- 手动 `/evolution review|--deep|learn`：不自动触发；手动 review 由当前模型执行提示，弱模型写会被 pre-execute 拒；`--deep`/`curator.nominate` 的 job prompt 为只读（`jobs/specs.ts:65-109`），`learn` 是 inject；job 子会话工具面/只读保护待 G0-8 真机确认；G0-8 结果回写 UI/docs；未确认前不作“完全无绕道”承诺。
+- `curator` 自动整理：确定性规则（不调用 LLM 的过期/归档/清理等）仍按现有配置/活跃门控运行；**自动 tick 的 LLM 提名**在治理模型不在名单时跳过（§3.5）；手动 condense 不受限；`merge` 命令不管。
+- review 行未激活/配置不可读：白名单 UI/配置/门/自动复核一起关闭（模块未装）；标准 all/host 恒含 review；G0-9 记录行失败粒度；若后续要求“review 模块故障时写门仍在”，需把配置所有权迁到 runtime 行并加独立卡（架构变更，不在本版）。
+- `reviewEnabled=false` + 白名单 on：自动复核停用（原有总开关），写门仍生效；复核页/设置明确说明。
+- 子代理按自身会话模型判定；job 子会话已有只读保护（G0-8 确认）；桌面端、真实模型强弱效果未验证，不声称。
 
-## 2. 源码事实（评审后修正）
+## 2. 源码事实（v3 修订后）
 
-- **平台模型选择**：`ModelSelection {provider, model, reasoningEffort?}`（`core/agent/src/types.ts:79-86`）；`AgentModel.current()` = `pending ?? lastUsed ?? options`（`model-selection.ts:106-121`），**是下一步选择**；`modelSelection` 投影 `lastUsed` = 最近 `request/header` 的 `header.config`（`model-selection.ts:73-91`；wire `{lastUsed,next}`），由 agent-loop 注册（`agent-loop/src/index.ts:218`），公开读 `ctx.sessionProjections.getProjections(session,['modelSelection'])`（`session-projection/src/index.ts:561-579`）。
-- **请求头不是每请求/每轮**：`agent-loop/src/agent.ts:657-673` 仅在首次/header 变化/startsRequestSeries 时 append `request/header`；`agent.ts:125` 标志实例期只置一次；`request/reconstruction` 测试证明同模型多轮/多 step 只 1 个 initial。**不能把 `request/header` 当轮次模型来源**。
-- **每步实际模型**：`assistant/message` 在模型响应结算后、工具批次前追加（`agent-loop/src/agent.ts:549-575`）；`message.source = {kind:'model', provider, model, ...}`（`core/llm/llm/src/message.ts:192-195`；构造见 `createAssistantMessage`）。`session/event` 原样投递事件（`session-store/src/index.ts:481-494`；平台测试 `ctx.on('session/event')` 读取 request/header：`agent-loop/tests/contract-regressions.spec.ts:659-662`）；`normalizeSessionFeedEvent` 已映射 `assistant/message → assistant-message`（`tool-events.ts:400-420`）；`rows/review.ts:171-229` 的 listener 已处理 `assistant-message`，但当前在 `sessionAudited(sessionId)` 早退之后。**v2 在早退前无条件累计 route**。
-- **写工具与策略点**：`memory` 工具全部为写（`rows/memory.ts:193-245`；读视图/注入不经过它）；`skill_manage` 14 actions（`domain/skills/skill-write-service.ts:51`），只读 = `inspect|list|review`，其余含 `feedback`/`extract`/`pin`/`unpin`/`create`/`update`/`patch`/`delete`/`write_file`/`remove_file`/`restructure` 为写；`tools/pre-execute` 为公开 waterfall（`core/tools/src/events.ts:18`；`exec` 带 `name`、已解析冻结 `arguments`、`agent`、`callId` 等 `contracts.ts:249-330`），`deny` 形状 `{kind:'deny', reason:string, info?:{name,code,reason?}}`（`contracts.ts:473-485`），在 ask/approval/guards/dispatch 之前执行（`pipeline.ts:312-340`），覆盖 native/PTC（`interception.spec.ts`、`ptc.spec.ts` 用例见 R2 报告）。模型可见失败文本 `Error: <reason>`；`info` 进 durable `tool/result.error.info`。
-- **层级约束**：`verify-structure.mjs:72-83`：`platform` 只能 import `platform/shared/kernel`，`domain` 只能 import `domain/shared/kernel/diagnosis`；`rows` 可 import `rows/kernel/domain/platform/jobs/shared`。`RAW_EVENTS` G05 禁止 normalizer 外出现 `session/event` 等 raw 字面量（`verify-platform-contract.mjs:537,583`）；本设计不新增 raw session 监听（`rows/review.ts` 现有 `attachToolEvents` 已合规）。
-- **对象数组配置先例**：平台 `model-selection-settings` 使用 `z.array(z.object(...)).volatile()`（R2 报告引用 `model-selection-settings.ts:34-39`；`ui-settings/tests/config-form.client.spec.ts:192`）；家族 `threatExemptLabels` 为 string array。仍列 Phase 0 集成验证（review 行）。
-- **模型目录**：客户端 `ctx.remote.models.catalog()` 返回 `RemoteResult<ModelCatalog>`（`ui-model-selection/src/client/catalog.ts:57-69`；`ModelCatalog={default,routableProviders,groups[{id,name,models[{id,name,description?,badge?}]}],failures[{id,name,message}]}`，`api/settings-controller/src/types.ts:50-93`）；平台插件 inject `'remote','remote.models'`（`ui-model-selection/src/client/index.ts:109`）。家族首选可选 `ctx.inject(['remote','remote.models'],...)`/`ctx.get('remote.models')`；manifest `dsh.client.inject` 保持 6 项不变（`remote.models` 不是 manifest 包；G05 `CLIENT_INJECT` 不含）。**Phase 0 验证**；失败走 host 路由备选或停下确认（不降级为手输文本）。
-- **ALS 先例**：`domain/skills/edit-round.ts:10-21` 用 `node:async_hooks`；`domain/review/service.ts:565-568` 在 `runWithEditRound` 绑定；`rows/skill-authoring.ts:225` 读取；`platform/confirm.ts:95-103` 是平台侧另一套。domain 内使用 `AsyncLocalStorage` 不违结构规则。
-- **现有设置/模型/复核 UI**：`PARAM_CARDS` 7 卡 44 字段（review 8，`client/models/params.ts:118-128`）；`SettingsPage.tsx:12-82`、`SettingsCard.tsx:23-72`、`SettingsField.tsx:23-75`；`settings-ops.ts:17-50`；无 checkbox/多选原语（`client/ui/primitives/` 仅 Button/Switch/ErrorBoundary/cx）；`ReviewPage`/`ReviewViewPayload`（`shared/contract.ts:103`、`pages/Review.tsx:37`）；诊断 `AREA_PLAIN` 无 review（`models/diagnostics.ts:174,179`），`Diagnostics.tsx:118-122` 原样展示 detail。
-- **预算/账**（实测）：rows 1492/1500、platform 3891/4000、shared 2659/2712、client 8192/10000、total 44288/50000、files 275/380、maxFile 598/600（vault）、fn.ge80 29/30、row apply 160/200、`createReviewPorts` 98/100、`SettingsPage` 80、`tests.maxSpec` 922/1000 左右；`verify-parity.mjs:65` C2_PARAMS 闭集 99、`:152` EXPECTED_REQUIREMENTS=360、`:540` tier E3 44、`:659-661` e3Count 44；`commands/routes` 断言 99；`settings-save` 44/27/10/7；`config-schema` 44；`i18n` 44。
+- `assistant/message` 在每步模型响应结算后、工具批次前追加；`message.source={kind:'model',provider,model,...}`（`core/agent-loop/src/agent.ts:548-575`；`core/llm/llm/src/message.ts:192-195`）；失败/重试未提交只写 `assistant/attempt`（`agent.ts:503-530`），不计入本轮路由。`request/header` 仅 initial/resume/change/series 追加（`agent.ts:125,657-673`；`tests/request-reconstruction.spec.ts:96-133`），**不能做轮次来源**；`rows/review.ts:198-203` 已消费 `assistant-message`，`normalizeSessionFeedEvent` 映射见 `tool-events.ts:400-420`。
+- 投影 `modelSelection.lastUsed` = 最近 request/header 的模型（`model-selection.ts:73-91`），由 agent-loop 注册（`agent-loop/src/index.ts:218`）；`sessionProjections.getProjections(session,['modelSelection'])` 公开同步（`session-projection/src/index.ts:561-579`）；`Session.requestHeader()` 存在（`core/session/src/session.ts:189`）；`current()` 仍是 `pending ?? lastUsed ?? options`（`model-selection.ts:106-121`）。
+- `tools/pre-execute` 公开 waterfall（`core/tools/src/events.ts:18`）；`exec` 带 name/parsed frozen args/agent/callId（`contracts.ts:249-330`）；`deny` `{kind:'deny',reason:string,info?:ToolErrorInfo}`（`:473-485`）；先于 ask/guards/body（`pipeline.ts:312-340`）；模型可见 `Error: <reason>`；`info` 进 durable `tool/result.error.info`；root 监听收 agent-scoped 调用、PTC/aux 均传 `agent`（R4/R5 引 `scope/src/index.ts:170-185`、`ptc.ts:568-579`、`review-aux.ts:115-119`、`interception.spec.ts`）；平台插件 root 监听先例 `experimental/auto-review/src/index.ts:745`。
+- `ReviewService.run`：`#executeAux` 在 `runWithEditRound` 内（`domain/review/service.ts:565-568`；`aux-delivery.ts` → `review.run`）；`aux-delivery.ts:13-23` 入参无 config，`review.settings()` 只有 review 设置（`service.ts:223-226`）；`aux-queue.ts:7-11,20-24,45-60` 每会话仅最新 pending；`turnEnd` 语义：`reviewEnabled=false` 早退、`settlesHere`、aborted debt 合并、pendingDebt（`service.ts:334-410`）；`completion` 仅 completed（`model.ts:261`）；`ackDelivery(false)` 只回滚 completion one-shot（`service.ts:310-328`）。
+- 结构/预算：platform 仅可 import platform/shared/kernel，domain 仅 domain/shared/kernel/diagnosis（`verify-structure.mjs:72-83`）；`node:async_hooks` 在 domain 允许（`verify-structure.mjs:112-115`；`domain/skills/edit-round.ts:10-21`）；`RAW_EVENTS` 禁止 normalizer 外 raw session 字面量（`verify-platform-contract.mjs:537,583`）。实测预算（rc5 TS）：rows 1492/1500、platform 3891/4000、shared 2659/2712、client 8192/10000、total 44288/50000、maxFile 598/600（vault）、fn.ge80 29/30、row apply 160/200、`createReviewPorts` 98/100、`SettingsPage` 80、`ReviewPage` 85、`buildRunChecks` 90、tests.maxSpec 922/1000、scripts 7404/8000。
+- G06：C2 = 旧 99 映射、tier E1 14/E2 39/E3 44/E4 2、360 条冻结指纹（`verify-parity.mjs:15,65,152-153,169,514-540,626-640,659-661`）；`PARAM_CARDS` 44 C2 字段（`params.ts:62-143`）；`config-schema.test.ts:156-200` 要求 volatile 顺序=card keys、默认值逐项；`settings-save.test.ts:10-15` 44/27 number/10 switch/7 select；`i18n.test.ts:41-68` 扫描中文 `t()` 8 语 + 44 字段。
+- 模型目录：`remote.models.catalog()` 返回 `RemoteResult<ModelCatalog>`（`ui-model-selection/src/client/catalog.ts:57-69`；`types.ts:50-93`）；`ui-model-selection` inject `'remote','remote.models'`（`index.ts:109`）；`api/remotes` 提供；manifest `dsh.client.inject` 不含该服务（`verify-platform-contract.mjs:58,309-312,523`）。
+- curator：`curator.llmReview` 开时用治理模型 `curatorProvider/curatorModel` 提名（`domain/curator/service.ts:379-386,318`、`run.ts:86-137`），审批默认关时 `home.apply`（`run.ts:69-77`、`config-schema.ts:27-30`）；`jobs/specs.ts:65-109` 中 review.deep/curator.nominate prompt 只读；`/evolution learn` 是 inject（`commands.ts:479-495`）；merge 用 session actor（`merge/service.ts:482`）。
+- 文件旁路：skills/memories 物化目录可被外部编辑/同步导入（`docs/features.md:47,59`、`docs/security-and-operations.md:3-12`）；`skill_manage` 14 actions（3 只读/11 写；`skill-write-service.ts:51`）。
+- 现有术语/UI：review 卡标题「会话回顾」、hint「自动复核的检查间隔与运行位置…」、`reviewEnabled` label「启用自动检查」、`reviewMode` values「插件内辅助 / 当前会话（调试）」、`ReviewPage` 标题「复核」；「自动整理」属于 curator（`param-copy.ts:15,18,59`）。ReviewPage 85 行、`buildRunChecks` 90 行接近 100 行上限；`SettingsCard.tsx:42-66` 顺序渲染字段+兼容脚注；`SettingsField` switch/select 直接 `onSave`；`SettingsPage.tsx:48-52,71` 折叠直接改 openCards。
 
 ## 3. 核心设计
 
 ### 3.1 模型身份与配置
 
-- 身份 `ModelRoute = {provider: string, model: string}`；忽略 `reasoningEffort`；展示名不参与匹配。
-- 两个 `.volatile()` 字段（`review` 行，`platform/config-schema.ts:143+`）：
-  - `review.modelWhitelistMode: boolean`，默认 `false`。
-  - `review.modelWhitelist: array<{provider:string, model:string}>`，默认 `[]`。
-- 持久化对象数组（不做字符串拼接/拆解）；UI 内部 key 用不透明 `provider + '\0' + model`（不解析）；normalize：trim、保序去重（按 `provider\0model`）、丢弃空值；非法结构（非数组、条目缺非空字符串、多余字段不要求但忽略）→ `invalid`；匹配用 Set。
-- 运行时读配置：每次决策 live 读取；`readWhitelistConfig(config)`：
-  - `modeRaw = config.get('review.modelWhitelistMode')`：`undefined|false` → off；`true` → on；**其他值 → on+invalid**（不把 `"true"` 等当 false 放行）。
-  - `listRaw = config.get('review.modelWhitelist')`：`undefined` → []；合法数组 → normalize；否则 invalid。
-  - 模式 on 且（`invalid` 或空列表）→ 拒绝所有自动复核/写（reason `config-invalid` / `empty-list`），诊断一次/按跳过记录（避免刷屏可接受）。
-  - 模式 off → 功能关闭（不因列表非法而拒绝；schema 自身会校验部署配置）。
-- 默认值不写入部署 patch/生成物；不改 `gen.mjs`/row 行数；`gen-platform-line` 无关。
+- `ModelRoute={provider:string, model:string}`；忽略 `reasoningEffort`；展示名不参与匹配；对象数组持久化（不拼接）；保序去重（按 `provider\0model`）；trim。
+- 两字段追加在 `reviewConfig` **末尾**（`volatile`，顺序必须与 `PARAM_CARDS` review 卡字段一致）：
+  - `review.modelWhitelistMode: boolean`，默认 `false`（严格布尔）。
+  - `review.modelWhitelist: z.array(z.unknown()).default([]).volatile()`（宽松数组，单条坏数据不让 row 拒载；运行时/UI 校验；若 G0-6 证明 `.volatile()` 必须强类型则改对象数组并在 UI 修复路径处理，不改变语义）。
+- `readWhitelistConfig(raw, readError?)`（domain 纯函数，输入原始两个值；读取异常由调用方捕获后传 `readError:true`）：
+  - `mode`：字面 `undefined|false` → off；字面 `true` → on；其它类型/读取抛错 → on+invalid。
+  - `list`：`undefined` → `[]`；数组 → 逐项校验 `{provider:string nonempty, model:string nonempty}`（trim）；有任何非法条目 → invalid；非数组 → invalid。
+  - 模式 off → 功能关闭（名单仍原样保留；不因坏数据拒绝写）。模式 on 且（invalid/空）→ deny-all/跳过 + 诊断 `config-invalid`/`empty-list`。
+  - 线上读取异常：catch 视为 on+invalid（不是 off）；但 `review` 行未激活导致 config 值整体不可读（`undefined`）按 I5 边界（模块未装，功能随模块关闭；G0-9 记录）。
+- 配置在线生效；写入只经 configForms 用户层（review row）；默认值不写 patch；关闭不删列表。
 
-### 3.2 自动复核：轮次捕获与门控（`rows/review.ts` + domain 纯策略）
+### 3.2 轮次路由与自动复核门控
 
-- **无条件 route 捕获**（不依赖白名单开关、不依赖 `sessionAudited`、不依赖 `reviewEnabled`）：
-  - 在 `routes/review.ts` 的 `listener` 最前（`normalizeSessionFeedEvent` 之前或之后均可，但必须在 `sessionAudited` 早退前）处理：
-    - 原始 `turn/start`：为该 `sessionId` 建立/重置轮次记录 `{started:true, routes:[], last:undefined}`（与消息累加器分开，`TurnAccumulatorStore` 同类 TTL/cap；turn-end/dispose 清理）。
-    - 原始 `assistant/message`（或归一化 `assistant-message`）：取 `data.message.source`（`{kind:'model',provider,model}`）；校验非空字符串；保序去重加入 `routes`，更新 `last=route`。若该轮记录不存在（插件在轮中加载）：创建 `{started:false,...}` 并照常累计，但保留 `started:false`。
-    - `turn/end`：在现有 `sessionAudited`/`reviewEnabled` 流程前，读取该轮 route 记录；白名单开时按 §3.3 判定；判定结果与 pinned `last` 传给 `deliver`。记录随后删除（无论是否 audited）。
-    - 插件若在 turn/start 前加载（正常），`started:true`；若插件在轮中加载，`started:false` → 白名单开时该轮 fail-closed（`model-unknown`，下一次 turn/start 恢复）；直接工具门不受影响（读投影，见 §3.3）。
-  - 不新增 raw session 监听：复用 `rows/review.ts:230-232` 现有 `attachToolEvents`；不扩展 `request/header` normalizer（assistant/message 已归一化，listener 已有分支；原始 `turn/start`/`assistant/message` 可用归一化 kind 读取；`started` 判断：若记录不存在则 started:false；`turn-start` 建立 started:true；归一化已足够，不需要 raw 字面量）。**注**：若在 `sessionAudited` 早退前执行，需把归一化放在早退前；`normalizeSessionFeedEvent` 不消耗/无副作用，可安全提前；`attachToolEvents` 已只订阅一次。
-  - 为什么不采用 request/header：§2；为什么不用 projection `lastUsed` 做轮次集合：它只给最后一次请求，无法识别混合轮次；`assistant/message.source` 覆盖每个已提交模型步骤（含发起工具的步骤），且对失败未提交尝试不计（未产生写入）。`P` = 本轮最后一条 assistant/message 的 `source` route。
-- **判定（`domain/model-whitelist/policy.ts` 纯函数 `evaluateTurn`）**：
-  - 返回 `{kind:'off'}`（配置非 true）或 `{kind:'allow', model:P}` 或 `{kind:'skip', reason:'requires-aux'|'model-unknown'|'empty-list'|'config-invalid'|'not-allowed', models:[...]}`。
-  - 模式 on 时：
-    - `reviewMode === 'inject'`（严格等于注入；缺失/非法按 aux，与 `domain/review/service.ts:66-67` 同口径）→ skip `requires-aux`。
-    - `reviewEnabled === false` → 保持原逻辑（不触发、不记白名单 skip；写门仍生效）。
-    - `started === false` 或 `routes.length === 0` 或 `last` 缺失 → skip `model-unknown`。
-    - 名单 invalid → `config-invalid`；空 → `empty-list`；任一 route 不在 Set → `not-allowed`（附 routes）。
-    - 全部通过 → allow，pinned = `last`。
-  - 模式 off → off（现有逻辑）。
-- **`deliver` 集成**（`rows/review.ts:131-169`）：
-  - 白名单开时，在调用 `review.turnEnd` **之前**同步评估（`review.settings()` 或 live config 读一次 `reviewEnabled/reviewMode`；纯函数判定不 await）。skip → 记录诊断（`host.diagnostics.record('review',{code:'review.model-whitelist-skip',detail})`）、清理本轮消息 accumulator/route 记录、直接 return；**不调用 `review.turnEnd`**（不推进 cadence/completion 计数、不增/耗债务、不设 notice、不改变 one-shot）。off → 原逻辑不读/不记额外信息。
-  - allow → 继续调用 `review.turnEnd`；若返回 `plan` 且 `plan.mode==='aux'` → `auxQueue.push(sessionId, plan, turn, acc.messages, pinned)`；若返回 `plan.mode==='inject'` 而当前 live 配置仍 whitelist on（模式在 turnEnd 前后被切成 inject 的竞态）→ **不注入**；`review.ackDelivery(sessionId, plan, false)`；记录 `review.model-whitelist-requires-aux`；return。若白名单在 turnEnd 后已变 off → 按现有逻辑执行（以 live 为准；模式已关，不拦）。非 completed 的 turn 保持现有 `review.turnEnd` 流程（不会产 plan）；诊断只对 completed 白名单 skip 记录（避免 aborted 噪声）。
-  - **aux 执行复检（`domain/review/aux-delivery.ts`）**：`deliverAuxReview` 接收 `model?: ModelRoute`；在 `agents.get`/`createPorts` 前读取 live whitelist config：
-    - 模式 on：`route = model`；若 `!route` → 不调 ports/LLM；`review.ackDelivery(sessionId, plan, false)`；诊断 `review.model-whitelist-skip reason=no-pinned`；return（无通知）。若 `!allowed(cfg, route)` → 同上，reason `empty-list|config-invalid|not-allowed`；return（不调 LLM、不发 completed 通知）。若允许 → `createPorts(llm, agent, tools, route)` 并把 route 传 `review.run({modelRoute})`。
-    - 模式 off：`route` 有值则传（保留强轮次 pinned），否则传 undefined 走旧 `current()` 行为；不重新门控。
-  - `auxQueue.PendingAux` 加 `model?: ModelRoute`；`push` 末参；每会话仍只保留最新 pending（现有语义）；`model` 与 plan 同生命周期。
-  - `ReviewService.run` 增可选 `modelRoute`；`domain/review/service.ts:565-568` 在 `runWithEditRound` 处同时 `runWithReviewModel(modelRoute, ...)`（仅当 modelRoute 有值；无值旧行为）；`platform/review-aux.ts` 的 `createReviewPorts(llm,agent,tools,selection?)` 用 `selection ?? agent.model.current()` 作为 `llm.stream` 的 provider/model 与 assistant prefix source（既存 `:66,:79-86`）；保持函数 ≤100 行（当前 98，需压缩/抽 helper，见 §6）。
-  - 通知：skip 发生在 `review.run` 之前 → 不会产生 `reviewNotice` completed 通知；已存在的旧通知窗口逻辑不变。
+- **无条件轮次路由记录（domain 纯 `TurnRouteTracker`；rows/review 仅转发）**：
+  - 在 `rows/review.ts` 现有 `attachToolEvents` listener 的 `normalizeSessionFeedEvent` 之后、`sessionAudited(sessionId)` 早退之前调用 `routeTracker.observe(sessionId, normalized)`；`turn-start` 建 `{started:true,routes:[],last}`；`assistant-message` 取 `data.message.source`（`kind==='model'`、provider/model 非空字符串；不读 `assistant/attempt`）保序去重加入 `routes`、更新 `last`；记录不存在（轮中加载）建 `started:false` 并累计；`turn-end` 交出并删除；TTL/cap 与现有 accumulator 一致。`started=false` 时白名单 on → `model-unknown`；下一轮恢复。
+  - 不改 `platform/tool-events.ts`（`assistant-message` 已归一化；无新 raw 字面量）；`normalizeSessionFeedEvent` 提前到 `sessionAudited` 前（纯函数无副作用）；消息 accumulator 仍只对 audited 会话维护；路由 tracker 对所有会话。
+  - 为什么只看 assistant source：它代表实际提交并可能发起工具调用/产生记忆的模型步骤；未提交 retry 不产生写入，不计；`request/header` 稳态缺失；`lastUsed` 只给最后一次，不做轮次集合。
+- **判定纯函数 `evaluateDelivery(rawCfg, {started, routes, last, reviewEnabled, reviewMode})`**（domain）：
+  - `reviewEnabled !== true`（字面 false/未设？reviewEnabled 默认 true；用 `settings.reviewEnabled === false` 判；domain `review.settings()` 提供有效值）→ 返回 `{kind:'off-by-switch'}`；调用现有 `review.turnEnd`（不记白名单跳过）。
+  - `reviewMode === 'inject'`（严格）→ `{kind:'skip', reason:'requires-aux'}`。
+  - `started !== true || routes.length===0 || !last` → `model-unknown`。
+  - cfg invalid → `config-invalid`；空 → `empty-list`；任一 route 不在名单 → `not-allowed`；else `{kind:'allow', pinned:last}`。
+  - 顺序：reviewEnabled → inject → 路由/名单；避免 disabled 时误报 inject。
+- **`deliver` 集成**：
+  - 只有 `reasonKind === 'completed'` 轮做白名单预判；非 completed 轮照旧调用 `review.turnEnd`（不改变既有 notice/aborted/debt 行为）。
+  - completed：
+    - 若 `reviewEnabled === false` → 现有 `review.turnEnd`（返回无 plan；不记白名单）。
+    - 否则 `evaluateDelivery`；skip → 记录诊断 `review.model-whitelist-skip`（结构化 detail：`{reason,models,allowed}` 安全截断）、清理本轮消息 accumulator、**不调用 `review.turnEnd`**、return；不增/耗债务/completion/notice。行为明确：既有 inject notice window 不在此弱轮结算（留待下一次允许的强轮或关闭白名单后的原逻辑）；pending/既有 debt 不在此弱轮合并；aborted 轮不走该分支；诊断只记 completed 跳过。
+    - allow → `review.turnEnd`；若 plan 为 aux → `auxQueue.push(sessionId, plan, turn, acc.messages, pinned)`；若 plan 为 inject（模式在 turnEnd 前后被切为 inject 的竞态）且当前 live 配置 whitelist on → 不注入、`ackDelivery(sessionId, plan, false)`、记 `requires-aux`、return；若白名单已 off → 按现有逻辑。
+  - 无 `lastSkip`；review.view 静态状态见 §4。
+- **`ReviewService.run` 与 ALS**：
+  - `domain/model-whitelist/context.ts`：`AsyncLocalStorage<ModelRoute | typeof UNKNOWN>`；`runWithReviewModel(routeOrUnknown, fn)`、`currentReviewModel()`（返回 route/UNKNOWN/undefined）。
+  - **所有** aux 运行（含旧队列无 pinned）在 `ReviewService.run` 的 `runWithEditRound` 外层同时包 `runWithReviewModel(modelRoute ?? UNKNOWN, ...)`；有 pinned 用 P；无 pinned 用 `UNKNOWN`；确保运行中开白名单时写门不会回退到 `lastUsed` 放行。
+  - `platform/review-aux.ts`：`createReviewPorts(llm, agent, tools, selection?)` 用 `selection ?? agent.model.current()`（98/100 行；若需净增则压缩 helper，不超 100）。
+  - `RowContext`/`domain` 分层：`ReviewService.run` 可 import domain context；platform 不 import domain。
+- **aux 队列/执行前 live 复检（`aux-queue.ts` + `aux-delivery.ts`）**：
+  - `PendingAux` 增加 `model?: ModelRoute`、`readWhitelist: () => WhitelistConfig`（`createAuxQueue` deps 新增 `readWhitelist`，由 rows/review 传 `() => readWhitelistConfig(...)`；`deliverAuxReview` 入参新增 `readWhitelist`、沿用 `model`）。
+  - `deliverAuxReview` 执行入口（`agents.get`/`createPorts` 前）：
+    - 读 `cfg = readWhitelist()` 与 `review.settings()`（reviewEnabled/reviewMode）。
+    - **模式 on**：若 `reviewEnabled === false` → skip（reason `review-disabled`）；若 `reviewMode === 'inject'` → skip（`requires-aux`）；若无 pinned → skip（`no-pinned`）；若 pinned 不在名单/空/非法 → skip（对应 reason）；skip 均：不调 LLM、不发任何通知、`review.ackDelivery(sessionId, plan, false)`、诊断 `review.model-whitelist-skip`、return。
+    - **模式 off**：保留旧行为：有 pinned（强轮次入队后关模式）用 pinned；无 pinned 传 undefined 由 `createReviewPorts` 回退 `agent.model.current()`；不重新门控/不记白名单。
+  - 运行中把模式打开（旧 aux 已在跑）：ALS=UNKNOWN；写门按 I3 拒绝 → 弱模型写不了；若模式关闭，哨兵不拦（旧行为）。
+  - 运行中切 inject/reviewEnabled=false：后续工具写门按 live `reviewEnabled`/`reviewMode`？pre-execute 只按白名单/模型；aux 已启动且模式 on，工具写仍按 pinned P 允许（R4 只要求执行前跳过；运行中切换边界写入诊断/文档；若需更严在每 tool 判定加 live reviewEnabled，暂不做以避免半途中断已批准复盘；记为边界/E2）。
+- **为什么不用 turnEnd 回滚/双路径**：保持现有 service 语义；弱轮不调 turnEnd 的边界（notice/pending debt/aborted）在 §3.8 矩阵与测试中写死；不为此改 `turnEnd` 或双分支。
 
-### 3.3 工具写门禁：`tools/pre-execute` + 投影/ALS
+### 3.3 写入门禁：`tools/pre-execute` + domain 单入口
 
-- **注册**：`platform/model-policy.ts` 导出 `attachModelPolicyGate(ctx, deps)`；由 `rows/review.ts` 的 `apply` 调用一次（review 行在 all+host 都有；若 review 行缺席，白名单配置/门禁同时缺席，与 review 自动复核一致；文档边界写明）。`attach` 在 `ctx.effect` 中 `ctx.on('tools/pre-execute', handler)`；用结构类型 `on?`（参考 `platform/tool-events.ts:352`）；不新增 raw event 字面量；`ctx` root 监听（unscoped）接收全部 agent 的工具调用（native/PTC 嵌套/aux；Phase 0 验证）。
-- **deps**：`{config, get, diagnostics, decide, currentReviewModel}`；`get` 为 `safeGet(ctx)` 风格读取 `sessionProjections`；`decide` 为 domain 纯函数 `evaluateToolCall`/`classifySkillAction`；`currentReviewModel` 为 domain `currentReviewModel`（rows 导入后作为回调传入）——platform 不 import domain。
-- **handler**（waterfall `(exec, next)`）：
-  1. 读 `cfg = readWhitelistConfig(config)`；若 mode off → `return next()`（零开销/零诊断）。
-  2. 只处理 `exec.name === 'memory'` 或 `'skill_manage'`；其他工具 → `next()`。
-  3. `skill_manage`：从 `exec.arguments`（已解析对象，不二次 JSON.parse）取 `action`；`action ∈ {'inspect','list','review'}` → `next()`；其他（含缺失/未知 action/非字符串；`feedback`/`extract`/`pin`/`unpin` 等）→ 进入写门；`memory` 全部进入写门。
-  4. 路由解析（`domain/model-whitelist` 纯 `resolveCallRoute`）：
-     - 先 `currentReviewModel()`（aux 内 pinned，ALS）→ 若存在用之；
-     - 否则读 `sessionProjections.getProjections(exec.agent?.session, ['modelSelection'])?.values?.modelSelection?.lastUsed`（通过 `deps.get('sessionProjections')`；结构 `{getProjections?}`；异常/缺失→undefined）；若仍无，再尝试 `exec.agent?.session?.requestHeader?.()?.config`（同一最新请求头；Phase 0 验证）；
-     - 仍无 / provider/model 非空字符串不成立 → route=undefined（不读 `current()`）。
-  5. 判定 `decide(cfg, {tool, action, route})`：
-     - route undefined → deny reason `model-unknown`；
-     - cfg invalid → `config-invalid`；空名单 → `empty-list`；不在名单 → `not-allowed`；
-     - 否则 allow → `next()`。
-  6. deny：记录诊断 `model-whitelist.tool-denied`（detail 结构化/安全截断）；返回 `{kind:'deny', reason: <model-facing text>, info:{name:'EvolutionError', code:'PROTECTED', reason:'model-whitelist'}}`。**不调用 next()**，因此 body/confirm/approval/threat 都不执行。模型可见文本（reason）示例：
-     - `[PROTECTED] Current model "<provider>/<model>" is not in the Evolution whitelist; this memory write was blocked. Open Settings → Evolution → 会话回顾 → 白名单模式 to add the model or switch models. (tool=memory, model=<route>)`
-     - skill_manage 写明 `action=<action>` 与「不能修改技能」；model-unknown 写「无法确定本轮模型」。
-     - 不在会话里注入通知；仅工具失败结果自然回到会话（模型/用户可见）。
-- **辅助函数**（domain 纯）：
-  - `classifySkillAction(args): 'read' | 'write'`：只读集合 `inspect,list,review`；其余/未知/缺失 → `write`（fail-closed）。
-  - `resolveCallRoute({pinned, lastUsed, requestHeader})`；`evaluateToolCall(cfg,{tool,action,route})` → `{allow, reason?, info?}`。
-  - 不修改 `memory`/`skill_manage` 的 `MEMORY_TOOL_DESCRIPTION`/`SKILL_MANAGE_DESCRIPTION`/schema/资产（`check-assets` 不变）。
-- **ALS 与 aux**：`domain/model-whitelist/context.ts`：`const store = new AsyncLocalStorage<ModelRoute>()`（Node builtin，参考 `domain/skills/edit-round.ts`）；`runWithReviewModel(route, fn)` / `currentReviewModel()`。`ReviewService.run` 在 `runWithEditRound` 外层同时包 `runWithReviewModel(modelRoute, ...)`（`domain/review/service.ts:565-568`；仅 modelRoute 存在）；`aux-delivery` 把 pinned 传给 `run`；`platform/review-aux` 的 `tools.execute` 在 `review.run` 调用栈内执行 → pre-execute handler 通过 rows 传入的 `currentReviewModel` 读到 P；直接/PTC 工具无 ALS → 投影 lastUsed。多会话并发由 ALS 隔离（Phase 0 验证）。
-- **为什么不用 per-tool execute/domain 写层**：见 §7；pre-execute 单点覆盖、正确时序、rows 零改动/预算闭合。
+- **挂载位置**：`rows/runtime.ts`（all+host 恒在，是 memory/skill 行的依赖；有 config/diagnostics/get）在 `apply` 内调用 `attachModelPolicyGate(ctx, deps)`；review 行不再挂写门。若 runtime 行未激活，memory/skill 行也缺 `evolution` 服务无法工作；因此写门生命周期与写工具一致。deps：
+  - `config: ConfigPort`（runtime 已有 `liveConfigPort`）；
+  - `get: (name:string)=>unknown`（`safeGet(ctx)` 风格；读 `sessionProjections`）；
+  - `diagnostics`（runtime 的 `InMemoryDiagnostics`）；
+  - `currentReviewModel: () => ModelRoute | typeof UNKNOWN | undefined`（domain `currentReviewModel`，rows/runtime 作为回调传入）；
+  - `evaluateToolGate: (raw: {mode: unknown; list: unknown; readError?: boolean; tool: 'memory'|'skill_manage'; action?: string; pinned: ModelRoute|typeof UNKNOWN|null; lastUsed: ModelRoute|null; requestHeader: ModelRoute|null}) => ToolGateDecision`（domain 单入口，rows/runtime 作为回调传入）。
+- **platform `model-policy.ts`（不 import domain）**：
+  - 通过 `ctx.effect` 注册 root `ctx.on('tools/pre-execute', async (exec,next)=>...)`；用结构类型 `{on?,effect?}`（参考 tool-events）；
+  - handler 只做原始采集：`mode = config.get('review.modelWhitelistMode')`、`list = config.get('review.modelWhitelist')`（异常 → `readError:true`）；工具名仅 `memory`/`skill_manage`（其他 `next()`）；`skill_manage` 传 `rawArgs=exec.arguments`（原始 parsed object）；`pinned = currentReviewModel()`（可为 UNKNOWN/undefined）；`lastUsed` 从 `get('sessionProjections')` 的 `getProjections(exec.agent?.session,['modelSelection'])?.values?.modelSelection?.lastUsed` 取（结构校验；异常 → null）；`requestHeader` 从 `exec.agent?.session?.requestHeader?.()?.config` 取（结构校验；异常 → null）；把原始值交 `evaluateToolGate`；
+  - decision：`allow` → `next()`；`deny` → `diagnostics.record('model-whitelist',{code:'model-whitelist.tool-denied',detail})` + 返回 `{kind:'deny', reason, info:{name:'EvolutionError',code:'PROTECTED',reason:'model-whitelist'}}`；**不调用 next()**。
+- **domain `evaluateToolGate`（policy.ts，单入口）**：
+  - 归一化/异常：mode 字面 undefined/false → off → allow（即使 list 异常；readError 与 undefined 区分：readError → on+invalid）；mode true or 非字面 boolean → on+invalid；list 校验。
+  - 工具分类：`memory` 全写；`skill_manage`：取 `rawArgs.action`，`inspect|list|review` → allow（只读，不要求模型/名单）；其他/缺失/非字符串 → 写；未知工具（platform 已过滤）→ allow。
+  - 路由：`pinned === UNKNOWN` → route=undefined + reasonHint=`model-unknown`；`pinned` 为 route → 用之（aux 内优先，即使 agent.current/pending 变了）；否则 `lastUsed` → 否则 `requestHeader` → 否则 undefined；**绝不读 current()/pending**。
+  - 判定：mode off → allow；mode on：invalid → deny `config-invalid`（或 `readError` → `config-invalid`）；empty → `empty-list`；route undefined → `model-unknown`；不在名单 → `not-allowed`；else allow。
+  - 返回 `{allow:true}` 或 `{allow:false, reasonCode, reason:<模型可见完整文本>, diagnostic:{tool,action?,model,reason}}`；deny reason 用 COPY-DECK §5（含 provider/model、实际设置路径 `能力进化 → 设置 → 会话回顾 → 白名单模式`、do not retry、tool/action）。
+  - 模型可见文本由 platform `Error: <reason>` 呈现；`info.code PROTECTED/reason model-whitelist`；不写会话消息/不弹用户提示；不做新 error code。
+- **覆盖**：native/PTC/aux 的 memory/skill_manage 写；独立/无 agent/无投影/未知 → 拒绝；只读三动作/`skill`/`skill_search`/`bash`/`run_code` 等其他工具放行（§1.3 边界）；`feedback`/`pin`/`unpin` 属写拒绝；不修改 tool descriptions/schemas（assets 不变）。
+- 性能：mode 默认 off 时 handler 仅两次 config.get + 名字判断 → next；零诊断/零投影读取。
 
-### 3.4 `reviewMode` 与 aux-only（无自动改写）
+### 3.4 仅 aux：`reviewMode` 不自动改
 
-- 运行时：`reviewMode === 'inject'` 且白名单 on → `deliver` 不规划/不注入自动复核（skip `requires-aux` + 诊断）；写门照常（不因 inject 失效）。缺失/非法按 aux（与现有 service 同口径）。
+- 运行时：自动复核只接受 aux；completed 轮 evaluate 先看 reviewEnabled 再看 `reviewMode==='inject'` → skip requires-aux；`turnEnd` 后 plan inject 竞态 → 不注入 + ack(false)；aux 执行入口再查 live reviewEnabled/reviewMode（§3.2）；模式 on 时写门不依赖 reviewMode。
 - UI：
-  - 白名单模式开时，`运行位置` 选择 `inject` 被阻止保存，内联 `role=alert`：「白名单模式只支持『插件内辅助』。请先关闭白名单模式，再改运行位置。」；不改配置。
-  - 开启白名单模式时若当前**生效** `reviewMode` 是 inject：不提交，alert：「白名单模式只支持『插件内辅助』。请先把运行位置改为『插件内辅助』。」；不自动改 reviewMode。
-  - 若配置侧遗留 mode=on + inject：字段如实显示存储值 inject；显示警告与按钮「改为插件内辅助」（保存 reviewMode=aux 单字段）；复核页显示「白名单模式只支持插件内辅助，自动复核当前不会运行」；写门仍生效。
-  - 关闭白名单不自动改 reviewMode（保留 aux/inject 原值；若此前用户手动改过 aux 也保留）；提示说明不自动回滚。
-  - `SettingsCard`/`SettingsField` 显示的是快照 `effectiveValue`（value/base 合并），不伪造 aux。
+  - 白名单开启要求**生效** `reviewMode` 为 aux；为 inject 时阻止开启，内联 alert（COPY-DECK §2.4），不自动改 reviewMode。
+  - 白名单开启中把运行位置保存为 inject → 阻止保存 + alert「先关闭白名单模式」；不写配置。
+  - 手工配置 inject+白名单开：字段如实显示实际存储值 inject，显示警告 +「改为插件内辅助」按钮（单字段保存 aux）；复核页优先级见 §4；写门仍生效。
+  - 关闭白名单不自动改 reviewMode；提示「运行位置保持当前值」。
+  - `reviewMode` 现有 hint 含 `inject` 内部词：实现时替换为 COPY-DECK §2.5 白话（8 语）。
+- UI 阻断/分派：`SettingsPage` 不再一律 `saveFieldAction`：对 `reviewMode` 调用 `saveReviewModeAction`（校验白名单模式/草稿状态）；对 `modelWhitelistMode`/`modelWhitelist` 由 Section 专属 actions；其他字段原路径。`SettingsCard` 把 reviewMode 的 onSave 交给 page 所传 dispatch；Section 不通过 `SettingsField`。
 
-### 3.5 空列表、非法配置与启用校验
+### 3.5 curator 自动 LLM 提名与手动/边界路径
 
-- 启用白名单模式要求**已保存**列表非空且合法（不是面板中未保存草稿）：空 → 不提交、开关回弹、alert「先选择至少一个模型，再开启白名单模式。」并展开选择面板；`reviewMode=inject` → 上述阻止；两者同时不满足按序提示（先运行位置/先选模型）。
-- 模式开启中保存空草稿（取消所有勾选）→ 不提交，保留草稿/面板、alert「至少保留一个模型；或先关闭白名单模式。」；字段级「恢复默认」在模式开时 → 确认（「关闭白名单模式并清空模型白名单？」）；确认后一次 mutate `[unset modelWhitelist, set modelWhitelistMode=false]`（原子，避免半开）；取消不变。
-- 模式关闭时列表可编辑/可空；恢复默认直接 unset（原语义）。
-- 运行时仍防御：模式 on + 空/非法（手工改配置/schema 不拦）→ deny-all + 诊断 `empty-list`/`config-invalid`；开关显示与警告（§5.4 状态句）。
+- 白名单 on 时，curator 自动 tick 若 `curator.llmReview` 开启：取治理路由 `{provider: curatorProvider||'deepseek-official', model: curatorModel||'deepseek-v4-pro'}`；若治理路由不在名单（或配置非法/空）→ **跳过 LLM 提名**（不调用治理模型），确定性整理规则照常执行；记录 `curator.model-whitelist-skip` 诊断。若治理模型在名单 → 正常提名。实现落点：`rows/curator.ts` 自动 tick/run 路径调用 domain 纯 `evaluateGovernanceRoute(rawCfg, governanceRoute)` 并条件省略/禁用 LLM port（具体接线 G0-11；不改 `domain/curator` 核心服务，手动 `/evolution condense` 与用户操作不拦；merge 命令不管）。若 G0-11 证明接线会破坏确定性自动整理或预算不可行，停下升版设计/请用户确认，不静默降级。
+- 手动 `/evolution review`、`--deep`、`learn`：自动门控不拦；`--deep`/`curator.nominate` job prompt 只读（源码）；`learn` 为 inject；若弱模型处理这些提示并写工具 → pre-execute 拒；job 子会话工具面/只读保护 G0-8 真机确认，结果回写 UI/docs；未确认前不写“绕不过”。
+- job 子会话/子代理：子代理按自身会话 assistant 路由/投影判定；job child 只读保护 G0-8；工作台/命令/审批/迁移/merge 不受限；`/evolution skill undo|restore|pin|unpin` 是用户操作（不受限）；`feedback` 是模型写（受限）。
+- 文件/外部同步旁路：§1.3；实现不改平台 shell/文件权限；文档/范围句写清。
 
-### 3.6 只读、手动与边界路径
+### 3.6 空列表、非法与启用校验
 
-- 只读保留：`skill_manage` 的 `inspect/list/review`、`skill`、`skill_search`、`memory.view`、`/evolution params`、工作台读取；不因白名单拒绝。注意：读取工具仍写 usage/read-evidence 遥测（非内容修改），文档说明。
-- 手动 `/evolution review`、`--deep`、`/evolution learn`：不自动触发；手动提示由当前模型处理，写工具仍过 pre-execute 门（弱模型写被拒）；`--deep`/learn 的 subagent job 是否经过 memory/skill_manage 或直接 domain 写，Phase 0 核查并锁定（若直接 domain 写且模型为非白名单，需明确不构成绕道或补门；不默认双轨）。
-- 手动 `/evolution merge`、curator 自动整理、工作台/路由/命令/审批/迁移、`/evolution skill undo|restore`：不拦（I6；merge 按用户要求不管）。
-- 子代理：按自身会话 `assistant/message` 路由判定自动复核；工具调用按自身会话投影 lastUsed；job 子会话已有只读保护。
-- PTC：`memory`/`skill_manage` 嵌套调用经 `tools/pre-execute`；投影/ALS 归属见 Phase 0；aux 允许集不含 `run_code`（`aux-delivery.ts:35`），不做“PTC 内 aux”过度声明。
+- 开启要求已保存名单非空且合法、生效 reviewMode=aux、无 dirty/busy 冲突（§5.3）；否则阻止+提示，不改配置。
+- 模式开中保存空草稿/非法 → 阻止保留草稿；字段级恢复默认模式开 → 内联确认后原子 `[unset list, set mode=false]`（需 G0-6 验证 configForms 单 mutate 多 op 原子/回滚；若平台不能保证，按 `set mode=false` 先行再 unset，失败时明确提示并保留状态，不半开）；取消不变。
+- 模式关时可自由编辑/清空/恢复默认；运行时开+空/非法仍 deny-all/跳过；非法条目 UI 修复流程见 §5.3；不在加载时静默丢弃坏条目。
+- 配置值读取异常/非布尔 mode：详见 §3.1/§3.3；review 行未激活/配置不可读：I5 边界。
 
-### 3.7 失败/竞态行为矩阵（规范）
+### 3.7 诊断与状态
+
+- 诊断（host `InMemoryDiagnostics`，现有诊断页/doctor；不新增路由/不写会话）：
+  - `review.model-whitelist-skip`：detail 结构化安全串 `{reason,models,allowed}`；reason ∈ `requires-aux|model-unknown|empty-list|config-invalid|not-allowed|no-pinned|review-disabled`。
+  - `model-whitelist.tool-denied`：`{tool,action?,model,reason}`。
+  - `curator.model-whitelist-skip`：`{governanceModel:<route>,reason}`（审计模型路由，不含用户内容）。
+  - mode off 不记任何白名单诊断。
+- `review.view` 仅增 `whitelist: {mode: boolean; count: number; reviewMode: 'aux'|'inject'}`（静态；可选字段；由 rows/review 包装 view 时计算；不含 lastSkip/lastDenied）。`reviewEnabled` 继续由现有 `enabled` 提供。
+- 复核页状态优先级（`ReviewWhitelistNote` 小组件 + `client/models/review-whitelist.ts` 纯函数，避免扩 `ReviewPage` 85 行/占用 fn 槽）：
+  1. 白名单 on + 名单空/非法 → `白名单模式已开启 · 模型白名单无效，自动复核与模型写入已暂停`
+  2. 白名单 on + `reviewEnabled=false` → `自动复核已停用 · 白名单模式仍会拒绝名单外模型写技能或记忆`
+  3. 白名单 on + inject → `白名单模式仅支持「插件内辅助」 · 自动复核不会运行`
+  4. 白名单 on + 正常 → `自动复核已开启 · 仅白名单模型（N 个）`
+  5. off → 现有状态不变。
+- 诊断白话（`AREA_PLAIN` 加 `review`→`复核`、`model-whitelist`→`白名单`；独立 `plainDiagnostic` 小函数，不扩 `buildRunChecks` 90 行）：`review.model-whitelist-skip` → `自动复核已跳过：<plainReason>（模型：<models|未知>）`；`model-whitelist.tool-denied` → `模型写入被拒绝：<tool/action>；模型 <model|未识别> 不在白名单`；`curator.model-whitelist-skip` → `自动整理用模型挑选候选已跳过：治理模型 <route> 不在白名单`；未知 detail 回退原文（`Diagnostics.tsx:121` 行为保留）；不显示用户消息内容；`models` 过长截断 ~80 字符。
+- 工具被拒：模型见 `Error: [PROTECTED] …`（COPY-DECK §5，实际路径 `能力进化 → 设置 → 会话回顾 → 白名单模式`，do not retry）；durable `tool/result.error.info={name:'EvolutionError',code:'PROTECTED',reason:'model-whitelist'}`；用户无独立弹窗/不注入会话；诊断页可见记录；不会把某会话的“最近跳过”显示成全站状态（已砍 lastSkip）。
+
+### 3.8 失败/竞态行为矩阵（v3 规范）
 
 | 场景 | 自动复核 | 直接模型写（memory/skill_manage 写） |
 |---|---|---|
-| 白名单 off（默认） | 原行为，零诊断 | 原行为 |
-| on；单模型轮次=名单内 | 触发；aux pin P=最后 assistant 路由 | 调用所属模型=名单内 → 允许 |
-| on；单模型轮次=名单外 | 不触发；无债务/无计数变化；诊断 not-allowed | 拒绝（pre-execute deny）；无写入 |
-| on；混合轮次（轮内任何 assistant 路由含名单外） | 不触发；诊断 not-allowed（列全部 routes） | 每次调用按该次所属模型（lastUsed/ALSP）分别判定 |
-| on；轮中插件加载（started=false）/无 assistant 消息/无模型 | 不触发；model-unknown | 直接工具仍按 lastUsed（若可得）；未知→拒绝 |
-| on；名单空/非法配置 | 不触发；empty-list/config-invalid | 拒绝（empty-list/config-invalid） |
-| on；`reviewMode=inject` | 自动复核跳过（requires-aux）；不注入 | 写门仍生效（按模型） |
-| on；旧 aux 在开启前入队（无 pinned）到期 flush | 跳过（no-pinned），不调 LLM、不发通知、ack(false) | — |
-| on；pinned P 排队期间被移出名单 | 执行前跳过（not-allowed），不调 LLM/不发通知/ack(false) | — |
-| on；强轮次入队后用户切弱模型 | 继续用 pinned P 执行（合法）；通知/结果按 P | 新弱模型直接调用被拒；aux 内 pinned P 通过 ALS 放行 |
-| on；aux 执行中把 P 移出名单 | 已开始的调用可能已写部分；后续 pre-execute 每次 live 检查→拒绝并诊断（不保证回滚已写） | 同左；文档说明改名单对进行中复盘的边界 |
-| on；强轮次 `reviewEnabled=false` | 不触发（原逻辑）；不记白名单 skip | 写门仍按模型 |
-| on；`sessionScoped=true` chat 隐藏家族工具 | 现有 sessionScoped 跳过；route 仍无条件累计 | 工具不可见；强行调用按写门 |
-| on；手动 review/learn/deep | 自动门控不拦；写调用按模型（弱模型被拒） | 按模型 |
+| 白名单 off（默认） | 原行为，无诊断 | 原行为 |
+| on；稳态同模型多轮（无 request/header） | 每轮 assistant source 命中 → 触发；aux pin P | 调用所属模型命中 → 允许 |
+| on；单模型轮次=名单外 | 不触发；不调 turnEnd；诊断 not-allowed | pre-execute deny；无写入 |
+| on；混合轮次（轮内任一 assistant 路由在名单外） | 不触发；诊断列全部 routes；pinned 不用 | 每次调用按各自所属模型（proj lastUsed/ALS）判定 |
+| on；轮中插件加载（started=false）/无 assistant 消息/无模型 | 不触发 model-unknown | 直接工具按投影/requestHeader；未知→拒绝 |
+| on；名单空/非法/读取异常 | 不触发 empty-list/config-invalid | 拒绝（对应 reason） |
+| on；`reviewMode=inject` | 自动复核跳过 requires-aux；不注入；turnEnd 后变 inject 也不注入（ack false） | 写门仍生效（不因 inject 失效） |
+| on；旧 aux 开启前入队（无 pinned）到期 flush | 不调 LLM/不发通知/ack(false)；诊断 no-pinned | — |
+| on；pinned 排队期间被移出名单 | 执行前跳过 not-allowed；不调 LLM/不发通知/ack(false) | — |
+| on；旧 aux 已开始运行后模式才开（旧 aux 无 pinned） | 已启动调用继续，但 ALS=UNKNOWN → 其写工具被拒 model-unknown；不发 completed？已启动运行完成后通知边界按现有；诊断记录 | 旧 aux 的预执行调用读 ALS UNKNOWN → 拒绝；直接调用按投影 |
+| on；强轮次入队后切弱模型 | 仍用 pinned P 执行；通知按 P | 新弱模型直接调用被拒；aux 内 pinned P 通过 ALS 放行 |
+| on；aux 运行中把 P 移出名单 | 已启动运行后续写门按 live 配置拒绝；不保证回滚已写；文档边界/E2 | 同左 |
+| on；aux 执行入口 live `reviewEnabled=false` 或 `reviewMode=inject` | 跳过（review-disabled/requires-aux）；不调 LLM/不通知/ack(false) | 写门按 live 模式仍生效 |
+| on；`reviewEnabled=false` + 正常 aux 已排队？ | 入口跳过（review-disabled） | 写门仍按模型 |
+| on；completed 弱轮且存在 pending notice / pending debt / completion 计数 | 不调 turnEnd；notice window 不结算（留待下一次允许强轮或 off 后原逻辑）；pending debt 不合并；completion 不增；重启后状态不变（测试锁定） | — |
+| on；非 completed（aborted/error）轮 | 照旧调 turnEnd（原行为；不记白名单 skip；aborted debt 原逻辑） | 按模型 |
+| on；`sessionScoped=true` chat 隐藏家族工具 | sessionScoped skip；route 仍无条件累计（早退前） | 工具不可见；强行调用按写门 |
+| on；手动 `/evolution review`/learn/--deep | 自动门控不拦；learn/inject prompt 由当前模型处理；弱模型写工具仍拒；--deep/nominate job只读（G0-8 验证工具面） | 按模型；job child 只读保护 G0-8 |
+| on；curator 自动 tick（llmReview 开） | 治理模型不在名单 → 跳过 LLM 提名；确定性规则照常；诊断 curator.model-whitelist-skip；治理模型在名单 → 正常 | — |
+| on；curator 手动 condense / merge 命令 / 工作台 / 审批 / 迁移 / 用户操作 | 不拦 | 不拦 |
+| on；模型用 bash/write/edit/run_code 改物化技能/记忆文件，或外部编辑同步 | 不在拦截范围（§1.3 边界；docs/UI 说明） | 不在拦截范围 |
+| on；只读 skill/skill_search/skill_manage inspect/list/review/memory 视图 | 不拦；仍写 usage/read-evidence（不视为修改内容） | 允许 |
+| on；feedback/pin/unpin | — | 属写，拒绝 |
+| on→off | 后续轮原逻辑；已入队有 pinned 用 pinned，无 pinned 走 current() 旧行为；旧 aux 中哨兵不再拦 | 下次调用即恢复 |
 | off→on | 后续 completed 轮生效；旧 pending debt 由下一允许强轮按现有 turnEnd 处理（pinned=该轮最后 assistant 路由） | 下次调用生效 |
-| on→off | 后续轮原行为；已入队带 pinned 的 aux 仍用 pinned；无 pinned 走旧 current() | 立即原行为 |
-| 模式 on + 手工 inject，再切 off | 恢复 inject 原行为 | 同左 |
-| 用户操作/工作台/命令/审批/curator/merge/迁移 | 不涉及 | 不拦 |
-| 读取工具 skill/skill_search/skill_manage inspect/list/review | 不拦 | 允许（可能写 usage/read-evidence 遥测） |
+| review 行未激活/配置不可读 | UI/自动复核/配置一起关闭（标准安装恒含）；runtime 挂门但读不到 mode → off；G0-9 记录；不称无条件 fail-closed | 同左（边界；发布说明写明） |
+| 模式开 + 手工 inject，再切 off | 恢复 inject 原行为 | 同左 |
 
-## 4. 可观测性与用户可见状态
+## 4. 用户可见状态与可解释性
 
-- 诊断（`host.diagnostics.record`，现有诊断页/doctor 数据源；不新增路由）：
-  - `review.model-whitelist-skip`：detail 结构化短串/JSON（如 `{reason,models,allowed}`；安全截断 ~240 字符；models 用 `[provider,model]` 避免分隔歧义）；reason ∈ `requires-aux|model-unknown|empty-list|config-invalid|not-allowed|no-pinned`。
-  - `model-whitelist.tool-denied`：detail `{tool,action?,model,reason}`；截断。
-  - 模式 off 不记任何诊断。
-- `review.view` 最小扩展（`shared/contract.ts:103` `ReviewViewPayload` 与 row `view()`/`ReviewPage`）：
-  - `whitelist?: { mode: boolean; count: number; reviewMode: 'aux'|'inject'; lastSkip: { reason: string; models: string[]; action?: string; at: number } | null }`；`lastSkip` 为进程内最近一次白名单跳过/拒绝（不持久化；重启清空；不外泄用户内容；不写会话消息）。
-  - `ReviewPage` 状态句（不显示当前会话模型）：off→现有；on+aux+名单 N→「自动复核已开启 · 仅白名单模型（N 个）」；on+inject→「白名单模式只支持『插件内辅助』，自动复核当前不会运行」；有 lastSkip→「最近一次跳过：…」白话原因；`reviewEnabled=false`→「自动复核已停用；白名单模式只限制模型写技能/记忆」。
-  - 诊断页：`AREA_PLAIN` 加 `review`/`model-whitelist` 可读名；`Diagnostics.tsx` 对白名单 codes 展示白话（从结构 detail 或映射 reason），不直接糊 `reason=...`；未知 detail 回退原文。
-- 设置页：卡末尾独立子节、状态句、目录/保存状态；不显示“当前会话模型”（多会话误导，R3）；不弹窗常驻。
+- 设置页状态（在 Section 内联，不用卡顶部 notice；COPY-DECK §2）：关闭 / 开启正常（N 个）/ reviewEnabled=false（仍拦写）/ inject 警告+改为插件内辅助 / 非法修复；dirty/busy 禁用与提示；内联成功提示。
+- 复核页：`ReviewWhitelistNote` 静态状态按 §3.7 优先级；不显示“最近跳过/被拒”（已砍）；原有统计/发现/刷新不变。
+- 诊断页：`AREA_PLAIN` + 白话映射（§3.7）；未知 detail 回退原文；保留时间/区域与原文技术细节（TechDetails）。
+- 设置卡不显示“当前会话模型”（多会话会误导）；模型目录多选面板已显示 provider/model 名称与 ids；工具被拒错误给模型实际模型 route，用户可从模型选择器/诊断核对。
+- 只读/遥测/边界：UI「更多说明」+docs 写明；不在主 Hint 堆长句。
 
-## 5. UI 设计（形态、规则、状态）
+## 5. UI 设计（v3：卡级 Section + 控制器）
 
-### 5.1 放置与文案（不出现内部词）
+### 5.1 位置与结构（用户确认：会话回顾卡最下面）
 
-- 保留 7 张卡；`review` 卡（会话回顾）**末尾**新增独立子节「只允许指定模型自动整理（白名单模式）」；卡 hint 改为同时说明复核与模型写入限制（「自动复核的检查间隔、运行位置与通知；还可只允许指定模型自动总结技能与保存记忆。」）；现有 8 字段顺序不动；子节 2 字段（共 10 项）。
-- 用户可见文案用「插件内辅助」代替 aux；「记忆/技能」代替 memory/skill_manage；不写「弱模型不会修改 skill 和记忆」全称句。
-  - 子节说明：「开启后，只有下面选中的模型能自动总结技能、保存记忆；其他模型不能直接改技能或记忆。仅在需要把自动整理限制在少数模型时使用，平时保持关闭。」
-  - 范围小字（可折叠/次要）：「不影响：工作台/命令里的操作、待批确认、自动整理、合并。判断按每一轮实际使用的模型；一轮里用过名单外的模型，本轮不会自动总结。名单内轮次触发后，由该轮最后使用的模型执行；之后切换模型，已开始的复核仍按原模型运行。子代理按它自己用的模型判断。」
-  - 「白名单模式」开关：hint 两句（同上）；「白名单模型」：hint「白名单模式下生效。可多选；没选任何模型不能开启。已保存但当前目录里找不到的模型会保留，直到你移除或恢复默认。」
-- 开关与列表：字段级 `恢复默认` 沿用现有位置；`reviewMode` 提示「白名单模式只支持『插件内辅助』；关闭白名单模式后可改回『当前会话（调试）』。」。
+- 保留 7 卡；review 卡现有 8 字段顺序不动；在字段之后、`兼容旧版设置` 脚注之前渲染 **`ModelWhitelistSection`**：
+  - `<section role="group" aria-labelledby={headingId}>`；`<h4 id={headingId}>只允许指定模型自动复核（白名单模式）</h4>`；子节说明；折叠「更多说明」；`白名单模式` 开关行、`白名单模型` 字段行（摘要+选择模型按钮+字段级恢复默认）、内联状态/警告/成功提示；目录面板内联在字段下。
+  - `PARAM_CARDS` 仍含两字段（追加在 review 字段末尾；`ParamField.section: 'model-whitelist'` 或 bucket V1），供 `config-schema.test`/volatile 顺序/计数/`PARAM_CATALOG` 使用；`SettingsCard` 对 `section` 字段不交给 `SettingsField`，统一由 Section 渲染；Section 接收 `snapshot`（useConfigForm(review)）、configForm port/action、当前 `reviewEnabled`/`reviewMode` 有效值、busy/fieldError/draft 状态；`onDirty(boolean)` 上抛；`SettingsCard` 把 Section 的 dirty 传给 `SettingsPage` 用于折叠拦截；`SettingsPage` 分派/守卫（§3.4/§5.3）；`SettingsCard` 保持 <80 行（若超则抽 `ReviewCardBody` 小组件，不占 fn.ge80 槽）。
+- `param-copy.ts` 两字段 label/hint 8 语；reviewMode hint 改写；新组件固定文案进 `client/i18n/catalog/pages.ts`（逐字见 COPY-DECK；约 30–40 条 ×8；i18n 扫描测试锁）；不做搜索/筛选/全选/清空全部/硬上限/面板内 X/面板内恢复默认/当前模型显示。
+- `ModelWhitelistSection` 的字段顺序/文案 key 按 COPY-DECK；Section 自己读/写 `modelWhitelistMode`、`modelWhitelist`（configForms `set` ops；bind `mutate`），不通过 `SettingsField`；`reviewMode` 仍由现有 select 字段渲染但保存经 page 守卫。
 
-### 5.2 `ModelWhitelistField` + controller（独立、参照平台先例）
+### 5.2 模型多选面板
 
-- **组件/状态**：`ModelWhitelistField`（展示：label/hint/摘要/按钮/字段级恢复默认） + `model-whitelist-controller`（草稿、目录、revision、冲突、回读、代际、保存中冻结；各函数 <80 行）。`SettingsCard` 对 `field.control === 'modelList'` 单独渲染；**不扩** `SettingsField` 的 `string|boolean` 草稿 union；`PARAM_CARDS` 仍含 `modelWhitelistMode`（switch）与 `modelWhitelist`（modelList）两字段用于元数据/计数；`settings-ops.ts` 新增 `saveRoutesAction`（或组件回调）直接 `mutate([{op:'set',path:['modelWhitelist'],value:routes}], draftRevision)`，不改 `saveFieldAction` 签名；`SettingsPage` 只增保存/通知接线，保持 ≤100 行。
-- **摘要展示**：字段行显示已选模型（`provider name / model name`；不可得时原始 ids）+「选择模型」按钮；空→「未选择模型」；模式关→「已选 N 个 · 暂不生效」；模式开→「当前效果：仅这 N 个模型能自动复核；其他模型不能改技能或记忆」（`reviewEnabled=false` 时改为「自动复核已停用；白名单模式只限制模型写技能/记忆」）。chips 只读不删（删除统一在面板勾选+保存，避免两种语义）。
-- **面板**：内联展开（非 modal/portal，避免平台 Modal token 陷阱）；`role="group" aria-label="选择白名单模型"`；触发按钮 `aria-expanded/aria-controls`；`max-height: min(60vh, 360px)` 内滚、底部按钮固定；按 provider 分组（`groups` 顺序）列出原生 checkbox + model.name + id + 可选 badge；已选项默认勾选；`已选 N` `aria-live=polite`；Esc 关闭（保存中不响应）；关闭/保存后焦点回按钮；无焦点陷阱；390px chips 换行/长 id 断行；按钮触达 ≥44px；8 语。
-- **不做（MVP 砍）**：搜索框、已选筛选、全选、清空全部、硬长度上限、面板内关闭 X、面板内恢复默认、设置卡“当前会话模型”。目录通常一屏；后续如需搜索，按平台搜索规则另行加入。
-- **草稿规则（锁死）**：
-  1. 打开面板时 `draft = 当前已保存 routes`（不是目录勾选结果）；所有已保存 route 均在草稿内，无论目录是否认识。
-  2. 目录加载/刷新/失败只影响标签与可新增候选，**绝不改 draft**；打开后刷新不重置用户勾选。
-  3. 只有取消勾选已保存/未知条目并「保存」、或字段级恢复默认（模式开时确认）才移除；打开后不操作直接保存=原样写回（幂等）。
-  4. 目录失败时已保存条目仍显示可移除；`保存` 可用（保存草稿中的已保存集合）；绝不清空。
-  5. 保存中整个面板冻结（勾选/取消/保存/取消/Esc/字段级恢复默认禁用）；按钮「保存中…」；失败保持面板/草稿并内联 `role=alert`；revision 冲突用现有文案「设置已被其他改动更新，请查看最新值后再保存。」并保留草稿。
-  6. 卡片折叠/卸载面板（`SettingsCard` 折叠会卸载）：有未保存草稿时阻止收起并提示「选择模型面板还有未保存的修改」；或应用级保存草稿——推荐阻止收起（简单确定）；Esc/取消丢弃草稿可关闭。
-  7. 打开面板时捕获 `draftRevision = snapshot.revision`；保存与恢复默认用该 revision；保存后回读校验（`matchesHost`）失败显示失败、保留草稿/面板；`saveGeneration`/`catalogGeneration` 防陈旧响应覆盖；form 变 not writable 时关闭面板并禁编辑。
-- **模型目录状态**（`client/platform/model-catalog.ts`，opt-in `remote.models.catalog()`，解包 `RemoteResult`）：
-  - 懒加载（打开面板/卡展开时）；刷新按钮；加载中显示「正在读取模型目录…」；已保存条目正常显示 ids（不标不可用）。
-  - 整体失败/无服务：「模型目录读取失败，暂时无法核对已保存的模型。已保存的模型不会丢失；可以重试。」+ 重试；不标不可用；可保存已保存集合/移除。
-  - provider 在 `failures`：该 provider 提示「这个提供方的模型目录读取失败，暂时不能从这里新增；已保存的仍保留。」；其条目显示「暂时无法核对」。
-  - 目录 ready 且 provider 正常但 route 找不到：单独分组「已保存但当前目录里找不到（N）」+「仍会生效；不想保留就取消勾选后保存。」
-  - 目录 ready 但 groups 为空：「当前没有可选的模型。请先在 DSH 里配置可用的模型提供方，再回来刷新。」（非错误）。
-  - 无 `remote.models` 服务：同整体失败语气「当前版本读不到模型目录，暂时不能在这里选择模型；已保存的不会丢失。」
-  - `failures` 汇总在面板底部（可展开 message，不逐条刷屏）。已保存但不在目录的 route 不自动删除；目录顺序不写回配置。
-- **空列表/联动**：§3.5；启用空列表→开关回弹+alert+展开面板；模式开中取消所有勾选保存→拒绝保留草稿；恢复默认模式开→确认后原子 `[unset list, set mode false]`。
+- 打开方式：字段行按钮 `选择模型`（`aria-expanded`/`aria-controls`）；内联面板（非 modal/portal）`role=group aria-label=选择白名单模型`；标题行 `选择白名单模型` + `刷新模型目录`；`max-height: min(60vh, 360px)` 内滚、底部取消/保存固定；按 provider 分组（`groups` 顺序、组标题 sticky、原生 checkbox + label，整行≥44px、长名/id 可断行不截 id）；不搜索/不全选；未知已保存项单独分组在顶部；`已选 N` `aria-live=polite`；Esc（保存中不响应）关闭，关闭后焦点回按钮；无焦点陷阱；390px chips 换行/按钮触达。
+- 字段摘要：已选名称 chips 最多前 3 个 + `等 N 个`；空 `未选择模型`；模式关 `已选 N 个 · 白名单模式关闭，暂不生效`；模式开状态行（COPY-DECK）；chips 只读不删（删除只在面板勾选+保存）；长列表不撑爆卡片。
+- 草稿规则（同 v2 §5.2 + R4/R5/R6 补强，测试逐条锁）：
+  1. 打开面板/初始化：`draft = 当前已保存合法 routes`（含未知/目录不认识的；坏条目不在草稿，UI 显示非法修复提示）；草稿保存 `dirty` 标记。
+  2. 目录加载/刷新/失败只影响标签与可新增候选，**绝不改 draft**；刷新不重置用户勾选。
+  3. 只有取消勾选已保存/未知条目并保存，或字段级恢复默认（模式开时确认）才移除；打开后不操作=幂等；无改动保存禁用。
+  4. 目录失败已保存条目可见可取消；保存可用（保存草稿中的已保存集合）；绝不清空。
+  5. 保存中：面板、Section 开关、reviewMode、折叠、恢复默认、取消/Esc 全部冻结；`保存中…`；失败保留面板/草稿 + 内联 `role=alert`；保存后回读 `matchesHost`；`saveGeneration`/`catalogGeneration` 防陈旧响应。
+  6. **revision**：打开面板时捕获 `draftRevision = snapshot.revision`；保存/恢复默认带该 revision；revision 冲突（现有文案）→ 保留草稿、刷新最新 snapshot/revision、允许用户再次保存（用**最新 revision**）或取消；不永久卡旧 revision；若冲突后发现最新值与本草稿/模式冲突（例如最新 reviewMode=inject）按 §5.3 提示，不覆盖。
+  7. 折叠/卸载：Section dirty 上报 `SettingsPage`；折叠卡/改开关/改 reviewMode 时若 dirty 或 busy → 阻止并提示先保存/取消（或禁用）；Esc/取消 dirty → 内联二次确认（COPY-DECK），保存中不响应；不静默丢草稿。
+- 目录状态（同 COPY-DECK）：加载中/整体失败/无服务/provider failures/ready 找不到/空目录；`已保存但当前目录里找不到（N）` 不自动删；`failures` 底部汇总；刷新按钮重试；不因目录失败改草稿。
+- 非法/部分损坏已保存值：Section 显示警告与修复动作（打开面板：合法条目预选、坏条目丢弃、保存规范化写回；或恢复默认确认）；运行时空/非法 deny-all；不静默清理。
 
-### 5.3 交互流程（状态机摘要）
+### 5.3 交互与守卫（Section + SettingsPage）
 
-- 白名单开关 toggle：
-  - off→on：读当前保存值（非草稿）：若 `reviewMode` 生效值为 inject → alert「先改运行位置为插件内辅助」不提交；若已保存列表空/非法 → alert「先选择至少一个模型」展开面板，不提交；否则 `mutate([set mode=true])`（不改 reviewMode），成功 notice「已开启白名单模式。」；失败回弹、内联错误。
-  - on→off：`mutate([set mode=false])`；不改 reviewMode/列表；notice「已关闭白名单模式；已保存的模型名单保留。」。
-- `reviewMode` 修改为 inject 时：若白名单 on → 阻止保存+alert（先关白名单模式）；否则原逻辑。
-- 模型列表保存：`modelList` 走 `saveRoutesAction`；开启模式且草稿为空→阻止；否则保存；成功关闭面板、notice「已保存。」、`invalidateConfig('review')`；失败/冲突按 §5.2。
-- 列表恢复默认：模式 off→直接 unset；模式 on→确认后原子 unset list+set mode false。
+- 状态机：`saved`（有效配置）/`draft`（面板未保存）/`busy`（保存/恢复中）/`catalog`（loading/ready/error）；派生 `dirty = draft !== saved`、`modeOn`、`reviewModeEffective`（实际存储值）、`reviewEnabled`、`reviewModeDraft`（现有 draft 记录是否有未保存 inject）。
+- 开关开启：若 `dirty || busy || reviewModeDraft` → 禁用并提示先保存/取消（COPY-DECK）；若生效 `reviewMode === 'inject'` → alert 阻止；若已保存名单空/非法 → alert 阻止并展开面板；否则 `mutate([{op:'set',path:['modelWhitelistMode'],value:true}])`；成功内联提示；失败回弹+错误。
+- 开关关闭：`mutate([set mode=false])`；不改 reviewMode/列表；内联提示（运行位置保持当前值）。
+- 列表保存：空草稿且 mode on → 阻止；否则 `saveRoutesAction`（带 draftRevision）→ 成功关闭面板/清理 draft/notice；失败/冲突按 §5.2；保存中全冻结。
+- 列表恢复默认：mode off → 直接 unset（现有语义）；mode on → 内联确认（COPY-DECK）→ 一次 mutate `[unset modelWhitelist, set modelWhitelistMode=false]`（G0-6 原子性；若不支持则顺序执行并明确错误/保持已确认状态，不半开）；成功提示；取消不变。
+- reviewMode 保存：若目标为 inject 且 mode on → 阻止 + alert（先关闭白名单）；若目标为 aux 且 mode on 且 reviewMode 当前 inject（手工配置）→ 允许（也可由「改为插件内辅助」按钮触发）并提示；模式关 → 原逻辑。运行位置禁用/阻止仅在 dirty/busy 或上述校验；不自动写。
+- `reviewEnabled` 字段：保持现有保存路径；mode on 时保存成功/关闭后 Section/ReviewPage 状态更新（invalidate config/review）。
+- 提醒：Section 内联提示（`role=status`/`role=alert`）替代卡顶部 notice；`onActivity` 清除旧 notice；`reset`/`save` 成功后 `invalidateConfig('review')`（沿用现有 `invalidateConfig`）。
+- 只读/不可用：`snapshot.writable===false`/unavailable → Section 全部禁用并按现有文案说明；不显示假开关。
 
-### 5.4 用户状态句（复核页/设置/诊断）
+### 5.4 UI 组件/函数拆分（预算）
 
-| 状态 | 设置卡 | 复核页 | 诊断/工具结果 |
+- `client/platform/model-catalog.ts`（~60–90 行）：opt-in `remote.models.catalog()`、`RemoteResult` 解包、generation/缓存/错误/重试；不 raw fetch；无平台包 import。
+- `client/workbench/settings/model-whitelist-controller.ts`（~250–320 行，多个 <80 函数）：草稿/目录/保存/冲突/回读/冻结/清理；可重用现有 `useConfigForm`/hooks；不扩 `SettingsField` union。
+- `client/workbench/settings/ModelWhitelistSection.tsx`（~180–250 行，函数 <80）：结构/状态/面板；拆分 `ModelWhitelistPanel`/`ModelWhitelistSummary` 若单文件大。
+- `client/models/review-whitelist.ts`（<80 函数）+ `ReviewWhitelistNote` 小组件；`ReviewPage` 仅插入组件（+1–2 行，85→≤87）。
+- `client/models/diagnostics.ts`/`Diagnostics.tsx`：独立 `plainWhitelistDiagnostic` 小函数/映射；`buildRunChecks` 90 行不动；`AREA_PLAIN` 加两项。
+- `settings-ops.ts`：新增 `saveRoutesAction`/`resetWhitelistModelsAction`/`saveReviewModeAction`/`toggleWhitelistModeAction` 或等价 actions（不改现有 `saveFieldAction` 签名）；`params.ts`：两字段 metadata（`section`/bucket）；`SettingsCard`/`SettingsPage` 接线；`ParamControl` 可加 `'modelList'` 或仅 metadata 标记；`settings-save` 计数更新。
+- CSS：`extra.css.ts` 新类（Section/面板/组标题 sticky/checkbox 行/chips）少量行（client 预算内）；390 设计。
+- 新函数全部 <80 行（`fn.ge80` 29/30 仅留 1 槽，目标 0 新槽）；`SettingsPage` ≤100（现 80）、`createReviewPorts` ≤100（98）、`row apply` ≤200（160→~175）、`SettingsCard` <80（或拆 body）；`ReviewPage` ≤100（85）、`buildRunChecks` ≤100（90）；tests.maxSpec <1000 拆 spec。
+
+## 6. 分层、预算与账（v3，含第二轮修订）
+
+### 6.1 分层与落点（推荐 C′）
+
+```
+domain/model-whitelist/
+  model.ts        ModelRoute / UNKNOWN / WhitelistConfig / ToolGateRaw / Decision 类型
+  policy.ts       readWhitelistConfig(raw, readError?) / normalize / evaluateDelivery /
+                  evaluateToolGate(raw)（含 classifySkillAction/resolveRoute/deny 文案）/
+                  evaluateGovernanceRoute；纯函数，无 platform/Node 依赖（除类型）
+  context.ts      AsyncLocalStorage<ModelRoute | UNKNOWN>；runWithReviewModel / currentReviewModel
+  turn.ts         TurnRouteTracker（observe/取/删/TTL；纯数据，不读 ctx）
+domain/review/
+  service.ts      run 增可选 modelRoute；runWithEditRound 处始终 runWithReviewModel(modelRoute ?? UNKNOWN)（~4 行）
+  aux-delivery.ts 入参增 model/readWhitelist；执行前 live 复检 review.settings + readWhitelist；skip no-pinned/not-allowed/review-disabled/requires-aux→ack(false)+diag、不调 LLM/不发通知；传 route 给 createPorts/run
+  aux-queue.ts    PendingAux.model；deps.readWhitelist；push 透传
+  turn-accumulator.ts 新：迁 rows/review 的 messageTextChars/emptyTurn/recordOf
+domain/curator/  （不改核心；rows/curator 自动 tick 调 domain evaluateGovernanceRoute 决定是否省略 LLM port；G0-11）
+platform/model-policy.ts  新（~45–65 行）：attach root tools/pre-execute；只做原始 config 读取/投影/ALS 回调/组装 deny；不 import domain
+platform/review-aux.ts   createReviewPorts(...selection?) 用 selection ?? current()；保持 98–100 行
+rows/runtime.ts        调用 attachModelPolicyGate（+4–8 行；deps config/get/diagnostics/currentReviewModel/evaluateToolGate）
+rows/review.ts          仅：建 route tracker、listener 早退前转发、normalize 提前、completed 判定/转发到 domain、auxQueue push 多一参、view whitelist 静态字段（由 domain helper 算）；迁出 helpers 后目标净 +≤10–12（rows ≤1496）
+rows/curator.ts         自动 tick LLM 提名门（+few 行；budget plan 允许迁 helper；G0-11）
+rows/memory.ts / skill-authoring.ts   不改
+shared/contract.ts      ReviewViewPayload.whitelist 可选；PARAM_CATALOG 增加 V1 2 行或引用 V1_PARAMS；注释区分 C2 99 + V1 2
+client/...              见 §5.4
+```
+- 依赖方向：domain 不 import platform；platform 不 import domain（deps 回调只接 domain 结果）；rows 可 import domain+platform；client 只 import 自身/shared/ui-primitives；无 raw fetch；无新服务/row/route/error code。写门挂 runtime（不是 review）；自动复核门/route 在 review。
+
+### 6.2 预算账（实测基线；实现前/每 commit 跑 `verify-budget --json --typescript D:\dsh\_lab\rc5-source\node_modules\typescript`，当前默认 junction 缺失会 scanner=unavailable）
+
+| 桶 | 实测/上限 | 余 | v3 目标 |
 |---|---|---|---|
-| off | 白名单模式 已关闭；白名单模型 未选择/已选 N（暂不生效） | 原样 | 无白名单诊断 |
-| on + aux + 名单 N | 当前效果：仅这 N 个模型能自动复核；其他模型不能改技能或记忆 | 自动复核已开启 · 仅白名单模型（N 个） | 跳过/拒绝有白话原因 |
-| on + inject（手工配置） | 警告：白名单模式只支持「插件内辅助」，当前运行位置不会自动复核 + 按钮「改为插件内辅助」 | 同警告 | 跳过 requires-aux |
-| on + reviewEnabled=false | 当前效果：自动复核已停用；白名单模式只限制模型写技能/记忆 | 自动复核已停用 | 写拒绝有记录 |
-| on + 空/非法（配置侧） | 警告：名单未选择/配置无效，所有模型都会被拒绝自动复核与写入 | 未选择模型/配置无效：… | 跳过/拒绝对应 reason |
-| 弱模型写被拒 | 同上 | 同上；最近跳过/拒绝记录 | 模型收到 `Error: [PROTECTED] …`；durable `info.code=PROTECTED, reason=model-whitelist`；DB/file 无变化 |
-| on + 弱/混合轮次 | 同上 | 同上；最近跳过=原因与 routes | 无自动复核、无通知；诊断记录 |
-| 目录状态/保存中/只读 | 按 §5.2 文案；只读时全部禁用 | — | — |
+| rows | 1492/1500 | 8 | 迁 `messageTextChars`(16)+`emptyTurn`(3)+`recordOf`(3)+route/delivery/view helper 进 domain；rows/review 净 +≤10–12，runtime +4–8，curator +2~6；目标 **≤1496–1500**；AST 实测，超限停下走 DCR/再迁 `runDeep` 兜底（14 行） |
+| platform | 3891/4000 | 109 | model-policy ~45–65（单入口回调后更小）；createReviewPorts 98→≤100；curator-model 若改 ≤余量 |
+| domain | 18928/30000 | 11072 | model-whitelist ~120–170 + 迁入 helper ~25–35 + aux/queue/service 小改；充足 |
+| shared | 2659/2712 | 53 | `ReviewViewPayload.whitelist` 2–4 行 + V1/C2 catalog 行；≤~10；够 |
+| client | 8192/10000 | 1808 | Section+controller+catalog+params/card/page/ops+review note+diag+css+8 语预计 550–800；分文件/函数 <80；不碰 maxFile |
+| fn.ge80 | 29/30 | 1 | 新函数全部 <80（目标 0 新 ≥80）；`ReviewPage` 85、`buildRunChecks` 90、`createReviewPorts` 98、`SettingsPage` 80 不增超 100 |
+| row apply | 160/200 | 40 | rows/review ≤~185；runtime 108→≤116；curator 视 G0 |
+| tests.maxSpec | 922/1000 | 78 | 新 spec 拆：domain policy / rows review / platform pre-execute / client section 等，每个 <1000 |
+| maxFile | 598/600 | 2 | 不改 vault/routes 等大文件；新文件 ≤600 |
+| scripts | 7404/8000 | 596 | 若改 verify-parity/verify-budget 需计数并 ≤8000；V1 基线改动计入脚本行数，实现前实测 |
 
-## 6. 分层、预算与账（必须按此落地）
+### 6.3 C2 冻结 + V1 独立桶（G06/账，推荐 B2）
 
-### 6.1 最小架构（R2 F-04 修订）
+- **C2 不篡改**：`C2_PARAMS` 99 条、tier E1 14/E2 39/E3 44/E4 2、`C2.locale.e3` 44、`PARAM_CARDS` C2 `f(` 44、`C2.params` 组计数原值；`docs/configuration.md` 保持「C2 99 映射」；`verify-parity` 加 `V1_PARAMS = 'review.modelWhitelistMode:E3,review.modelWhitelist:E3'` 独立桶：
+  - `PARAM_CATALOG` 总长 = 99 C2 + 2 V1 = 101（`/evolution params` = 101）；校验 C2 ids 恰为 99、V1 ids 恰为 2、无其他 extra；C2 tier split 仍按 C2 子集（14/39/44/2）；V1 tier = E3×2；总 E3 = 46；applies live = 44 C2 + 2 V1 = 46、none 53、restart 2；分组 review = 9 C2 + 2 V1 = 11；
+  - E3 copy 并集 = C2 E3 44 ∪ V1 E3 2 = 46（`PARAM_COPY`/`PARAM_CARDS` 均 46；`i18n` 46；`config-schema` volatile 46）；
+  - `PARAM_CARDS` C2 44 字段保持 `f(` 形式（`verify-parity` 的 C2 e3Count 仍 44）；新两字段用独立 `v1(...)`/显式 bucket 标记（不触发 C2 `f(` 计数），review 卡字段顺序追加在末尾，volatilePaths 顺序与 card keys 一致（`config-schema.test.ts:160`）；`E3_DEFAULTS.review` 补 `{modelWhitelistMode:false, modelWhitelist:[]}`；
+  - registry：新增 `V1.params.review.modelWhitelistMode`、`V1.params.review.modelWhitelist` 两个 requirement id；`EXPECTED_REQUIREMENTS` 360→**362**；`EXPECTED_IDS_SHA256` 重算（必须与新增 id 同一次提交/同一 DCR）；G06 implemented 259→**261**/equivalent 6/deleted 95；`C2.locale.e3` 仍 44（V1 copy 由 i18n 46/新增 V1 copy 检查覆盖）；`C2.cards` 仍 7 卡/44 C2 字段；
+  - `commands.test.ts:201,208,231`、`routes.test.ts:186-188` 改为 101（99 C2 + 2 V1）；`settings-save.test.ts:10-15` = 46/7 卡/27 number/11 switch/7 select/1 modelList/4 non-live；`i18n.test.ts:68` 46；`config-schema.test.ts:156-200` 46；
+  - docs：`configuration.md`（C2 99 + V1 2；E3 44 C2 + 2 V1=46；applies/分组分布；新字段行；94 语义不变）、`commands.md`（params 101，注明 99 C2+2 V1）、README/features/getting-started/architecture/development 计数（46/101/46）；`verify-parity` 头部注释更新；此即**显式 DCR/基线记录**（新增 2 个 V1 公共参数；不改写 C2 旧事实）。
+- 备选 B1（新字段不进 PARAM_CATALOG，`/evolution params` 仍 99，C2/G06 不动）不采用：/evolution params 诊断看不到新字段；B2 多一次显式基线更新但语义诚实、可审计。
+- 同步文档/测试/账：tests 断言上述；`docs/tools.md`/`errors.md`（PROTECTED reason=model-whitelist、可行动文本、写/只读/遥测/边界）；`docs/features.md`、`getting-started.md`、`architecture.md`、`development.md`、`security-and-operations.md`（文件/外部同步旁路）、`verification.md`、`release-runbook.md`、包 README 摘要；`COPY-DECK.md` 中文定稿 + 8 语。
+- freeze/assets：新增/修改 frozen 文件重基线（`shared/contract.ts`、`platform/config-schema.ts`、`platform/review-aux.ts`、`rows/review.ts`、`rows/runtime.ts`、`rows/curator.ts`、`client/...`；新 domain/client 文件纳入 scope 规则）；`allowedPaths` 空；`check-assets` 31 个模型可见资产符号不改（不改工具描述/schema）。
+- 版本：本设计不实现/不发布；实现后作为新版本（0.78.0 之后，如 0.79.0；平台线仍 rc5/next 沿用 npmTag）；不移动 v0.78.0。
 
-```
-domain/model-whitelist/           新（domain 余 11k；纯逻辑 + Node ALS，不 import platform/shared-node）
-  model.ts        ModelRoute / ModelWhitelistConfig / 常量
-  policy.ts       normalizeWhitelist / readWhitelistConfig(raw) / allowed / classifySkillAction /
-                  evaluateTurn / evaluateToolCall / resolveCallRoute（纯函数）
-  context.ts      AsyncLocalStorage<ModelRoute>；runWithReviewModel / currentReviewModel
-domain/review/service.ts          改：run 增可选 modelRoute；runWithEditRound 处一并 runWithReviewModel（~4 行）
-domain/review/aux-delivery.ts     改：接收 model；execution 前 live config 复检（no-pinned/not-allowed skip）→ ack(false)+diag；传 route 给 createPorts/run
-domain/review/aux-queue.ts        改：PendingAux.model；push 多一参
-domain/review/turn-accumulator.ts 新：迁入 rows/review.ts 的 messageTextChars/emptyTurn（19 非空行）+ 纯 route 记录类型（可选）
-platform/model-policy.ts          新（~60–85 行，platform 余 109）：attachModelPolicyGate(ctx,deps) 注册 tools/pre-execute；读 config/投影/ALS 回调；组装 deny+diagnostic；不 import domain
-platform/review-aux.ts            改：createReviewPorts(llm,agent,tools,selection?) 保持 ≤100 行（当前 98；压缩/抽内部 helper）
-platform/tool-events.ts           不改（assistant/message 已归一化；无新 raw 字面量）
-rows/review.ts                    唯一改动的 row：无条件轮次 route 记录（早退前）、deliver 门控、pinned 传 auxQueue、attachModelPolicyGate 接线
-rows/runtime.ts / memory.ts / skill-authoring.ts  不改
-client/platform/model-catalog.ts  新：opt-in remote.models.catalog() 解包/缓存/代际/错误态
-client/models/params.ts           改：+2 字段（review 8→10）；ParamControl 加 'modelList'；controlText/invalidReason/saveOps 不需数组分支（组件自持）
-client/i18n/param-copy.ts         改：+2 字段 8 语 label/hint
-client/workbench/settings/ModelWhitelistField.tsx + model-whitelist-controller.ts  新：独立组件/controller（函数 <80）
-client/workbench/settings/SettingsCard.tsx  改：modelList 分支；折叠保护
-client/workbench/settings/SettingsPage.tsx  改：saveRoutesAction/通知接线（保持 ≤100 行）
-client/workbench/settings/settings-ops.ts   改：+saveRoutesAction（不改现有 saveFieldAction 签名）
-client/workbench/pages/Review.tsx / models/diagnostics.ts / pages/Diagnostics.tsx  改：whitelist 状态句 / 白话诊断
-client/styles/extra.css.ts（或新样式文件）  改：面板/标签少量样式
-shared/contract.ts                改：ReviewViewPayload.whitelist；PARAM_CATALOG +2（review E3 live；legacy=target）；
-                                  PARAM_CATALOG 注释口径改为「旧 99 映射 + 2 个 1.0 新增 E3 参数」
-```
-
-- 依赖方向：`rows/review` → domain（policy/context）+ platform（attach）；platform/model-policy 通过 deps 回调使用 domain 决策，不 import domain；domain 不 import platform；client 只 import 自身/shared/ui-primitives（无平台包 import、无 raw fetch）。
-- 无新 row、无新服务名、无新路由、无新 error code、无新平台 API；`review` 行缺席→白名单/自动复核一并缺席。
-
-### 6.2 预算账（实现前/每个 commit 复跑 `verify-budget --json`；不偷改 LIMITS）
-
-- rows：1492/1500（余 8）→ 迁出 `messageTextChars`（16）+ `emptyTurn`（3）到 `domain/review/turn-accumulator.ts`（余 27）→ `rows/review.ts` 净增 +16~23（route 记录 ~6-9、deliver 门控 ~4-6、import 1-2、attach/回调 ~2-3、auxQueue 参数 0-1）→ **1489~1496 ≤1500**；`apply` 160→≤200（不加≥80新函数）。
-- platform：3891/4000（余 109）→ 新增 ~60–85（model-policy）；review-aux `createReviewPorts` **98/100**：加参数/改两处 model 取值若不增行或≤100；若超，先抽内部 helper/压缩至 ≤95；若仍超 → 把纯判断移 domain `decide`，不动 LIMITS。
-- domain：余 11,072 → 新增 ~120–160 行，充足。
-- shared：余 53 → review view 类型若干行 + PARAM_CATALOG 2 行 + 注释改写；预计 ≤20 行；若超先精简类型/注释，**不新增 shared 运行逻辑**。
-- client：余 1,808 → 新组件/controller/port/分支/文案预计 500–800 行；`fn.ge80` 余 1 → 新函数全部 <80（目标 0 个新 ≥80）；`SettingsPage` 现 80 → 保持 ≤100；`SettingsField` 不改类型 union；单文件 ≤600（不要靠近 vault 598）；`tests.maxSpec` 新 spec <1000 行可拆多个 spec。
-- 任何超出：停下走显式预算/DCR 决策，不私改 `LIMITS`；不新增 half-implemented fallback。
-
-### 6.3 需同步的计数、基线与文档（G06 是冻结闭集）
-
-- **G06/verify-parity 基线（显式 DCR/决定）**：`verify-parity.mjs:65` `C2_PARAMS` 追加 2 个 1.0 新 E3 参数（注明非 C2 旧参数）→ 101；`EXPECTED_REQUIREMENTS` 360→**362**、`EXPECTED_IDS_SHA256` 重算；tier 期望 `E1 14 / E2 39 / E3 46 / E4 2`；`e3Count` 44→46；`e3Ids`/copy 覆盖 46；G06 计数 259 implemented→**261**、6 equivalent、95 deleted；`commands.test.ts:231`「共 99 项」→101；`routes.test.ts` 101；`PARAM_CATALOG` 注释/口径改「旧 99 映射 + 2 新参数」；生成/校验脚本若 hash 冻结一并更新。**必须作为一次有意的基线/DCR 记录，不在实现里静默改**。
-- 测试断言：`tests/client/i18n.test.ts:68` 44→46；`settings-save.test.ts:10-15` 7 卡/46 字段/27 number/**11** switch/7 select/**1 modelList**/非 live 4；`config-schema.test.ts:156-192` volatileForm 46、`E3_DEFAULTS.review` 加两默认、非法/默认用例；`PARAM_CARDS` review 8→10；cardPairs 7；rows 12/8 不变；commands 数不变。
-- 文档（全量覆盖）：`docs/configuration.md`（E3 44→46、99→101、tier/applies 分布、逐项表、新字段、白名单语义/aux/fail-closed/读写集合/边界）、`docs/commands.md:32,106,204`（99→101 与输出示例）、`docs/features.md`（复核/设置/边界/状态句）、`docs/tools.md`（memory/skill_manage 拒绝语义、被拒文本、只读/遥测说明）、`docs/errors.md`（`PROTECTED` 新 reason `model-whitelist` 与处理建议）、`docs/getting-started.md:134,155,168`、`docs/README.md:24,70,91`、`docs/developer/architecture.md:73-75`、`docs/developer/development.md:44`、`docs/developer/verification.md`、`release-runbook.md`、包 README/摘要。
-- freeze/assets：新增文件/改动 frozen 文件重基线（`platform/config-schema.ts`、`platform/review-aux.ts`、`rows/review.ts`、`shared/contract.ts`、client 等；新 domain/client 文件加入 scope 或按现有规则重基线；`allowedPaths` 保持空，不用 `--allowed` 放行）；`check-assets` 31 个模型可见资产符号**不改**（不修改 `MEMORY_TOOL_DESCRIPTION`/`SKILL_MANAGE_DESCRIPTION`/schemas）。
-- Release：本设计不实施/不发布；实现后按新版本（0.78.0 之后，例如 0.79.0；若平台线仍 rc5/next 沿用 npmTag）；不动 `v0.78.0` tag；发布前独立复核/rc5 fresh/真机验收/证据归档。
-
-### 6.4 测试矩阵
-
-- domain 纯函数：off；精确匹配；忽略 effort；provider 不同；model 含 `/`；trim/去重保序；空/非法结构；`classifySkillAction` 14 action（3 只读/11 写/未知/缺 action→写）；`evaluateTurn` 稳态/换模型/混合/空/started false/inject/empty-list/config-invalid；`evaluateToolCall`；resolveCallRoute（ALS > 投影 > requestHeader > unknown）。
-- rows/review（fake llm/tools/agent/投影）：
-  - 默认 off：现有测试零变化；
-  - 稳态同模型多轮（第 2/3 轮无 request/header）必须触发；强→弱跨轮弱轮跳过；weak→strong 同轮混合跳过；strong→weak 同轮跳过；strong 多步全允许触发且 pinned=最后 assistant 路由；
-  - 轮中插件加载 started=false 跳过 model-unknown；下一轮恢复；
-  - skip 不调 turnEnd/不改 debt/completion/notice；
-  - inject 模式开白名单跳过 requires-aux；turnEnd 后模式变 inject 不再 inject（ack false + 诊断）；
-  - 旧 aux 入队→开模式无 pinned 执行时跳过（不调 LLM/无通知）；pinned 被移出名单执行前跳过；mode off→旧行为；强轮次入队后切弱模型仍用 pinned；
-  - `reviewEnabled=false`、`sessionScoped`、cadence/completion/both、重启后 debt、TTL/清理。
-- platform pre-execute + domain ALS（真实/仿真 ToolRuntime、真实 pipeline）：
-  - 默认 off 全放行；on：memory 写拒绝（info.code=PROTECTED, reason=model-whitelist；模型可见 Error: [PROTECTED]…；body 未执行/DB/file 无变化）；skill_manage 三只读放行、11 写 + 未知/缺 action 拒绝；其他工具（bash/run_code/skill/skill_search）放行；
-  - 无 agent/无投影/无 lastUsed→拒绝；pending 改变不影响（用 lastUsed）；强/弱切换；
-  - PTC 内嵌 memory/skill_manage 被拦；root 监听覆盖；顺序早于 family confirm/approval；
-  - aux pinned P + ALS：current/pending 弱也不误拒；并发多会话不串；ALS 丢失时的 Phase 0 失败处理（不静默放行）；
-  - subagent 会话、job child、无 session 的 standalone。
-- client：计数 46/7/27/11/7/1；开关/空列表/inject 阻断与 alert；reviewMode 改 inject 被阻；模型面板草稿规则 1-7 全部（目录加载/刷新/失败/部分失败/未知保留/取消移除/保存中冻结/折叠保护/取消/幂等保存/冲突/回读失败/generation/只读）；无搜索；`RemoteResult` 解包；8 语非空/无中文泄漏/占位一致；无障碍与 390；诊断/复核状态句。
-- 真机（rc5 宿主，独立 Phase 3）：先建立 rc5 设置页/configForms/模型目录基线（0.78 未在此重跑）；设置页真实开关/多选/保存/刷新/重启/只读/失败；目录加载/失败；诊断/复核状态；强/弱/混合轮次自动复核（真实模型或可验证的测试模型，区分 layers）；弱模型直接 memory/skill_manage 被拒且无落盘；aux pinned 执行/写；PTC 嵌套；无模型 fail-closed；桌面不声称。验收分三层：fake 集成 / rc5 真机宿主 / 真实模型；mock 只证明链路；
-- 门禁：全量 node tests、G01–G08（含 G01 预算、G05 结构/契约、G06 新基线、G07 mutation 可选新锚点、G08 artifacts）、gen --check、freeze/assets、独立评审（实现完成后发布级）。
-
-## 7. 替代方案（评审后）
+## 7. 替代方案（含第二轮）
 
 | 方案 | 机制 | 结论 |
 |---|---|---|
-| A. 只门控 auto review，不拦模型写 | turnEnd 检查 | 否（用户要求 all） |
-| B. v1：tracker 服务 + per-execute 门禁 + request/header 轮次 | 见 v1 | 否（F-01 轮次错；tracker 重复；预算/分层不闭合） |
-| **C（采用）**：`assistant/message.source` 轮次 routes + pinned aux + domain ALS + `sessionProjections.lastUsed`/`tools/pre-execute` + review 行接线 | 见 §3/§6 | 推荐；不改 rows 两工具/平台/无新服务；预算闭合 |
-| D. domain 写层门禁（MemoryService/SkillWriteService） | 按 actor 过滤 | 否（需 model 上下文穿层、可能误伤 session actor/merge/未来 model 路径；作为二期加固可选，不双轨） |
-| E. 按模型隐藏工具/registry wrapper | 隐藏或包 execute | 否（隐藏丢只读；平台无按模型过滤公开 seam；wrapper 等价 pre-execute 但更脆） |
-| F. 只用 `current()` | 最简 | 否（下一步选择，弱模型写可漏/误拒） |
-| G. 只用 `request/header`/投影 lastUsed 做轮次集合 | 简单 | 否（header 非每轮；lastUsed 丢混合检测；只作工具调用路由，不作轮次集合） |
-| H. 自动改 reviewMode=aux 并禁用 | 省一步 | 否（跨字段副作用/禁用后草稿问题；改为阻止+提示+一键改 aux） |
-| I. 空列表允许开启（panic deny-all） | 配置先行 | 否（静默全拒；改为阻止开启；运行时空/非法仍 fail-closed 防御） |
-| J. 新独立 row/卡、host 路由模型目录、新 error code | 更重 | 否/备选（仅 remote.models 不可用时评估 host 路由；error 用 PROTECTED+reason） |
+| A. 只门控 auto review | — | 否（用户要求 all） |
+| B. v1 tracker + per-execute + request/header | — | 否（轮次错/重复/预算） |
+| **C′（采用）**：assistant.source 轮次 + pinned/UNKNOWN ALS + runtime 挂 pre-execute + domain 单入口 + 卡级 Section + helpers 迁 domain + C2 冻结/V1 桶 + lastSkip 砍 | §3/§6 | 推荐 |
+| D. domain 写层门禁 | — | 否（易误伤非模型写者/merge/curator；二期可选） |
+| E. per-tool execute/wrapper/隐藏工具 | — | 否（漏只读/时序/覆盖差） |
+| F. current()/request-header 轮次 | — | 否 |
+| G. `lastSkip` 展示 | 跨会话归因/写入接缝 | 否/砍（诊断页记录替代；后续另设计） |
+| H. C2_PARAMS+2 | 改写旧 99 事实 | 否；采纳 V1 独立桶 B2 |
+| I. 写门挂 review 行 | row 失败 fail-open | 否；挂 runtime（H-2）；配置所有权/未激活边界 G0-9 记录 |
+| J. 自动改 reviewMode/空列表允许开启/手输目录/独立卡 | — | 否（用户确认 + R 轮结论） |
+| K. curator LLM 提名不处理 | 范围缺口 | 否；治理模型不在名单时跳过 LLM 提名（确定性规则照常；merge 不管） |
+| L. 文件/shell 工具也拦 | 需 FS 沙箱/平台权限 | 否（不改平台；边界写清，文案限定插件工具；如需绝对隔离另用平台权限/沙箱） |
 
-## 8. 阶段与 Go/No-Go 门槛（本任务只到设计 v2 + 评审归档）
+## 8. 阶段、G0 探针与验收（本任务只到设计 + 两轮评审）
 
-- **Phase 0 接缝探针（先做，只读/最小原型，不改产品）**：
-  - G0-1 `sessionProjections`：真实 rc5 会话中 `safeGet(ctx)('sessionProjections').getProjections(session,['modelSelection'])` 在 root/行 ctx 可用、返回 `lastUsed`（稳态、刚切模型未发下一请求、PTC 父、子代理、aux 父 agent、重启恢复）；不可用则测试 `session.requestHeader()?.config` 备选并记录；fail-closed。
-  - G0-2 `assistant/message.message.source` 每步实际模型与轮次归属：稳态多轮、轮内切模型、失败/重试（未提交 attempt 不计）、PTC、子代理；插件轮中加载 `started=false`；确认 listener 在 `sessionAudited` 前可捕获且不影响现有事件语义。
-  - G0-3 `tools/pre-execute` root 监听：真实 host/loader 对 native/PTC/aux 的覆盖、早于 confirm/approval/body、`exec.name/arguments/agent` 形状、deny 文本/info、无 agent standalone。
-  - G0-4 ALS：`ReviewService.run` 绑定 → `tools/pre-execute`/工具 execute 可读 pinned；并发多会话/嵌套 async 不串；失败则停下重评（不静默退化为 current()/tracker）。
-  - G0-5 client `remote.models` opt-in（`ctx.get`/`ctx.inject(['remote','remote.models'])`）取 `catalog()`、`RemoteResult` 解包、groups/failures/default、刷新事件可否订阅；失败→host 路由备选评估；不接受降级手输（与用户 UI 多选要求冲突）。
-  - G0-6 configForms：review 行 `z.array(z.object({provider,model})).volatile()` 的 snapshot/mutate/revision/重启保留/非法值；对象数组已有平台先例但家族需实测。
-  - G0-7 rc5 设置页基线：确认 0.78.0 在 rc5 上设置页/configForms/8 语/模型目录可用（0.78 未重跑），再叠加新控件。
-  - G0-8 手动 `/evolution review --deep --skills`、`/evolution learn` 的 subagent job 写路径与模型归属；`merge` 排除；用户动作不误拦。
-- **Phase 1 host/domain/platform**：domain policy/context；platform pre-execute adapter；review 行 route 捕获/门控/pinned/复检；aux 队列/执行；ReviewService.run 改为可传 route；诊断；全量单测/集成；G01 预算+G05+G06 前置（基线 DCR 决定）；暂不发布、不加 UI 字段不可见（可先加配置但 UI 未就绪不做默认发布）。
-- **Phase 2 UI/账**：模型目录 port、controller/组件、review 卡子节、联动/状态/白话诊断、8 语、计数/文档/基线/freeze/review 页；全量 tests/G01–G08 + rc5 真机设置页验收。
-- **Phase 3 发布级验收（后续版本，同版发 host+tools+UI）**：独立发布复核；rc5 新装 fresh profile 真机（设置保存/重启、强弱轮次 auto review、弱模型写拒、PTC/aux、状态/诊断）；真实模型层与 mock 层证据分开；发布记录；不移动 v0.78.0。
+- **Phase 0 探针**（先做，只读/最小原型）：
+  - G0-1 `sessionProjections` 在 root/rows ctx 可读、`getProjections(session,['modelSelection']).lastUsed` 稳态/刚切未发/aux 父/PTC 父/子代理/重启；fallback `requestHeader()`；不可用→拒绝。
+  - G0-2 `assistant/message.source` 每步/工具步/失败重试/混合/子代理/PTC；listener 提前 normalize + 早退前 route tracker 不影响现有 accumulator；轮中加载 started=false。
+  - G0-3 `tools/pre-execute` root 覆盖 native/PTC/aux、早于 family confirm/approval/threat、exec.arguments/deny 文本/info/durable、无 agent。
+  - G0-4 ALS：`ReviewService.run` 绑定（pinned 与 UNKNOWN）→ pre-execute 读取；并发/嵌套/多会话不串；旧 aux 运行中开模式 UNKNOWN deny。
+  - G0-5 **只装 family 的 fresh profile**：`remote.models` 服务是否在（由 `api/remotes` 提供）；`ctx.inject(['remote','remote.models'])`/`ctx.get`、`RemoteResult` 解包、groups/failures/default、刷新；若服务不在图里 → 加包（触发 G05 client 允许清单变更）或 host 路由备选设计；不降级手输。
+  - G0-6 configForms：`z.array(z.unknown()).volatile()`（或回退对象数组）投影/顺序/默认/`mutate set`/revision 初值 undefined/冲突恢复/回读/重启/`unset+set` 多 op 原子性；坏条目是否使 review 行拒载（与 G0-9）。
+  - G0-7 rc5 设置页基线：0.78.0 在 rc5 上的设置页/configForms/8 语/模型目录可用；再叠加 Section。
+  - G0-8 `--deep`/learn/nominate/merge 写入工具面、job-child 只读、learn inject 后弱模型写被拒；源码已表明 deep/nominate prompt 只读，仍需验工具面；结果回写 UI/docs。
+  - G0-9 review 行 config schema 失败/未激活时的行激活粒度；runtime 挂门是否仍在/能否读 review 配置；写门与写工具生命周期；文档边界。
+  - G0-10 AST 预算（rows/platform/client/函数/apply/ge80/maxFile）与函数上限；`volatilePaths` 顺序/`v1(...)` 计数；实现前实测。
+  - G0-11 curator 自动 tick LLM 提名路径/治理路由来源；门控只影响 LLM 提名、确定性规则照常、手动 condense/merge 不受限；若不可行停下升版。
+  - G0-12 配置读取抛错/非布尔 mode/坏列表/文件降级到旧版再升回配置保留（forward-compat）；运行时 fail-closed 与 `review` 行未激活边界。
+  - G0-13 completed 弱轮跳过对 notice window/pending debt/aborted/重启语义；非 completed 原 turnEnd；`reviewEnabled` 顺序；测试锁定。
+- **Slice 1（host/domain/platform，无发布）**：domain model-whitelist/turn；ReviewService.run ALS；aux-queue/delivery live 复检/readWhitelist；platform/model-policy（runtime 挂门，domain 单入口）；rows/runtime 挂门、rows/review 转发/门控、rows/curator 自动 LLM 门；诊断；只读/遥测/边界；全量单测/集成 + G01/G05/G06（V1 基线需 DCR；若 config schema/params 先不落地，Slice 1 读未声明 key 可用 ConfigPort 读取——G0 验证；计数测试放 Slice 2 前保持绿）。
+- **Slice 2（UI/账）**：Section/controller/catalog port/ReviewWhitelistNote/诊断白话；PARAM_CARDS/param-copy/catalog 8 语；PARAM_CATALOG V1 2 行；config-schema 追加末尾；44→46/99→101 等计数与文档；G06 V1 基线/DCR；freeze 重基线；全量 tests+G01–G08 + rc5 真机设置页（保存/重启/目录/只读/失败/revision/390/8 语）。
+- **Slice 3（发布级，后续版本）**：独立发布复核；rc5 fresh profile 新装真机（设置保存/重启、强/弱/混合轮次 auto review、旧 aux/运行中开模式、弱模型写拒且无落盘、PTC 嵌套、feedback/pin/unpin 拒、只读可看+usage、reviewMode/空列表/非法配置、review 行未激活边界、curator LLM 门、诊断/复核状态、目录失败）；验收三层：fake 集成 / rc5 真机宿主 / 真实模型；**发布门槛至少一次真实提供方：名单内强模型轮次触发 + 名单外弱模型轮次跳过/写拒**；拿不到真实模型则发布说明明确标“未验证真实模型”，不能以 mock 代替；8 语母语/390 截图、README/docs 更新、不移动 v0.78.0。
 
-## 9. 未验证项（v2 明确保留，不声称已成立）
+## 9. 仍需注意的边界/未验证（v3）
 
-- `sessionProjections` 在家族行 root ctx 的真实可读性/返回（G0-1）；`requestHeader()` 备选。
-- `assistant/message.message.source` 在真实 listener 的字段/顺序/重试/子代理/PTC 归属（G0-2）；轮中插件加载边界。
-- `tools/pre-execute` root 监听在真实 loader/PTC/aux 的覆盖/顺序/deny 文本与 info（G0-3）；ALS 在 `ReviewService.run`→平台工具链的保留/并发隔离（G0-4）。
-- 家族 client opt-in `remote.models.catalog()` 可行性与刷新/失败行为（G0-5）；host 路由备选未设计细节。
-- 家族 review 行对象数组 configForms 端到端（G0-6）；非法配置在 schema 加载/行激活层面的表现（G0-7）。
-- rc5 上 0.78.0 设置页/configForms/8 语/模型目录基线未验（G0-7）；真实模型强/弱轮次 auto review 与弱模型写拒需真实模型/可验证适配器；桌面未验。
-- `--deep`/`learn` job 写入路径、`merge` 排除范围、子代理/job child 的自动复核行为（G0-8）；`review.view` 扩展对旧 UI/测试的兼容细节。
-- 预算精确行数（实现时以 `verify-budget --json` 为准）；`createReviewPorts` 能否在不超 100 行的前提下完成 selection 参数；platform adapter 是否 ≤109 行；新组件/controller 是否全部函数 <80 行。
-- 8 语翻译质量（非仅非空）、390/800 布局、键盘/读屏、暗色；设置卡折叠保护实现细节。
+- `sessionProjections` 可读性（root/PTC/aux/子代理/重启）、`assistant/message.source` 真机形状、ALS 穿透/UNKNOWN、root `tools/pre-execute` 覆盖与 deny durable、对象数组/宽松数组 `volatileForm`、`remote.models` 在 fresh profile 是否存在、configForms revision/冲突/多 op 原子性、review 行失败粒度、curator 自动路径——全部列 G0，不声称已成立。
+- 文件/shell/外部同步旁路：不在拦截范围；若模型可写 `<DSH_HOME>/evolution/skills`/`memories` 或 DB 并经外部同步导入，白名单不能阻止；需平台文件/沙箱权限或关闭外部同步另行保证；用户可见文案限定“通过插件工具”。
+- `review` 模块未激活/配置不可读时白名单随模块关闭；若要求模块故障仍写门生效需迁移配置所有权/独立卡，另立设计。
+- 手动 `--deep`/learn/job child 的工具面与只读保护待 G0-8；未确认前不承诺无绕道。
+- 真实模型强/弱轮次行为、桌面端、8 语母语质量、390/800 布局、暗色、读屏、真实工具拒绝用户的呈现（对话内模型说明）未验证；发布前必须真实模型层证据（或明确标未验）。
+- 预算估算（rows ≤1496–1500、platform ~45–65、client 550–800、fn 槽）需实现前 AST 实测；`review.view.whitelist` 对旧客户端为可选字段兼容（R5 L-4）；`lastSkip` 已砍，如业务需要“最近记录”另立归属设计。
+- v2 头部基线 commit 写错（`1f906523c` vs 实际 `0f1257a09`；v3 已改；无源码差异）。
 
-## 10. 评审记录与回查
+## 10. 评审归档
 
-（见同目录 `REVIEW-ROUND-1.md`：三位评审结论、逐条源码回查/采纳/拒绝、仍需用户确认/Phase 0 项、v2 变更清单。）
+- 第一轮：`MODEL-WHITELIST-DESIGN.v1.md`、`reviews/round-1/`、`REVIEW-ROUND-1.md`。
+- 第二轮：`MODEL-WHITELIST-DESIGN.v2.md`（冻结 sha256 `749b8ae6…0965`）、`reviews/round-2/R4-protocol.md`、`R5-architecture.md`、`R6-product.md`、`REVIEW-ROUND-2.md`。
+- 本文件 v3 = 第二轮采纳后的修订稿；配套 `COPY-DECK.md`。本轮结束仍为设计，无实现代码/发布。
