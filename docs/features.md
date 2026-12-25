@@ -1,15 +1,15 @@
 # 功能指南
 
-dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。1.0 已在 DSH 0.3.0-rc.4 上发布（当前 0.77.0）；本文以当前源码树为准，两类状态要分开看：
+dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。1.0 当前源码版本为 0.78.0 发布候选（原生适配 DSH 0.3.0-rc.5，npm `next` 发布通道；DSH 0.3.0-rc.4 的正式发布线为 0.77.0 / npm `latest`）；本文以当前源码树为准，两类状态要分开看：
 
 - **运行时可用的路径**：由 row 装配并由命令/工具/路由/查询直接触发的行为。本文标为“可用”。
 - **受端口/配置约束或未接的边界**：缺少宿主事件、模型、子代理或会话端口时返回明确的 typed 错误或空结果，不会伪造成功。汇总见[能力边界与明确结果](#能力边界与明确结果)。
 
 写操作都经过同一条 `TxPlan → apply` 写链；需要人审或延迟决策的写入落 `proposal` 表，等待 `/evolution approve` 或工作台。审批默认关闭，所以下文“默认直接写”指 `evolution-approval.enabled=false`。
 
-### 预设与工具过滤（0.3.0-rc.4 原生语义）
+### 预设与工具过滤（0.3.0-rc.5 原生语义）
 
-插件不再自己维护“哪些预设要隐藏家族工具”的名单：工具可见性由 DSH 预设的原生 root 决定。0.3.0-rc.4 的 `chat` 预设用 `tool-registry-native` 的 `allow: [web_search, web_fetch]` 原生过滤掉家族工具；`standard` / `ptc` / `cordis` 仍可见，`minimal` 按平台默认可见。`skills.usage.sessionScoped` 与 `review.sessionScoped` 使用同一个公开 `tools.get(name, agent)` 探针，探测不通过就跳过 usage 计数与自动复核（分别记 `usage.scoped-probe-miss` / `review.scoped-probe-miss`）；手动命令与工作台不受影响。细节见 [tools.md](tools.md#预设工具可见性与原生过滤dsh-030-rc4)。
+插件不再自己维护“哪些预设要隐藏家族工具”的名单：工具可见性由 DSH 预设的原生 root 决定。0.3.0-rc.5 的 `chat` 预设用 `tool-registry-native` 的 `allow: [web_search, web_fetch]` 原生过滤掉家族工具；`standard` / `ptc` / `cordis` 仍可见，`minimal` 按平台默认可见。`skills.usage.sessionScoped` 与 `review.sessionScoped` 使用同一个公开 `tools.get(name, agent)` 探针，探测不通过就跳过 usage 计数与自动复核（分别记 `usage.scoped-probe-miss` / `review.scoped-probe-miss`）；手动命令与工作台不受影响。细节见 [tools.md](tools.md#预设工具可见性与原生过滤dsh-030-rc5)。
 
 ### 能力状态总表
 
@@ -365,7 +365,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 | `/skill-domain generate` | 已按 DCR-12 退役，不再注册 | — |
 | 记忆自动注入（systemPrompt） | 已注册 evolution-memory systemPrompt section（order 700）并写 memory.inject evidence | preset 隔离细化 |
 | 技能搜索发现域卡片/目录裁剪 | 搜索基础可用；域裁剪与卡片投影未启用 | 域生成与 projection 接线 |
-| 工作台/设置页真实渲染 | 已在 DSH 0.3.0-rc.4 隔离宿主的 Chrome 真机验收（0.72.2–0.77.0；0.77.0 见 `audits/0.77.0/`） | 未做桌面端/其它浏览器/真实模型对话验收；暗色、16px 字号与 8 语母语审校未在 0.77.0 专门截图 |
+| 工作台/设置页真实渲染 | DSH 0.3.0-rc.5：0.78.0 候选在隔离 rc.5 宿主完成改动预览/技能详情 29/29 Chrome 验收（候选证据 `audits/0.78.0/`）；0.72.2–0.77.0 的设置页/configForms/locale 验收在 rc.4 | 0.78.0 未重跑 rc.5 的设置页/configForms、真实模型、PTC、桌面端；暗色、16px 字号与 8 语母语审校未在 0.78.0 专门截图 |
 
 其余已确认的边界：host 无 UI/模型写工具；`skill-health` 行出厂禁用；`history.stats` 的旧 usage/feedback 全量聚合未含（旧路由映射到 `overview`，见 [commands.md](commands.md#旧路由映射)）。
 

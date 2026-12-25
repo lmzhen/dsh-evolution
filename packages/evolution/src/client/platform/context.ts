@@ -26,7 +26,7 @@ export interface ConfigPathOp {
   readonly value?: unknown
 }
 
-/** Platform config form snapshot for one row (0.3.0-rc.4 shape: value/base/user/revision). */
+/** Platform config form snapshot for one row (0.3.0-rc.5 shape: value/base/user/revision). */
 export interface ConfigFormSnapshotLike {
   readonly status?: 'loading' | 'ready' | 'unavailable' | string
   readonly value?: Record<string, unknown>

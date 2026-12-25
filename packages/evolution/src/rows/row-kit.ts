@@ -140,7 +140,7 @@ export const unavailableConfirmPort: ConfirmPort = { ask: async () => 'unavailab
 
 /**
  * Register one model tool without letting a platform registration error vanish (Round 11 P1
- * follow-up). 0.3.0-rc.4 `tools.register` validates output schemas and throws on an unsupported shape;
+ * follow-up). 0.3.0-rc.5 `tools.register` validates output schemas and throws on an unsupported shape;
  * calling it inside `scope.effect` swallowed the throw and the tool silently disappeared from the
  * catalog. This helper calls register directly, records `tool.register-failed` into diagnostics on
  * error (visible in doctor/diagnostics), and only attaches the returned disposer to the scope.
@@ -148,7 +148,7 @@ export const unavailableConfirmPort: ConfirmPort = { ask: async () => 'unavailab
 export interface ToolRegisterScope { effect?(execute: () => (() => void) | void): unknown }
 
 /**
- * Model-facing text for a family typed error. 0.3.0-rc.4 `toolErrorResult` renders only `error.message`,
+ * Model-facing text for a family typed error. 0.3.0-rc.5 `toolErrorResult` renders only `error.message`,
  * and its `errorInfo` recognizes only platform `HarnessError`s; a family `EvolutionError` whose
  * default message is the bare code would hide `params` (`reason`, `field`, `limit`, `skillId`, …)
  * from the model, which then cannot self-correct (and the session log loses the reason).

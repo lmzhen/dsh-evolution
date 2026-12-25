@@ -1,0 +1,20 @@
+host: DSH 0.3.0-rc.5 (npm dist-tag next)
+node: v26.15.1
+rc5 CLI: D:\dsh\_lab\dsh-compat-rc5\inst\node_modules\@deepseek-ai\dsh\lib\bin.js
+clean home all: D:\dsh\_lab\rc5-audit\home-final2-078-all
+profile deps all: {"@lmzhen/dsh-evolution-all":"file:D:/dsh/_lab/rc5-source/packages/evolution/dist/lmzhen-dsh-evolution-all-0.78.0.tgz"}
+all installed: @lmzhen/dsh-evolution@0.78.0 engines.dsh=0.3.0-rc.5
+all installed: @lmzhen/dsh-evolution-all@0.78.0 engines.dsh=0.3.0-rc.5
+all platform: @deepseek-ai/dsh-atomic-write@0.3.0-rc.5
+all platform: @deepseek-ai/dsh-error@0.3.0-rc.5
+all platform: @deepseek-ai/schemastery@3.20.1
+clean home host: D:\dsh\_lab\rc5-audit\home-final2-078-host
+profile deps host: {"@lmzhen/dsh-evolution-host":"file:D:/dsh/_lab/rc5-source/packages/evolution/dist/lmzhen-dsh-evolution-host-0.78.0.tgz"}
+host installed: @lmzhen/dsh-evolution@0.78.0 engines.dsh=0.3.0-rc.5
+host installed: @lmzhen/dsh-evolution-host@0.78.0 engines.dsh=0.3.0-rc.5
+host platform: @deepseek-ai/dsh-atomic-write@0.3.0-rc.5
+host platform: @deepseek-ai/dsh-error@0.3.0-rc.5
+host platform: @deepseek-ai/schemastery@3.20.1
+clean install registry: local lab proxy 127.0.0.1:4874 (fresh URL -> no pnpm cache reuse) serving pre-publish @lmzhen/dsh-evolution@0.78.0 tarball (837,845 B); other packages proxied to registry.npmjs.org
+exemption: none (no allow-version; fresh home)
+byte check: installed runtime README/lib/client.js/lib/index.js/package.json SHA-256 match final lmzhen-dsh-evolution-0.78.0.tgz (all & host homes)

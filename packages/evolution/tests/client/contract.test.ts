@@ -13,7 +13,7 @@ const clientRoot = path.resolve(here, '../../src/client')
 const pkgRoot = path.resolve(here, '../..')
 
 test('contract: family version/bundle literals; single client entry; old UI implementation removed', () => {
-  assert.equal(FAMILY_VERSION, '0.77.0')
+  assert.equal(FAMILY_VERSION, '0.78.0')
   assert.equal(PRODUCT_BUNDLE, '@deepseek-ai/dsh-evolution-all')
   assert.equal(CSS_TAG_ID, 'evolution-ui')
   assert.ok(CSS.includes('--evo-bg') && CSS.includes('.evo-workbench') && CSS.includes('.evo-settings-page'))

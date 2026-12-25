@@ -1,0 +1,11 @@
+SHOT failure-select.png
+file:///D:/dsh/_lab/upgrade-3080-20261223/cdp-accept-changes.mjs:34
+const selectSkill = async (name) => { const found = await waitFor(`[...document.querySelectorAll('button.evo-skill-row')].some(e=>e.querySelector('.evo-skill-name')?.textContent===${JSON.stringify(name)})`, 90000); if (!found) { const dbg = await ev(`({href:location.href,rows:[...document.querySelectorAll('button.evo-skill-row')].map(e=>e.querySelector('.evo-skill-name')?.textContent).slice(0,25),body:document.body.innerText.slice(0,400)})`); await shot('failure-select.png'); throw new Error('skill row not found ' + name + ' ' + JSON.stringify(dbg)) } await ev(`(()=>{const el=[...document.querySelectorAll('button.evo-skill-row')].find(e=>e.querySelector('.evo-skill-name')?.textContent===${JSON.stringify(name)}); el.click(); return true})()`); await sleep(1300) }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       ^
+
+Error: skill row not found changes-edit {"href":"http://127.0.0.1:3152/","rows":[],"body":"新会话\nCtrl\n+\nAlt\n+\nN\n插件\n自动化任务\n能力进化\n更多\n工作区\n默认工作区\n更多\n\n日常\n\n总览\n技能库\n记忆\n\n变更与质量\n\n复核\n待我确认\n合并建议\n自动整理\n\n运行与诊断\n\n维护\n健康检查\n诊断与参数\n工作台说明\n技能库\n\n收录的技能、正文、附带文件与历史版本；写入或调整技能后在这里查看。\n\n刷新\n读取失败\n\n暂时读不到这部分内容，请稍后重试。\n\n重试"}
+    at selectSkill (file:///D:/dsh/_lab/upgrade-3080-20261223/cdp-accept-changes.mjs:34:488)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///D:/dsh/_lab/upgrade-3080-20261223/cdp-accept-changes.mjs:53:1
+
+Node.js v26.15.1

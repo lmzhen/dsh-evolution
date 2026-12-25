@@ -93,7 +93,7 @@ test('WP7 P2-11: aux parent prefix preserves assistant/user roles and tool-call/
   assert.equal(texts.some(text => text.includes('[parent ')), false)
 })
 
-test('DSH 0.3.0-rc.4 forAdapter contract: assistant prefixes are model messages, user inputs stay request-only', async () => {
+test('DSH 0.3.0-rc.5 forAdapter contract: assistant prefixes are model messages, user inputs stay request-only', async () => {
   const seen: Array<Record<string, unknown>> = []
   const llm = {
     async *stream(options: Record<string, unknown>) {

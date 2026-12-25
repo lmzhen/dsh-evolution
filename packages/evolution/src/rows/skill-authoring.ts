@@ -199,7 +199,7 @@ async function recordWriteUsage(
   }
 }
 
-/** Build the `skill_manage` tool definition (plain structural 0.3.0-rc.4 `ToolDefinition`). */
+/** Build the `skill_manage` tool definition (plain structural 0.3.0-rc.5 `ToolDefinition`). */
 export function createSkillManageTool(options: SkillManageToolOptions): RegisteredToolLike {
   const { service, get, isReviewSession, usage, diagnostics, editRounds } = options
   return {

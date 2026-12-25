@@ -1,6 +1,6 @@
 /**
  * P1 regression guard (Round 11): every family model tool's parameters/output schema must be
- * acceptable to 0.3.0-rc.4 `assertSupportedJsonSchema` (platform tools/src/entries.ts). The platform
+ * acceptable to 0.3.0-rc.5 `assertSupportedJsonSchema` (platform tools/src/entries.ts). The platform
  * rejects a property-level `required: true` (JSON Schema draft-4 style; required is an object-level
  * string array); a rejected output schema makes `tools.register` throw, so the tool silently never
  * enters the catalog (real host showed 34 tools, missing skill_manage/memory/skill_search).

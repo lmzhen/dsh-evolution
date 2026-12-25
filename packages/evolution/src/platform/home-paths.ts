@@ -1,6 +1,6 @@
 /**
  * Platform adapter: resolve deployment-level `skills.root` / `memory.root` at startup from the
- * PUBLIC 0.3.0-rc.4 surfaces only (V1 frozen in 25 / 24 §10):
+ * PUBLIC 0.3.0-rc.5 surfaces only (V1 frozen in 25 / 24 §10):
  *   - `configEditor.entries()` → live composed `entry.options.config.root` of the `skills`/`memory` rows;
  *   - `profileContext.home` → launcher-captured DSH_HOME.
  * `configuration()` is diagnostics-only (omits `--patch` overlays); `settings/configForms` only project

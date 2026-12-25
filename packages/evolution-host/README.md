@@ -2,18 +2,21 @@
 
 DeepSeek Harness 的 Evolution 1.0 **宿主自动化形态**：只装运行时与 7 个能力行（**8 装载行**，0 bare root），不加载客户端工作台，不提供设置面板/Web 面板。适合 headless / 仅需要后台能力与命令的 profile。
 
-> 当前包版本：0.77.0（原生适配 DSH `0.3.0-rc.4`；发布记录见 [docs/developer/release-runbook.md](../../docs/developer/release-runbook.md)）。与 `@lmzhen/dsh-evolution-all` 互斥：先卸 `all` 再装 `host`。
+> 当前源码/发布候选版本：0.78.0（原生适配 DSH `0.3.0-rc.5`；npm `next` 发布通道；DSH `0.3.0-rc.4` 用户请用 `latest` 0.77.0；发布状态见 [docs/developer/release-runbook.md](../../docs/developer/release-runbook.md)）。与 `@lmzhen/dsh-evolution-all` 互斥：先卸 `all` 再装 `host`。
 
 ## 安装
 
 ```bash
-dsh plugin --profile web add @lmzhen/dsh-evolution-host
+# DSH 0.3.0-rc.5（npm next 通道）
+dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.78.0
+# DSH 0.3.0-rc.4（npm latest 线）固定 0.77.0
+dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.77.0
 ```
 
 - 装载行（8）：`runtime`、`memory`、`skills`、`review`、`evolution-approval`、`curator`、`merge`、`maintenance`（无 `skill-authoring`/`skill-search`/`skill-health`/`ui`）。
 - 模型工具：无（host 的 `memory` 行 `modelTool=false`，也不装载 `skill-authoring`/`skill-search`；`maintenance_probe`/`merge_stage` 已按 DCR-12 退役；需要模型工具与完整工作台请装 `-all`）。host 的 usage/自动复核 `sessionScoped` 探针因此不通过，后台能力由命令/工作台与后台 tick 驱动。
 - 命令：`/evolution` 的 25 条当前命令（`doctor`、`params`、`review`、`curator`、`merge`、`maintain`、`skill history|undo|restore` 等，完整列表见仓库 `docs/commands.md`；无工作台 UI 与设置页）。
-- 依赖：`@lmzhen/dsh-evolution`（同版本）+ 平台 `@deepseek-ai/dsh-*` peer（DSH 平台线 `0.3.0-rc.4`）。
+- 依赖：`@lmzhen/dsh-evolution`（同版本）+ 平台依赖（包清单解析 `@deepseek-ai/dsh-atomic-write` / `@deepseek-ai/dsh-error` 精确 `0.3.0-rc.5`；`@deepseek-ai/schemastery` 走 npm 依赖）。
 - 要求：Node `^24.22.3 || >=26.13.1`。
 
 ## 边界

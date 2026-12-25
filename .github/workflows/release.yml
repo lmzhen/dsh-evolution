@@ -29,6 +29,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       version: ${{ steps.meta.outputs.version }}
+      npm_tag: ${{ steps.meta.outputs.npm_tag }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -40,9 +41,11 @@ jobs:
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
           PLATFORM="$(node -p "require('./platform-line.json').version")"
+          NPM_TAG="$(node -p "require('./platform-line.json').npmTag || 'latest'")"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "platform=$PLATFORM" >> "$GITHUB_OUTPUT"
-          echo "release v$VERSION against platform $PLATFORM"
+          echo "npm_tag=$NPM_TAG" >> "$GITHUB_OUTPUT"
+          echo "release v$VERSION against platform $PLATFORM (npm dist-tag: $NPM_TAG)"
 
       - name: Checkout upstream platform release
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -74,7 +77,7 @@ jobs:
         working-directory: upstream
         run: pnpm install --frozen-lockfile
 
-      - name: Verify frozen 0.77.0 user surface and embedded assets
+      - name: Verify frozen 0.78.0 user surface and embedded assets
         env:
           DSH_EVOLUTION_TYPESCRIPT: ${{ github.workspace }}/upstream/node_modules/typescript/lib/typescript.js
         run: |
@@ -108,6 +111,8 @@ jobs:
 
       - name: Run family unit tests
         working-directory: upstream
+        env:
+          DSH_EVOLUTION_PLATFORM_SOURCE: ${{ github.workspace }}/upstream/packages
         run: node --test "packages/evolution/evolution/tests/**/*.test.ts"
 
       - name: Run static and contract gates G01-G08
@@ -157,9 +162,10 @@ jobs:
       - name: Publish the 3 tarballs in release order (runtime -> all -> host)
         env:
           VERSION: ${{ needs.build.outputs.version }}
+          NPM_TAG: ${{ needs.build.outputs.npm_tag }}
         run: |
           set -euo pipefail
-          echo "node $(node --version), npm $(npm --version), publishing $VERSION"
+          echo "node $(node --version), npm $(npm --version), publishing $VERSION under dist-tag $NPM_TAG"
           # Absolute path: npm 12 parses a bare relative `dist/foo.tgz` as the `github:dist/foo`
           # shorthand (EALLOWGIT: "Refusing to fetch github:dist/..."). An absolute path is always
           # treated as the local tarball to publish.
@@ -178,13 +184,14 @@ jobs:
           printf 'publish order: %s\n' "${TARBALLS[*]}"
           for tarball in "${TARBALLS[@]}"; do
             echo "::group::npm publish $tarball"
-            npm publish "$DIST/$tarball" --provenance --access public --registry https://registry.npmjs.org/
+            npm publish "$DIST/$tarball" --tag "$NPM_TAG" --provenance --access public --registry https://registry.npmjs.org/
             echo "::endgroup::"
           done
 
-      - name: Wait until all three versions are visible on the registry
+      - name: Wait until all three versions and the dist-tag are visible on the registry
         env:
           VERSION: ${{ needs.build.outputs.version }}
+          NPM_TAG: ${{ needs.build.outputs.npm_tag }}
         run: |
           set -euo pipefail
           packages=("@lmzhen/dsh-evolution" "@lmzhen/dsh-evolution-all" "@lmzhen/dsh-evolution-host")
@@ -197,9 +204,21 @@ jobs:
                 echo "waiting: $pkg@$VERSION not visible yet"
                 missing=1
               fi
+              tagged="$(npm view "$pkg@$NPM_TAG" version --prefer-online 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
+              if [ "$tagged" != "$VERSION" ]; then
+                echo "waiting: $pkg@$NPM_TAG does not resolve to $VERSION yet (got: ${tagged:-none})"
+                missing=1
+              fi
+              if [ "$NPM_TAG" != "latest" ]; then
+                latest="$(npm view "$pkg@latest" version --prefer-online 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
+                if [ "$latest" = "$VERSION" ]; then
+                  echo "unexpected: $pkg@latest resolves to $VERSION although npmTag is $NPM_TAG"
+                  exit 1
+                fi
+              fi
             done
             if [ "$missing" -eq 0 ]; then
-              echo "all three versions visible: $VERSION"
+              echo "all three versions visible: $VERSION (dist-tag $NPM_TAG)"
               break
             fi
             if [ "$SECONDS" -ge "$deadline" ]; then

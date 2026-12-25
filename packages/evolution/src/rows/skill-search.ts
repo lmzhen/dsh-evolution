@@ -90,7 +90,7 @@ async function resolveCwd(get: (name: string) => unknown, agent: ToolAgentLike |
 }
 
 /**
- * Build the `skill_search` tool definition (plain structural 0.3.0-rc.4 `ToolDefinition`).
+ * Build the `skill_search` tool definition (plain structural 0.3.0-rc.5 `ToolDefinition`).
  * @param options - search service + lazy `workingDirectory` accessor.
  * @returns a tool registrable with `ctx.tools.register()`.
  */

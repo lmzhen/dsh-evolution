@@ -1,11 +1,11 @@
 # 开发
 
-当前是 **0.73.0 已发布**的 Evolution 1.0 平台线分支（0.73.0：commit `0d2e4b780`、tag `v0.73.0`、CI run `50714597638`；原生适配 DSH `0.3.0-rc.4`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
+当前是 **0.78.0 发布候选**的 Evolution 1.0 平台线分支（原生适配 DSH `0.3.0-rc.5`；发布通道 npm `next`；DSH `0.3.0-rc.4` 用户使用 `latest` 0.77.0；发布状态与候选证据见 [release-runbook.md](release-runbook.md) 0.78.0 节与 `audits/0.78.0/`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
 
 ## 环境与构建
 
-- Node：`^24.22.3 || >=26.13.1`（当前验证 Node 26.13.1）；平台线 `0.3.0-rc.4`。
-- 仓库根只放 3 个包（`evolution`、`evolution-all`、`evolution-host`）+ `scripts`；不要在 flat 树直接打包，必须在 overlay（upstream 0.3.0-rc.4 + 当前 family）中构建。
+- Node：`^24.22.3 || >=26.13.1`（当前验证 Node 26.13.1）；平台线 `0.3.0-rc.5`。
+- 仓库根只放 3 个包（`evolution`、`evolution-all`、`evolution-host`）+ `scripts`；不要在 flat 树直接打包，必须在 overlay（upstream 0.3.0-rc.5 + 当前 family）中构建。
 - 本地 TypeScript：`node_modules/typescript`；G01/G05/verify-platform-contract 可通过 `--typescript <path>` 指定。
 
 ```powershell
@@ -40,17 +40,17 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 
 ## 当前预算与债务基线
 
-- G01 预算：`src.total ≤ 50,000`；`shared ≤ 2,712`（DCR-21 用户授权后的当前 live shared 模块值）；`vault ≤ 2,600`、`change ≤ 5,000`、`diagnosis ≤ 2,200`、`jobs ≤ 1,000`、`migrate ≤ 2,500`、`kernel ≤ 4,000`、`platform ≤ 4,000`、`rows ≤ 1,500`、`client ≤ 7,500`；单文件 ≤ 600、函数 ≤ 100 行；`scripts.lines ≤ 8,000`（当前 7,977，余量 23）。
-- 当前源码 40,273（0.71.1 准备中）、测试 19,813；不再以继续删行为目标，新增代码/测试必须是关闭 P0/P1 或补真实路径负例所必需，并在 43 文档记录。
+- G01 预算：`src.total ≤ 50,000`；`shared ≤ 2,712`（DCR-21 用户授权后的当前 live shared 模块值）；`vault ≤ 2,600`、`change ≤ 5,000`、`diagnosis ≤ 2,200`、`jobs ≤ 1,000`、`migrate ≤ 2,500`、`kernel ≤ 4,000`、`platform ≤ 4,000`、`rows ≤ 1,500`、`client ≤ 10,000`；单文件 ≤ 600、函数 ≤ 100 行；`scripts.lines ≤ 8,000`（当前 7,404，余量 596）。
+- 当前源码 44,288（0.78.0 候选，rc5）、测试 23,398、脚本 7,404/8,000；不再以继续删行为目标，新增代码/测试必须是关闭 P0/P1 或补真实路径负例所必需，并在 43 文档记录。
 - 旧 0.69 迁移管线、旧 kernel 实现、旧 `WritePolicy` 注册处理器已删除；不要重新引入旧表/旧数据兼容分支或旧 `migrate home` 命令。
 
 ## 迁移 CLI 与发布准备
 
 - 源码入口：`packages/evolution/src/migrate.ts`（bin `lib/migrate.js`；shebang + realpath guard）和 `src/migrate/e2-cli.ts`；`./migrate` 与 `./migrate-e2` 导出均可用。
 - 迁移命令：`plan --source` → `stage --source --staging-root --backup-root` → `verify --root` → `switch --source --staging-root --backup-root --legacy-root --receipt` → `rollback --receipt`。安全校验（活跃锁/backup manifest/receipt/路径重叠/只读 verify）在 `src/migrate/v1-migration.ts`，改动必须同步负例测试。
-- 发布构建：`node packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.71.1 --root <overlay>`；版本常量当前统一为 `0.71.1`（根/三包 manifests、FAMILY_VERSION、RELEASE_VERSION、gen/expiry registry、tag defaults）。不得复用已发布的 `v0.70.1`。
+- 发布构建：`node packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.78.0 --root <overlay>`；版本常量当前统一为 `0.78.0`（根/三包 manifests、FAMILY_VERSION、RELEASE_VERSION、gen/expiry registry、tag defaults）；平台线 `0.3.0-rc.5`、npmTag `next`。不得复用已发布的 `v0.70.1`/`v0.77.0`。
 - `release.yml` 在 upstream 依赖安装后运行 freeze/asset 检查，并传 `DSH_EVOLUTION_TYPESCRIPT`；发布前必须在干净 checkout 复核。
 
 ## 当前未完成工作
 
-见 [verification.md](verification.md) 与 43 文档 Round 1199：0.71.0 已完成独立复核、CI G01–G12、registry 字节/provenance 与 fresh registry profile 真机验收；0.71.1 已完成独立复核、CI G01–G08、OIDC/provenance 发布与 fresh registry r19 真机验收；desktop 仍按用户口径 waived。
+见 [verification.md](verification.md) 与 [release-runbook.md](release-runbook.md)：0.78.0 发布候选已完成 rc5 干净源码重建、626 tests（0 skip）、G01–G08 8/8、干净安装与候选真机 29/29；CI/OIDC 发布、registry fresh 与发布后真机待回填；0.77.0 为 npm latest（rc.4）；desktop 仍按用户口径 waived。

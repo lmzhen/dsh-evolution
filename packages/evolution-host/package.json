@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution-host",
   "description": "Evolution 1.0 automation-only bundle: runtime + 7 capability rows, no UI root row and no model tools (8 rows, profile root)",
-  "version": "0.77.0",
+  "version": "0.78.0",
   "publishConfig": {
     "access": "public"
   },
@@ -37,7 +37,7 @@
   "license": "MIT",
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": "0.3.0-rc.4"
+    "dsh": "0.3.0-rc.5"
   },
   "dependencies": {
     "@deepseek-ai/dsh-evolution": "workspace:^"

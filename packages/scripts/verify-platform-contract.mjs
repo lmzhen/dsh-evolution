@@ -24,7 +24,7 @@
  *               rows/skills.ts (+ platform/); approval.ask/request forbidden; userQuestions/subagent only
  *               platform/; raw dispatch vocabulary only platform/events.ts; configForms only platform/;
  *               settings.yaml + second param tables only migrate/; host bundle never leaks a client.
- *   anchors     0.3.0-rc.4 public-contract facts (atomic-write.withFileLock, app-boot dsh.bundle.patch,
+ *   anchors     0.3.0-rc.5 public-contract facts (atomic-write.withFileLock, app-boot dsh.bundle.patch,
  *               client-modules parseDshClient/exactPackageSpecifier/__ModuleLoader__.load, skill
  *               registerProvider, tool-registry-native allow filter, user-questions blocking timeout,
  *               the 5 client inject packages). Frozen for the target platform line at authoring time;
@@ -50,7 +50,7 @@ import {
 } from './_lib/gate-common.mjs'
 import { RELEASE_VERSION } from './_lib/release-common.mjs'
 
-const PLATFORM_VERSION = '0.3.0-rc.4'
+const PLATFORM_VERSION = '0.3.0-rc.5'
 const NODE_RANGE = '^24.22.3 || >=26.13.1'
 const FAMILY_VERSION_RE = new RegExp('^' + RELEASE_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:-[0-9A-Za-z.-]+)?$')
 const FAMILY = { evolution: '@deepseek-ai/dsh-evolution', 'evolution-all': '@deepseek-ai/dsh-evolution-all', 'evolution-host': '@deepseek-ai/dsh-evolution-host' }

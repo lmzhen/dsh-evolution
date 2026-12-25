@@ -98,7 +98,7 @@
 
 `review.reviewNotice` 为三态：`errors`（默认，仅注入未完成结果，不注入 `completed`）、`all`（全注入，包含 `completed`）、`off`（关闭结果通知）；设置页与 `reviewMode`（运行位置）在同一张「审查」卡。
 
-`review.sessionScoped`（非 E3 字段，默认 `false`；`all`/`host` 生成补丁设为 `true`）：仅当当前会话经平台公开 `tools.get(name, agent)` 能看到家族工具时才自动复核。DSH 0.3.0-rc.4 的 `chat` 预设原生过滤家族工具后，该探针自然不通过，自动复核跳过并记 `review.scoped-probe-miss`；沿用旧的“预设名 deny-list”不属于 1.0。手动 `/evolution review` 与工作台不受此开关影响。`skills.usage.sessionScoped` 使用同一探针与同一规则（记 `usage.scoped-probe-miss`）。
+`review.sessionScoped`（非 E3 字段，默认 `false`；`all`/`host` 生成补丁设为 `true`）：仅当当前会话经平台公开 `tools.get(name, agent)` 能看到家族工具时才自动复核。DSH 0.3.0-rc.5 的 `chat` 预设原生过滤家族工具后，该探针自然不通过，自动复核跳过并记 `review.scoped-probe-miss`；沿用旧的“预设名 deny-list”不属于 1.0。手动 `/evolution review` 与工作台不受此开关影响。`skills.usage.sessionScoped` 使用同一探针与同一规则（记 `usage.scoped-probe-miss`）。
 
 #### write-caps
 

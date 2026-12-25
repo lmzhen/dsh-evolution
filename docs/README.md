@@ -24,7 +24,7 @@ dsh-evolution 是 DeepSeek Harness（DSH）的能力进化插件：把项目事�
 | 设置 | 8 张 namespace 卡 + 独立 policy 层 | 7 张行卡（44 E3）+ 行配置；policy 字段分配到行；`/evolution params` 只读 99 项 |
 | 数据 | 旧 home 原地演进 | 一次性 `evolve-migrate`（plan/stage/verify/switch/rollback）；0.69 旧管线已删除 |
 
-本文档描述的是当前源码树的真实状态。**当前发布版为 0.77.0（2026-12-23；GitHub Actions run 51362831328，OIDC/provenance；原生适配 DSH 0.3.0-rc.4）。** 0.77.0 包含 0.76.0 的 Issue #34/#35 与 PR #36 根因修复、技能 Markdown 阅读，以及正常版本差异默认“改动预览”。0.76.0 之前：0.71.1（2026-12-19，run 50352878765）。0.70.0 是首次发布，0.70.1 修复了发布后 npm Web 端真机 QA 发现的缺陷；0.71.0 完成了 E2 Vault 清债回归根治；0.71.1 发布 review 结果通知模式补丁。已发布版本经 GitHub Actions `.github/workflows/release.yml` 以 **npm trusted publishing（OIDC；provenance）** 发布，经 `npm-publish` environment 批准后发布 3 tarball（runtime→all→host）。桌面端按用户 2026-11-18 口径 waived（DCR-G6-1）；证据与口径以 [developer/verification.md](developer/verification.md)、[developer/release-runbook.md](developer/release-runbook.md) 为准。
+本文档描述的是当前源码树的真实状态。**当前源码版本为 0.78.0 发布候选（原生适配 DSH 0.3.0-rc.5；发布通道 npm `next`；发布记录与结果见 [release-runbook.md](developer/release-runbook.md) 0.78.0 节）。npm `latest` 仍为 0.77.0（DSH 0.3.0-rc.4 用户请固定 `0.77.0`）。** 0.78.0 把平台线升级到 DSH 0.3.0-rc.5（声明/engines/契约锚点/rc5 重建与候选验收；无业务逻辑改动）；0.77.0 保持为 rc.4 发布线。0.77.0 包含 0.76.0 的 Issue #34/#35 与 PR #36 根因修复、技能 Markdown 阅读，以及正常版本差异默认“改动预览”。0.76.0 之前：0.71.1（2026-12-19，run 50352878765）。0.70.0 是首次发布，0.70.1 修复了发布后 npm Web 端真机 QA 发现的缺陷；0.71.0 完成了 E2 Vault 清债回归根治；0.71.1 发布 review 结果通知模式补丁。已发布版本经 GitHub Actions `.github/workflows/release.yml` 以 **npm trusted publishing（OIDC；provenance）** 发布，经 `npm-publish` environment 批准后发布 3 tarball（runtime→all→host）。桌面端按用户 2026-11-18 口径 waived（DCR-G6-1）；证据与口径以 [developer/verification.md](developer/verification.md)、[developer/release-runbook.md](developer/release-runbook.md) 为准。
 
 ## 三个包
 
@@ -57,7 +57,7 @@ host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false
 
 ## 安装与升级入口
 
-- 新装：见 [getting-started.md](getting-started.md)。npm 当前发布版为 `@lmzhen/dsh-evolution-all` / `-host` **0.77.0**；fresh registry profile 安装验证（0.71.1 已由 r19 全新 registry home 真机重验 PASS）all 12 行 / host 8 行。
+- 新装：见 [getting-started.md](getting-started.md)。npm `latest` 为 `@lmzhen/dsh-evolution-all` / `-host` **0.77.0**（DSH 0.3.0-rc.4 固定此版）；0.78.0（DSH 0.3.0-rc.5）发布到 npm `next`，安装 `@lmzhen/dsh-evolution-all@0.78.0`（或 `@next`）。all 合成 12 行、host 合成 8 行；0.78.0 的 registry fresh 安装/真机结果在发布后回填至 [release-runbook.md](developer/release-runbook.md) 0.78.0 节与 `audits/0.78.0/`（0.77.0 的 rc.4 fresh 记录保留在 `audits/0.77.0/`）。
 - 从旧 1.0 home 迁移：先停旧宿主，运行 `evolve-migrate plan` 检查报告，再依次 `stage`、`verify`、`switch`；回滚用 `rollback --receipt`，步骤见 [migration.md](migration.md)。
 - 1.0 运行时不读取旧目录；旧 home 请只通过迁移器处理。
 
@@ -79,7 +79,7 @@ host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false
 
 ## 当前边界
 
-- **当前 npm 发布版：0.71.1（2026-12-19，GitHub Actions run 50352878765，OIDC provenance）**：三包 live 为 0.71.1（字节与 CI artifact 一致；仓库链接指向 lmzhen 镜像，包内带 README）；0.71.0 完成保护矩阵、迁移安全、syncExternal 契约、DCR-21 白名单、freeze ledger、真实 1.0 home 演练与 registry fresh profile 验收；0.71.1 将 `reviewNotice` 改为 `errors|all|off` 三态并默认不注入 completed（`all` 全注入才注入），设置页与 aux `reviewMode` 同卡；fresh registry r19 验收 all 12/1、host 8/0、12 API queries each、真实 Edge 设置界面 8 卡/44 字段。当前发布记录与台账见 [developer/verification.md](developer/verification.md)；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），真实桌面未验。
+- **当前 npm 发布线**：`latest` 为 `@lmzhen/dsh-evolution-all` / `-host` **0.77.0**（DSH 0.3.0-rc.4；2026-12-23，GitHub Actions run 51362831328，OIDC provenance；3/3 字节与 CI 工件一致，fresh/真机证据见 `audits/0.77.0/`）；**0.78.0**（原生适配 DSH 0.3.0-rc.5）为发布候选、计划发布到 npm `next`（DSH rc.4 用户固定 `0.77.0`；rc5 用户安装 `@0.78.0` / `@next`）。0.78.0 候选证据见 `audits/0.78.0/` 与 [developer/release-runbook.md](developer/release-runbook.md) 0.78.0 节；其 registry fresh 结果在发布后回填。桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），真实桌面未验。
 - **迁移器**：0.69 旧迁移管线与 `migrate home` 已按 DCR-21 删除；1.0 源使用 `evolve-migrate`，保留 receipts/backup 直到确认无需回滚。
 - **已接与未接边界**：review aux 的 parent/model/tool 端口、merge 作者（live-session Job+Proposal）、AuxModel 复核/提名、`/evolution offload|condense`、curator LLM/consolidate/restore、review/learn inject、自动 turnEnd→inject、记忆自动注入、maintenance handoff 注入与 curator 自动 tick 均已接；归档技能已进入 Web `history.skills`/`skills.detail` 并可 restore；无平台 subagent/llm 时会话返回 `NEEDS_LIVE_SESSION` 或 typed 说明。仍未接：桌面真机验收；旧内核 GC/备份/重建接口已删除（E2 Vault retention/backup 待切 runtime）。逐项见 [features.md](features.md)。
 - **旧数据默认不复制**：旧 0.69 迁移管线已按 DCR-21 删除；1.0 旧 home 仅由 `evolve-migrate` 离线导入 E2 Vault，旧 `domain-map.json`、`projection-journal.json`、`view-snapshots.json`、`.root-migration.json` 不导入。

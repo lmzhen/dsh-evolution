@@ -189,7 +189,7 @@ export interface MemoryToolOptions {
   readonly diagnostics?: { record(area: string, event: { code: string; detail?: string }): void }
 }
 
-/** Build the `memory` tool definition (plain structural 0.3.0-rc.4 `ToolDefinition`). */
+/** Build the `memory` tool definition (plain structural 0.3.0-rc.5 `ToolDefinition`). */
 export function createMemoryTool(options: MemoryToolOptions): RegisteredToolLike {
   const { service, config, get, isReviewSession, diagnostics } = options
   return {

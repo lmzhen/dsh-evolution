@@ -2,17 +2,20 @@
 
 DeepSeek Harness 的 Evolution 1.0 **完整安装 bundle**：`@lmzhen/dsh-evolution` 运行时 + 10 个能力行 + 客户端工作台（共 **12 装载行**，1 个 bare root）。默认安装选本包。
 
-> 当前包版本：0.77.0（原生适配 DSH `0.3.0-rc.4`；发布记录见 [docs/developer/release-runbook.md](../../docs/developer/release-runbook.md)）。与 `@lmzhen/dsh-evolution-host` 互斥：先卸 `all` 再装 `host`。
+> 当前源码/发布候选版本：0.78.0（原生适配 DSH `0.3.0-rc.5`；npm `next` 发布通道；DSH `0.3.0-rc.4` 用户请用 `latest` 0.77.0；发布状态见 [docs/developer/release-runbook.md](../../docs/developer/release-runbook.md)）。与 `@lmzhen/dsh-evolution-host` 互斥：先卸 `all` 再装 `host`。
 
 ## 安装
 
 ```bash
-dsh plugin --profile web add @lmzhen/dsh-evolution-all
+# DSH 0.3.0-rc.5（npm next 通道）
+dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.78.0
+# DSH 0.3.0-rc.4（npm latest 线）固定 0.77.0
+dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.77.0
 # 重启宿主后，Web 端侧栏出现「能力进化」工作台；设置页出现 7 张家族卡片（44 字段 + 诊断）
 ```
 
 - 装载行（12）：`runtime`、`memory`、`skills`、`skill-authoring`、`skill-search`、`skill-health`、`review`、`evolution-approval`、`curator`、`merge`、`maintenance`、`ui`（bare root）。
-- 依赖：`@lmzhen/dsh-evolution`（同版本）+ 平台 `@deepseek-ai/dsh-*` peer（先装/更新 DSH 平台线 `0.3.0-rc.4`）。
+- 依赖：`@lmzhen/dsh-evolution`（同版本）+ 平台依赖（包清单解析 `@deepseek-ai/dsh-atomic-write` / `@deepseek-ai/dsh-error` 精确 `0.3.0-rc.5`；`@deepseek-ai/schemastery` 走 npm 依赖）。
 - 要求：Node `^24.22.3 || >=26.13.1`。
 
 ## 能做什么
@@ -20,7 +23,7 @@ dsh plugin --profile web add @lmzhen/dsh-evolution-all
 - **工作台（10 视图）**：总览、技能、记忆、复核、审批、合并、整理、维护、健康、诊断；支持 8 语（zh/en/ja/es/fr/de/ru/pt）与 1440/1024/390 布局。
 - **写入与审批**：单一写路径 `TxPlan → apply`；审批开启时写入落待批 Proposal；`/graph edit`、`/evolution pending|approve|reject`、`/graph delete` / `skill restore` 等命令与工作台操作等价。
 - **模型工具（3 个家族工具）**：`memory`、`skill_manage`、`skill_search`；`maintenance_probe`/`merge_stage` 已按 DCR-12 退役。
-- **预设原生过滤**：DSH 0.3.0-rc.4 的 `chat` 预设原生只允许 `web_search` / `web_fetch`，家族工具在该预设下不可见；`standard` / `ptc` / `cordis` 可见，`minimal` 按平台默认可见。插件不再维护按预设名的过滤表；usage 与自动复核通过公开 `tools.get` 探针跟随平台可见性；细节见 [docs/tools.md](../../docs/tools.md)。
+- **预设原生过滤**：DSH 0.3.0-rc.5 的 `chat` 预设原生只允许 `web_search` / `web_fetch`，家族工具在该预设下不可见；`standard` / `ptc` / `cordis` 可见，`minimal` 按平台默认可见。插件不再维护按预设名的过滤表；usage 与自动复核通过公开 `tools.get` 探针跟随平台可见性；细节见 [docs/tools.md](../../docs/tools.md)。
 - **合并 / 整理 / 维护**：`/evolution merge`、`/evolution curator run`、`/evolution maintain [--timeout=<ms> | --facts]`、`maintain status|report|handoff|cancel` 与 Diagnosis 13 信号。
 - **迁移**：`evolve-migrate plan|stage|verify|switch|rollback`（`lib/migrate.js`）迁移旧 1.0 `home.db` 到 E2 Vault；旧 0.69 `migrate home`/旧管线已按 DCR-21 删除。
 

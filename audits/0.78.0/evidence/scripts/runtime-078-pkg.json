@@ -1,0 +1,124 @@
+{
+  "name": "@lmzhen/dsh-evolution",
+  "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+  "version": "0.78.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lmzhen/dsh-evolution.git",
+    "directory": "packages/evolution"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./runtime": {
+      "types": "./lib/types/runtime.d.ts",
+      "default": "./lib/runtime.js"
+    },
+    "./rows/memory": {
+      "types": "./lib/types/rows/memory.d.ts",
+      "default": "./lib/rows/memory.js"
+    },
+    "./rows/skills": {
+      "types": "./lib/types/rows/skills.d.ts",
+      "default": "./lib/rows/skills.js"
+    },
+    "./rows/skill-authoring": {
+      "types": "./lib/types/rows/skill-authoring.d.ts",
+      "default": "./lib/rows/skill-authoring.js"
+    },
+    "./rows/skill-search": {
+      "types": "./lib/types/rows/skill-search.d.ts",
+      "default": "./lib/rows/skill-search.js"
+    },
+    "./rows/skill-health": {
+      "types": "./lib/types/rows/skill-health.d.ts",
+      "default": "./lib/rows/skill-health.js"
+    },
+    "./rows/review": {
+      "types": "./lib/types/rows/review.d.ts",
+      "default": "./lib/rows/review.js"
+    },
+    "./rows/evolution-approval": {
+      "types": "./lib/types/rows/evolution-approval.d.ts",
+      "default": "./lib/rows/evolution-approval.js"
+    },
+    "./rows/curator": {
+      "types": "./lib/types/rows/curator.d.ts",
+      "default": "./lib/rows/curator.js"
+    },
+    "./rows/merge": {
+      "types": "./lib/types/rows/merge.d.ts",
+      "default": "./lib/rows/merge.js"
+    },
+    "./rows/maintenance": {
+      "types": "./lib/types/rows/maintenance.d.ts",
+      "default": "./lib/rows/maintenance.js"
+    },
+    "./client": {
+      "types": "./lib/types/client/index.d.ts",
+      "default": "./lib/client.js"
+    },
+    "./migrate": {
+      "types": "./lib/types/migrate.d.ts",
+      "default": "./lib/migrate.js"
+    },
+    "./migrate-e2": {
+      "types": "./lib/types/migrate/e2-cli.d.ts",
+      "default": "./lib/migrate/e2-cli.js"
+    },
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "evolve-migrate": "lib/migrate.js"
+  },
+  "files": [
+    "README.md",
+    "lib/*.js",
+    "lib/migrate/*.js",
+    "lib/rows/*.js",
+    "lib/types/**/*.d.ts",
+    "locale/*.json"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": "0.3.0-rc.5"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-error": "0.3.0-rc.5",
+    "@deepseek-ai/schemastery": "^3.20.1",
+    "minisearch": "^7.2.0",
+    "yaml": "^2.4.2"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "^4.2.1",
+    "typescript": "^6.0.3"
+  },
+  "homepage": "https://github.com/lmzhen/dsh-evolution#readme",
+  "bugs": {
+    "url": "https://github.com/lmzhen/dsh-evolution/issues"
+  }
+}

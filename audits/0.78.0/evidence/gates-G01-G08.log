@@ -1,0 +1,16 @@
+
+run-gates root=D:\dsh\_lab\rc5-source layout=overlay registry=packages/evolution/scripts/gates.json lanes=all rows=G01,G02,G03,G04,G05,G06,G07,G08
+  [PASS         ] G01 verify-budget            exit= 0   3.1s — 0 violation(s), 1 pending section(s)
+  [PASS         ] G02 verify-structure         exit= 0   3.0s — 0 violation(s), 0 pending section(s)
+  [PASS         ] G03 verify-generated         exit= 0   1.1s — 0 violation(s), 0 pending section(s)
+  [PASS         ] G04 verify-expiry            exit= 0   0.9s — 0 violation(s), 0 pending section(s)
+  [PASS         ] G05 verify-platform-contract exit= 0   8.4s — platform anchors platform-source (12 live checks); rows 12/8; client envelope=true
+  [PASS         ] G06 verify-parity            exit= 0   1.7s — 259 implemented, 95 deleted, 0 pending, 0 violation(s)
+  [PASS         ] G07 verify-mutations         exit= 0 118.7s — 25/25 anchors killed in 100.7s
+  [PASS         ] G08 verify-release-artifacts exit= 0   5.5s — dist=D:\dsh\_lab\rc5-source\packages\evolution\dist; 3/3 tarballs; files 329/13/13; rows all=12/host=8
+  steps:
+  [SKIPPED      ] tests                    exit= -      - — filtered run (--only/--lane)
+  [SKIPPED      ] doc-links                exit= -      - — filtered run (--only/--lane)
+
+summary: rows selected 8; implemented 8/8 PASS; pending 0; fail 0; cannot-decide 0; contract 0; steps: 0 PASS / 0 PENDING / 0 FAIL / 2 SKIPPED
+overall: PASS; exit 0

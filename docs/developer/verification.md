@@ -1,15 +1,28 @@
 # 当前验收台账
 
-本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-21（0.73.0 发布后）。
+本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-25（0.78.0 发布候选；DSH 0.3.0-rc.5）。
 
 ## 当前版本与状态
 
-- 当前版本：**0.73.0 已发布**（2026-12-21；npm `latest=0.73.0`；GitHub Actions [run 50714597638](https://github.com/lmzhen/dsh-evolution/actions/runs/50714597638)，整体 `success`，OIDC trusted publishing / provenance）。
+- 当前源码：**0.78.0 发布候选**（原生适配 DSH `0.3.0-rc.5`；发布通道 npm `next`；尚未发布/未打 tag）。npm `latest` 仍为 **0.77.0**（DSH `0.3.0-rc.4` 用户固定 `0.77.0`）。
+- 候选验证（rc5 tag `dsh-v0.3.0-rc.5` @ `42235f12` 干净源码重建；注释/README 修复后再次重建；详见 `audits/0.78.0/` 与 release-runbook 0.78.0 节）：
+  - 全量测试：**626 tests / 626 pass / 0 skip / 0 fail**（设置 `DSH_EVOLUTION_PLATFORM_SOURCE=<rc5-source>/packages`；release.yml 已加该 env；默认不设时 WP0 rc5 source anchor 1 skip）。
+  - G01–G08：**8/8 PASS**（G05 live 12 checks @ rc5；G06 259 implemented / 6 equivalent / 95 deleted；G07 25/25；G08 3/3 tarballs，files 329/13/13，rows all=12/host=8）。
+  - 预算：`src.total` 44,288 / 50,000；`tests.lines` 23,398；`scripts.lines` 7,404 / 8,000；freeze 130/130、assets 31 checked。
+  - 候选干净安装（本地 tarball + lab 本地 registry 代理只提供尚未发布的 `@lmzhen/dsh-evolution@0.78.0`、其余代理 npmjs；**无豁免**；全新 rc5 home `home-final2-078-all`/`-host`，代理 URL 127.0.0.1:4874 避免 pnpm 缓存；installed runtime 的 README/lib/client.js/lib/index.js/package.json SHA-256 与最终 tarball 一致）：all/host exit 0；profile deps 只有 all 或 host；installed runtime/all(或 host) 0.78.0 + `dsh-atomic-write`/`dsh-error` 0.3.0-rc.5；all/host `--dump-config` 1452/1435 行与 rc.4 fresh **0 diff**（12/8 行）。
+  - 候选 rc5 宿主真机（最终干净安装后的 all home + 复制隔离种子 Vault）：**29/29 PASS**、0 console error、57 API 请求、longtask `[114,55,68,78,59]` max 114ms（`final2-web/acceptance.log`）。更早一次尝试（09:54，首轮 clean 安装命中 pnpm 旧缓存，证据 `prior-attempt-first-load/`）曾首次加载技能库 `读取失败`；字节一致的最终 clean install 未复现，根因未定位、未改代码；发布后 registry fresh 用全新 home + 干净 Vault（不复制 `-shm`/`-wal`）先打开技能库复验，若复现按 P1/回滚处理。范围不含设置页/configForms、真实模型、PTC、迁移、桌面端。
+  - expiry：migrator `migrate-v1-e2` 续期至 0.79.0（显式债务；零 waiver，G04 PASS）。
+  - 独立复核：`audits/release-0.78.0/`（首轮 P1/P2 修复与最终结论见裁决/复核报告）。
+  - CI/OIDC 发布、registry 三包、dist-tag `next=0.78.0`/`latest=0.77.0`、registry fresh all/host 与发布后 Web 验收：**待发布后回填**。
+
+## 0.73.0 历史记录（rc.4，发布后 2026-12-21）
+
+- 当时版本：**0.73.0 已发布**（2026-12-21；npm `latest=0.73.0`；GitHub Actions [run 50714597638](https://github.com/lmzhen/dsh-evolution/actions/runs/50714597638)，整体 `success`，OIDC trusted publishing / provenance）。
 - release commit `0d2e4b7807ea4ad2b0500c49184d533afa64de2b`；annotated tag `v0.73.0` → tag object `8c184f99bfa854b1f3d08c985485d3d2e6fa3cd3`。tag 发布后不可移动；发布后文档/证据提交在 tag 之后。
 - 0.73.0 是 **DSH `0.3.0-rc.4` 平台线原生适配 + 清债**：`chat` 预设工具过滤完全交给平台 `tool-registry-native` allow-list（不恢复旧 0.69 的预设名 deny-list）；`review.sessionScoped` 与 usage 共用公开 `tools.get(name, agent)` 可见性探针；确认超时改用原生 `userQuestions.ask({ timeoutMs })` / `ASK_TIMED_OUT`，删除自建 timer/scheduler；删除 `MemoryService.inactivePreset` 死选项与 row 重复 helper；门禁锚点扩充到 11 个并支持 live 校验。上一正式版 0.72.2（run 50638175848）已归档，其 tag/证据未动。
 - 0.73.0 不声明独立七轴 review receipt（G10–G12 未重签）；不把 0.71.0–0.72.2 历史 receipt 冒充本版本。
 
-## 当前验证结果（0.73.0 release commit）
+## 0.73.0 验证结果（历史记录）
 
 - 全量测试：CI Linux/Node 26.13.1 unit tests **650 tests / 648 pass / 0 fail / 2 skipped**（2 项可选平台源码 lane 未设 `DSH_EVOLUTION_PLATFORM_SOURCE`/`DSH_EVOLUTION_PLATFORM_NODE_MODULES`，与历史同类）。本地 Windows/Node 26.13.1：**650 tests / 649 pass / 1 fail**；唯一失败为 `migrate entry executes when invoked through an installed-bin symlink`，原因是 Node 26.13.1 在 Windows 上 `fs.symlink` 返回 EPERM（同用例在系统 Node 26.4 下 3/3 pass；CI Linux 同步骤成功）。
 - 预算（CI G01）：src.total **41,281** / 50,000；src.client **6,973** / 7,500；tests **23,522** lines / 650 declared / 135 specs；scripts **7,978** / 8,000；函数最大 160 行、无 >100 行函数；G01 PASS。

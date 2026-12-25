@@ -8,7 +8,7 @@
  * `userQuestions.ask` service for the exact live root agent of the calling tool, and maps the
  * platform's answers/errors without ever inventing consent.
  *
- * Outcome mapping (native DSH 0.3.0-rc.4 `userQuestions.ask` semantics, 28 §5.5):
+ * Outcome mapping (native DSH 0.3.0-rc.5 `userQuestions.ask` semantics, 28 §5.5):
  * - answer selects the confirm label → `confirmed`; any other answer → `declined`;
  * - `ASK_ABORTED` / `ASK_CANCELLED` (platform dismissals) → `declined`;
  * - `timeout` mode: pass `timeoutMs` to the platform; the Host owns the deadline and rejects with
@@ -26,7 +26,7 @@
  * `userQuestions` and `agents` are resolved through accessors per ask (late provide/HMR safe).
  *
  * Layering: platform may not import `domain`; the types below are structural copies of
- * `domain/policy/confirm.ts` (and the 0.3.0-rc.4 `userQuestions.ask` request/answer shape), so
+ * `domain/policy/confirm.ts` (and the 0.3.0-rc.5 `userQuestions.ask` request/answer shape), so
  * the port is assignable to the domain `ConfirmPort` at the rows seam.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -52,7 +52,7 @@ export interface ConfirmPort {
   ask(req: ConfirmRequest): Promise<ConfirmOutcome>
 }
 
-/* ---------------- 0.3.0-rc.4 `userQuestions.ask` structural contract ---------------- */
+/* ---------------- 0.3.0-rc.5 `userQuestions.ask` structural contract ---------------- */
 
 /** One question item (`AskUserQuestionItem` subset the prompt uses). */
 export interface AskQuestionItem {
@@ -69,7 +69,7 @@ export interface AskAnswerItem {
   readonly selected: readonly string[]
 }
 
-/** 0.3.0-rc.4 `UserQuestionService.ask` subset (the live answerer waterfall). */
+/** 0.3.0-rc.5 `UserQuestionService.ask` subset (the live answerer waterfall). */
 export interface UserQuestionsPort {
   ask(request: {
     questions: AskQuestionItem[]
@@ -285,7 +285,7 @@ async function askConfirm(
 }
 
 /**
- * Create the real `ConfirmPort` over 0.3.0-rc.4 `userQuestions.ask` (host-owned blocking timeout).
+ * Create the real `ConfirmPort` over 0.3.0-rc.5 `userQuestions.ask` (host-owned blocking timeout).
  * @param deps - optional capability accessors; a headless deployment (no accessors) always
  *   answers `unavailable` (the domain then proceeds with `CONFIRM_UNAVAILABLE`).
  * @returns a port assignable to the domain `ConfirmPort`.
