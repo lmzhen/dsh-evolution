@@ -2,12 +2,12 @@
 
 DeepSeek Harness 的 Evolution 1.0 **宿主自动化形态**：只装运行时与 7 个能力行（**8 装载行**，0 bare root），不加载客户端工作台，不提供设置面板/Web 面板。适合 headless / 仅需要后台能力与命令的 profile。
 
-> 当前源码/发布候选版本：0.78.0（原生适配 DSH `0.3.0-rc.5`；npm `next` 发布通道；DSH `0.3.0-rc.4` 用户请用 `latest` 0.77.0；发布状态见 [docs/developer/release-runbook.md](../../docs/developer/release-runbook.md)）。与 `@lmzhen/dsh-evolution-all` 互斥：先卸 `all` 再装 `host`。
+> 当前包版本：0.78.0（2026-12-25 已发布到 npm `next`；原生适配 DSH `0.3.0-rc.5`；npm `latest` 仍为 0.77.0 给 DSH `0.3.0-rc.4`，rc4 用户请用 `latest` 0.77.0；发布记录见 [docs/developer/release-runbook.md](../../docs/developer/release-runbook.md) 0.78.0 节）。与 `@lmzhen/dsh-evolution-all` 互斥：先卸 `all` 再装 `host`。
 
 ## 安装
 
 ```bash
-# DSH 0.3.0-rc.5（npm next 通道）
+# DSH 0.3.0-rc.5（0.78.0 已发布到 npm next）
 dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.78.0
 # DSH 0.3.0-rc.4（npm latest 线）固定 0.77.0
 dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.77.0

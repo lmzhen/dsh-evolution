@@ -1,6 +1,6 @@
 # 架构
 
-Evolution 2.0（当前源码为 **0.78.0 发布候选**，原生适配 DSH 0.3.0-rc.5；npm `latest` 为 0.77.0（rc.4），0.78.0 发布到 npm `next`；发布状态见 [release-runbook.md](release-runbook.md) 0.78.0 节）以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
+Evolution 2.0（**0.78.0 已发布**（2026-12-25，原生适配 DSH 0.3.0-rc.5，npm `next`）；npm `latest` 为 0.77.0（rc.4）；发布结果见 [release-runbook.md](release-runbook.md) 0.78.0 节）以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
 
 ## 三个包与目录
 

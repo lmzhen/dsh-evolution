@@ -1,6 +1,6 @@
 # 开发
 
-当前是 **0.78.0 发布候选**的 Evolution 1.0 平台线分支（原生适配 DSH `0.3.0-rc.5`；发布通道 npm `next`；DSH `0.3.0-rc.4` 用户使用 `latest` 0.77.0；发布状态与候选证据见 [release-runbook.md](release-runbook.md) 0.78.0 节与 `audits/0.78.0/`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
+当前是 **0.78.0 已发布**（2026-12-25；原生适配 DSH `0.3.0-rc.5`；npm `next`；DSH `0.3.0-rc.4` 用户使用 `latest` 0.77.0）的 Evolution 1.0 平台线分支；发布结果/证据见 [release-runbook.md](release-runbook.md) 0.78.0 节与 `audits/0.78.0/`。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
 
 ## 环境与构建
 
@@ -41,7 +41,7 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 ## 当前预算与债务基线
 
 - G01 预算：`src.total ≤ 50,000`；`shared ≤ 2,712`（DCR-21 用户授权后的当前 live shared 模块值）；`vault ≤ 2,600`、`change ≤ 5,000`、`diagnosis ≤ 2,200`、`jobs ≤ 1,000`、`migrate ≤ 2,500`、`kernel ≤ 4,000`、`platform ≤ 4,000`、`rows ≤ 1,500`、`client ≤ 10,000`；单文件 ≤ 600、函数 ≤ 100 行；`scripts.lines ≤ 8,000`（当前 7,404，余量 596）。
-- 当前源码 44,288（0.78.0 候选，rc5）、测试 23,398、脚本 7,404/8,000；不再以继续删行为目标，新增代码/测试必须是关闭 P0/P1 或补真实路径负例所必需，并在 43 文档记录。
+- 当前源码 44,288（0.78.0，rc5）、测试 23,398、脚本 7,404/8,000；不再以继续删行为目标，新增代码/测试必须是关闭 P0/P1 或补真实路径负例所必需，并在 43 文档记录。
 - 旧 0.69 迁移管线、旧 kernel 实现、旧 `WritePolicy` 注册处理器已删除；不要重新引入旧表/旧数据兼容分支或旧 `migrate home` 命令。
 
 ## 迁移 CLI 与发布准备
@@ -53,4 +53,4 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 
 ## 当前未完成工作
 
-见 [verification.md](verification.md) 与 [release-runbook.md](release-runbook.md)：0.78.0 发布候选已完成 rc5 干净源码重建、626 tests（0 skip）、G01–G08 8/8、干净安装与候选真机 29/29；CI/OIDC 发布、registry fresh 与发布后真机待回填；0.77.0 为 npm latest（rc.4）；desktop 仍按用户口径 waived。
+见 [verification.md](verification.md) 与 [release-runbook.md](release-runbook.md)：0.78.0 已完成 rc5 干净源码重建、626 tests（0 skip）、G01–G08 8/8、CI OIDC/provenance 发布（run 51708157351）、registry fresh all/host 无豁免安装与 clean Vault 真机 29/29（npm `next`；latest 仍为 0.77.0/rc.4）；desktop 仍按用户口径 waived。

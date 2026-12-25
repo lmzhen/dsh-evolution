@@ -67,3 +67,13 @@ R3 报告：`REVIEW-RELEASE-078-R3.md`（最终签发：**GO；P0=0 / P1=0，无
 - 候选真机：最终干净安装 all home + 隔离种子 Vault、rc5 宿主 3153、Chrome 1440×900：**首轮 29/29 PASS、0 console error、57 API 请求、longtask [114,55,68,78,59] max 114ms**（`final2-web/`）。更早一次（09:54、首轮旧缓存 clean 安装）曾首次加载 `读取失败`，最终 clean install 未复现、根因未定位，证据保留；发布后 registry fresh 用全新 home + 干净 Vault（不复制 `-shm`/`-wal`）首开技能库复验。
 - 独立复核：R1（NO-GO）→ 修复 → R2（NO-GO，仅 P1-2 文档未刷全 + P2）→ 修复/自查修正 → **R3 GO（P0=0 / P1=0）**。
 - **发布后必做（未完成前不得称已通过）**：tag/CI build+publish、审批 `npm-publish`、确认 `next=0.78.0` 且 `latest=0.77.0`、registry tarball 字节=CI dist、真实 registry fresh all/host 无豁免安装 + clean Vault 首开技能库 + host 启动/Web 验收、post-tag 文档与 `audits/0.78.0/RELEASE-EVIDENCE.md` 回填、回复 Issue 37（精确 pin 非 caret；rc4 固定 0.77.0；不称桌面/全工具链已验证）。
+
+
+## 发布后回填（2026-12-25 完成）
+
+- tag/CI：`v0.78.0` → tag object `2fd928df0ba7ae352c5f45b996a05359790b10f9` → commit `1f22e6a950aa754d9467e689a00e81c30a753fc1`；GitHub Actions run [51708157351](https://github.com/lmzhen/dsh-evolution/actions/runs/51708157351) 整体 success（build `159845563587`、publish `159846852933`）；`npm-publish` environment id `20016144300` / deployment `8834693462` 按用户指令批准；OIDC/provenance（SLSA v1）。
+- dist-tags / 字节：三包 `next=0.78.0`、`latest=0.77.0`；registry = CI dist 字节一致 3/3（runtime 837,849 B / all 5,308 B / host 4,153 B）；证据 `audits/0.78.0/evidence/registry-verify.json`、`registry/`、`ci-dist/`、`ci-run.json`。
+- registry fresh 无豁免：`home-pub-078-all` / `-host` 从 registry.npmjs.org 安装 exit 0；installed runtime/all(或 host) 0.78.0 + 平台依赖 rc5；profile deps 仅 all/host；dump-config 1452/1435 行与 rc4 fresh 0 diff（12/8 行）。
+- registry fresh Web：空 Vault 首开技能库显示空态无读取错误（冷启动首次 probe 为加载中，随后加载完成）；clean Vault（仅复制 state.db/skills、删除 `-shm`/`-wal`）29/29 PASS、0 console error、57 请求、longtask max 77ms；host 形态启动 token 页 200。
+- Issue 37 已回复 comment `8053578058`，请 reporter 在 rc5 Desktop 确认，issue 保持 open；3080 未动；实验宿主/代理已停。
+- 发布记录：`audits/0.78.0/RELEASE-EVIDENCE.md` §7–§9、runbook/verification 已更新；tag 未移动（post-tag 仅文档/证据提交）。

@@ -2,14 +2,14 @@
 
 Evolution 1.0（架构代称）的运行时、行实现与工作台：在 DeepSeek Harness（DSH）里维护技能、记忆、复核、写入审批、技能合并、生命周期整理、维护扫描与健康诊断。
 
-> 当前源码/发布候选版本：0.78.0（原生适配 DSH `0.3.0-rc.5`；npm `next` 发布通道；DSH `0.3.0-rc.4` 用户使用 `latest` 0.77.0；发布状态见 [docs/developer/release-runbook.md](../../docs/developer/release-runbook.md)）；旧 0.69.1 线已冻结。本包是 **3 包家族**的运行时核心，通常不单独安装，而是安装 `@lmzhen/dsh-evolution-all`（完整）或 `@lmzhen/dsh-evolution-host`（宿主自动化）。
+> 当前包版本：0.78.0（2026-12-25 已发布到 npm `next`；原生适配 DSH `0.3.0-rc.5`；npm `latest` 仍为 0.77.0 给 DSH `0.3.0-rc.4`，rc4 用户使用 `latest` 0.77.0）；旧 0.69.1 线已冻结。本包是 **3 包家族**的运行时核心，通常不单独安装，而是安装 `@lmzhen/dsh-evolution-all`（完整）或 `@lmzhen/dsh-evolution-host`（纯宿主）。
 
 ## 安装
 
 DSH profile 安装请优先从 npm 安装 bundle：
 
 ```bash
-# DSH 0.3.0-rc.5（npm next 通道；0.78.0 发布到 next）
+# DSH 0.3.0-rc.5（0.78.0 已发布到 npm next）
 dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.78.0
 # 或仅宿主自动化（二者互斥，先卸 all 再装 host）
 dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.78.0

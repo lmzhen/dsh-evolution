@@ -1,21 +1,28 @@
 # 当前验收台账
 
-本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-25（0.78.0 发布候选；DSH 0.3.0-rc.5）。
+本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-25（0.78.0 已发布，DSH 0.3.0-rc.5）。
 
 ## 当前版本与状态
 
-- 当前源码：**0.78.0 发布候选**（原生适配 DSH `0.3.0-rc.5`；发布通道 npm `next`；尚未发布/未打 tag）。npm `latest` 仍为 **0.77.0**（DSH `0.3.0-rc.4` 用户固定 `0.77.0`）。
-- 候选验证（rc5 tag `dsh-v0.3.0-rc.5` @ `42235f12` 干净源码重建；注释/README 修复后再次重建；详见 `audits/0.78.0/` 与 release-runbook 0.78.0 节）：
-  - 全量测试：**626 tests / 626 pass / 0 skip / 0 fail**（设置 `DSH_EVOLUTION_PLATFORM_SOURCE=<rc5-source>/packages`；release.yml 已加该 env；默认不设时 WP0 rc5 source anchor 1 skip）。
+- 当前发布：**0.78.0 已发布到 npm `next`**（2026-12-25；原生适配 DSH `0.3.0-rc.5`；GitHub Actions [run 51708157351](https://github.com/lmzhen/dsh-evolution/actions/runs/51708157351) 整体 `success`，OIDC trusted publishing / provenance；SLSA v1 attestations）。npm `latest` 仍为 **0.77.0**（DSH `0.3.0-rc.4` 用户固定 `0.77.0`）；rc5 用户安装 `@0.78.0` / `@next`。
+- 发布提交 `1f22e6a950aa754d9467e689a00e81c30a753fc1`；annotated tag `v0.78.0` → tag object `2fd928df0ba7ae352c5f45b996a05359790b10f9`，发布成功后未移动；post-tag 仅文档/证据回填。
+- 发布后验证：
+  - **registry 字节/dist-tags**：三包 `next=0.78.0`、`latest=0.77.0`；registry tarball 与 CI `evolution-dist` artifact 逐字节一致 3/3（runtime 837,849 B / all 5,308 B / host 4,153 B；sha256 见 `audits/0.78.0/evidence/registry-verify.json`）。
+  - **registry fresh 无豁免安装**（全新 `home-pub-078-all`/`-host`；真实 rc5 CLI + registry.npmjs.org）：all/host exit 0；profile deps 仅 all 或 host；installed runtime/all(或 host) 0.78.0 + `dsh-atomic-write`/`dsh-error` 0.3.0-rc.5；all/host `--dump-config` 1452/1435 行与 rc.4 fresh **0 diff**（12/8 行）。
+  - **registry fresh Web**：空 Vault 首开技能库显示空态（0 技能、无 `读取失败`、0 console error；冷启动首次 probe 为 `加载中…`，随后加载完成）；clean Vault（只复制 state.db/skills、删除 `-shm`/`-wal`）rc5 宿主 3155：**29/29 PASS**、0 console error、57 API 请求、真实 longtask `[71,77,58]` max 77ms。
+  - **host 形态**：registry fresh `home-pub-078-host` 启动 rc5 宿主 3156（token 页 HTTP 200；host 不装载客户端 UI）。
+  - **边界**：0.78.0 无业务逻辑改动；未在 rc5 重跑设置页/configForms、真实模型/工具链、PTC/aux-review、迁移、桌面端；Issue 37 reporter 的 rc5 Desktop 验证待确认。migrator `migrate-v1-e2` 续期至 0.79.0（显式债务；零 waiver，G04 PASS）。
+- 候选与门禁（tag 前；rc5 tag `dsh-v0.3.0-rc.5` @ `42235f12` 干净源码重建；注释/README 修复后再次重建）：
+  - 全量测试：**626 tests / 626 pass / 0 skip / 0 fail**（`DSH_EVOLUTION_PLATFORM_SOURCE=<rc5-source>/packages`；release.yml 已加该 env；默认不设时 WP0 rc5 source anchor 1 skip）。
   - G01–G08：**8/8 PASS**（G05 live 12 checks @ rc5；G06 259 implemented / 6 equivalent / 95 deleted；G07 25/25；G08 3/3 tarballs，files 329/13/13，rows all=12/host=8）。
-  - 预算：`src.total` 44,288 / 50,000；`tests.lines` 23,398；`scripts.lines` 7,404 / 8,000；freeze 130/130、assets 31 checked。
-  - 候选干净安装（本地 tarball + lab 本地 registry 代理只提供尚未发布的 `@lmzhen/dsh-evolution@0.78.0`、其余代理 npmjs；**无豁免**；全新 rc5 home `home-final2-078-all`/`-host`，代理 URL 127.0.0.1:4874 避免 pnpm 缓存；installed runtime 的 README/lib/client.js/lib/index.js/package.json SHA-256 与最终 tarball 一致）：all/host exit 0；profile deps 只有 all 或 host；installed runtime/all(或 host) 0.78.0 + `dsh-atomic-write`/`dsh-error` 0.3.0-rc.5；all/host `--dump-config` 1452/1435 行与 rc.4 fresh **0 diff**（12/8 行）。
-  - 候选 rc5 宿主真机（最终干净安装后的 all home + 复制隔离种子 Vault）：**29/29 PASS**、0 console error、57 API 请求、longtask `[114,55,68,78,59]` max 114ms（`final2-web/acceptance.log`）。更早一次尝试（09:54，首轮 clean 安装命中 pnpm 旧缓存，证据 `prior-attempt-first-load/`）曾首次加载技能库 `读取失败`；字节一致的最终 clean install 未复现，根因未定位、未改代码；发布后 registry fresh 用全新 home + 干净 Vault（不复制 `-shm`/`-wal`）先打开技能库复验，若复现按 P1/回滚处理。范围不含设置页/configForms、真实模型、PTC、迁移、桌面端。
-  - expiry：migrator `migrate-v1-e2` 续期至 0.79.0（显式债务；零 waiver，G04 PASS）。
-  - 独立复核：`audits/release-0.78.0/`（首轮 P1/P2 修复与最终结论见裁决/复核报告）。
-  - CI/OIDC 发布、registry 三包、dist-tag `next=0.78.0`/`latest=0.77.0`、registry fresh all/host 与发布后 Web 验收：**待发布后回填**。
+  - 预算：`src.total` 44,288 / 50,000；`tests.lines` 23,398；`scripts.lines` 7,404 / 8,000；freeze 130/130、assets 31 checked；ledger 单行 31,092 B。
+  - 候选干净安装（lab 本地 registry 代理 4874，无豁免，全新 `home-final2-078-all`/`-host`）：installed runtime 与最终本地 tarball README/lib/client.js/lib/index.js/package.json SHA-256 一致；dump-config 与 rc.4 fresh 0 diff；候选 rc5 宿主 3153 首轮 29/29 PASS、longtask max 114ms。更早一次 09:54 尝试的首读 `读取失败`（pnpm 旧缓存 leaf、复制种子 `-shm`/`-wal`）在最终 clean install 与发布后 registry fresh clean Vault 均未复现，根因未定位，证据保留在 `audits/0.78.0/evidence/prior-attempt-first-load/`。
+  - 独立复核：R1 NO-GO → 修复 → R2 NO-GO（仅文档）→ 修复/自查 → **R3 GO（P0=0/P1=0）**；报告与裁决在 `audits/release-0.78.0/`。
+- 完整记录：`audits/0.78.0/RELEASE-EVIDENCE.md`、`audits/0.78.0/evidence/`（CI 工件、`registry-verify.json`、registry fresh 安装/日志、空 Vault 首读、clean Vault 29/29 截图/结果、candidate 证据）、`audits/release-0.78.0/`；Issue 回复：[Issue #37 comment 8053578058](https://github.com/lmzhen/dsh-evolution/issues/37#issuecomment-8053578058)（正文存档 `audits/0.78.0/ISSUE-37-REPLY.md`）。
 
 ## 0.73.0 历史记录（rc.4，发布后 2026-12-21）
+
+- 当时版本：**0.73.0 已发布**（2026-12-21；npm `latest=0.73.0`；GitHub Actions [run 50714597638](https://github.com/lmzhen/dsh-evolution/actions/runs/50714597638)，整体 `success`，OIDC trusted publishing / provenance）。## 0.73.0 历史记录（rc.4，发布后 2026-12-21）
 
 - 当时版本：**0.73.0 已发布**（2026-12-21；npm `latest=0.73.0`；GitHub Actions [run 50714597638](https://github.com/lmzhen/dsh-evolution/actions/runs/50714597638)，整体 `success`，OIDC trusted publishing / provenance）。
 - release commit `0d2e4b7807ea4ad2b0500c49184d533afa64de2b`；annotated tag `v0.73.0` → tag object `8c184f99bfa854b1f3d08c985485d3d2e6fa3cd3`。tag 发布后不可移动；发布后文档/证据提交在 tag 之后。

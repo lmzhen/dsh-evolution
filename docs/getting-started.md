@@ -21,7 +21,7 @@
 
 ### 2.1 当前可验证的方式：本地 tarball
 
-npm `latest` 当前仍是 `@lmzhen/dsh-evolution-all` / `-host` 的 **0.77.0**（DSH `0.3.0-rc.4` 用户请固定 `0.77.0`）；本工作树的 **0.78.0** 是 DSH `0.3.0-rc.5` 发布候选，发布到 npm `next`：rc5 用户安装 `@lmzhen/dsh-evolution-all@0.78.0`（或 `@next`；发布后从 registry 安装）。以下是当前工作树从源码本地构建与安装的流程：
+npm `latest` 当前仍是 `@lmzhen/dsh-evolution-all` / `-host` 的 **0.77.0**（DSH `0.3.0-rc.4` 用户请固定 `0.77.0`）；本工作树的 **0.78.0** 已发布到 npm `next`，适配 DSH `0.3.0-rc.5`：rc5 用户安装 `@lmzhen/dsh-evolution-all@0.78.0`（或 `@next`）。以下是当前工作树从源码本地构建与安装的流程：
 
 ```powershell
 # 1) 准备干净 rc.5 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）
@@ -46,11 +46,11 @@ dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.78.0.t
 dsh plugin --profile <profile> --dump-config
 ```
 
-本地候选实测：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）；rc.5 源码树重建后，全新 rc5 home 用本地 tarball 安装 all/host（未发布的 leaf 由 lab 本地 registry 代理提供；正式 registry 新装结果在发布后回填），`--dump-config` 与 rc.4 fresh 逐行一致；候选 rc5 宿主完成改动预览/技能详情 29/29 Chrome 验收（0 console error）。候选证据见 `audits/0.78.0/` 与 [developer/release-runbook.md](developer/release-runbook.md) 0.78.0 节；registry fresh 安装、host 启动与实际 registry 设置页/configForms 验收在发布后记录（未在候选阶段声称通过）。
+本地候选与发布后实测：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）；最终 0.78.0 已用 rc5 tag 源码重建（tag 前 lab 干净安装用本地 tarball + 本地 registry 代理，无豁免；installed runtime 与最终 tarball 字节一致），发布后 **registry fresh** 全新 home 从公共 npm 安装 all@0.78.0 / host@0.78.0 exit 0、平台依赖 `dsh-atomic-write`/`dsh-error` 0.3.0-rc.5、`--dump-config` 1452/1435 行与 rc.4 fresh 逐行一致（12/8 行）；空 Vault 首开技能库显示空态无读取错误；clean Vault（不复制 `-shm`/`-wal`）改动预览/技能详情 29/29 Chrome 验收通过、0 console error、longtask max 77ms；host 形态启动 HTTP 200。证据见 `audits/0.78.0/` 与 [developer/release-runbook.md](developer/release-runbook.md) 0.78.0 节。
 
 ### 2.2 发布之后
 
-npm `latest` 当前仍是 **0.77.0**（DSH `0.3.0-rc.4` 用户固定 `0.77.0`）；**0.78.0（DSH `0.3.0-rc.5`）发布到 npm `next`**：rc5 用户在目标 profile 安装 `@lmzhen/dsh-evolution-all@0.78.0` 或 `@lmzhen/dsh-evolution-host@0.78.0`（或 `@next`），重启宿主；不要把 rc5 的 `@latest` 安装当作 0.78.0（latest 仍是 rc.4 线）。0.78.0 的 registry fresh 安装与真机验收结果见发布后的 release-runbook 0.78.0 节。
+npm `latest` 当前仍是 **0.77.0**（DSH `0.3.0-rc.4` 用户固定 `0.77.0`）；**0.78.0（DSH `0.3.0-rc.5`）已发布到 npm `next`**：rc5 用户在目标 profile 安装 `@lmzhen/dsh-evolution-all@0.78.0` 或 `@lmzhen/dsh-evolution-host@0.78.0`（或 `@next`），重启宿主；不要把 rc5 的 `@latest` 安装当作 0.78.0（latest 仍是 rc.4 线）。0.78.0 已在全新 registry home 完成 all/host 无豁免安装（12/8 行）、空 Vault 首开技能库、clean Vault 29/29 真机验收与 host 启动验证；详见 release-runbook 0.78.0 节与 `audits/0.78.0/RELEASE-EVIDENCE.md`。
 
 ### 2.3 从旧 1.0 home 迁移到 E2 Vault
 
@@ -132,7 +132,7 @@ Agent 通过 `memory` 工具写入；默认审批关闭，写入立即生效。�
 
 - all 形态在 Web/桌面 GUI 提供工作台入口（10 个视图：技能列表与详情、记忆、审批、合并、整理、维护、复核、健康、诊断、设置/总览）；host 不加载客户端。
 - 设置页把旧的 8 张命名空间卡合并为 7 张行卡（approval、merge、skill-authoring、curator、maintenance、review、memory），共 44 个 E3 字段；写入走平台 `configForms`，`/evolution params` 只读。
-- 当前状态：客户端通过严格 TypeScript、纯逻辑测试、Chrome 真机验收与 `lib/client.js` 包络冒烟；真实浏览器/宿主 UI、`configForms` 实写与 locale 注册已在 0.72.2–0.77.0 的隔离 rc.4 宿主验收；0.78.0 候选在 rc.5 宿主完成改动预览/技能详情 29/29 验收（设置页/configForms 的 rc.5 专项验收尚未在候选阶段完成，见发布记录）。
+- 当前状态：客户端通过严格 TypeScript、纯逻辑测试、Chrome 真机验收与 `lib/client.js` 包络冒烟；真实浏览器/宿主 UI、`configForms` 实写与 locale 注册已在 0.72.2–0.77.0 的隔离 rc.4 宿主验收；0.78.0 在 rc.5 registry fresh + clean Vault 宿主完成改动预览/技能详情 29/29 验收（0 读取失败、0 console error）；**设置页/configForms 的 rc.5 专项验收未在 0.78.0 重跑**（rc.4 结论保留）。
 - 客户端不直接 `fetch`：`client/index.ts` 通过唯一浏览器适配器 `client/transport-browser.ts`（优先 `window.__DSH_TRANSPORT__.fetch`，回退 `globalThis.fetch`）提供 `evolutionClientTransport` seat；没有 fetch 载体时不提供 seat，工作台/设置页请求返回已本地化、可重试的 `TRANSPORT_UNAVAILABLE`，而不是空列表或假错误。真实宿主/browser UI 仍待独立真机验收。
 
 ## 4. host 与 all 怎么选
@@ -148,7 +148,7 @@ host 中 `/evolution` 命令仍注册 25 项；但依赖模型工具或 UI 的�
 
 ## 5. 首次使用验证清单
 
-建议按下面顺序确认安装与读写链（1.0 已在隔离 rc.4 宿主做过真实界面验收；0.78.0 候选在 rc.5 宿主完成改动预览 29/29，其余链路以安装后自检命令与发布记录为准）：
+建议按下面顺序确认安装与读写链（1.0 已在隔离 rc.4 宿主做过真实界面验收；0.78.0 在 rc.5 registry fresh 宿主完成空 Vault 首开技能库与 clean Vault 改动预览 29/29，其余链路以安装后自检命令与发布记录为准）：
 
 1. 安装后重启宿主，`/evolution` 出现在命令列表；`/evolution` 无参数打印 25 项帮助。
 2. `/evolution doctor`：`services` 中 `evolution`/`evolutionMemory`/`evolutionSkills` 等实际挂载行为 `available`；`dirty=0`；`migration.state=active`（全新空 home 也应为 active 或空状态，按实际输出核对）；`lock`/`host` 显示 `unknown` 属预期。

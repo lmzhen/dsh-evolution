@@ -1,0 +1,57 @@
+{
+  "verifiedAt": "2026-12-25T02:34:32.290Z",
+  "runId": 51708157351,
+  "tag": "v0.78.0",
+  "commit": "1f22e6a950aa754d9467e689a00e81c30a753fc1",
+  "tagObject": "2fd928df0ba7ae352c5f45b996a05359790b10f9",
+  "distTags": {
+    "@lmzhen/dsh-evolution": [
+      {
+        "next": "0.78.0",
+        "latest": "0.77.0"
+      }
+    ],
+    "@lmzhen/dsh-evolution-all": [
+      {
+        "boot": "0.0.0",
+        "next": "0.78.0",
+        "latest": "0.77.0"
+      }
+    ],
+    "@lmzhen/dsh-evolution-host": [
+      {
+        "next": "0.78.0",
+        "latest": "0.77.0"
+      }
+    ]
+  },
+  "packages": [
+    {
+      "name": "@lmzhen/dsh-evolution",
+      "tarball": "lmzhen-dsh-evolution-0.78.0.tgz",
+      "ciSize": 837849,
+      "registrySize": 837849,
+      "ciSha256": "62e8538b145fe7c6734ef6ca737979249a6f617dc06ef6944868a9e3e7636169",
+      "registrySha256": "62e8538b145fe7c6734ef6ca737979249a6f617dc06ef6944868a9e3e7636169",
+      "bytesMatch": true
+    },
+    {
+      "name": "@lmzhen/dsh-evolution-all",
+      "tarball": "lmzhen-dsh-evolution-all-0.78.0.tgz",
+      "ciSize": 5308,
+      "registrySize": 5308,
+      "ciSha256": "9156f608c2673fc84c69fd429e0ab8b78d0d920cf97b6897c6bf5563381c382e",
+      "registrySha256": "9156f608c2673fc84c69fd429e0ab8b78d0d920cf97b6897c6bf5563381c382e",
+      "bytesMatch": true
+    },
+    {
+      "name": "@lmzhen/dsh-evolution-host",
+      "tarball": "lmzhen-dsh-evolution-host-0.78.0.tgz",
+      "ciSize": 4153,
+      "registrySize": 4153,
+      "ciSha256": "7b597746e8291f167b052beb8143c1945ee4b4377845b646a8ab256e263c74f4",
+      "registrySha256": "7b597746e8291f167b052beb8143c1945ee4b4377845b646a8ab256e263c74f4",
+      "bytesMatch": true
+    }
+  ]
+}
