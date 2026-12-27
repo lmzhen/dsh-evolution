@@ -6,25 +6,28 @@ import * as mergeRow from '../../src/rows/merge.ts'
 import { USER, makeMergeFixture } from './fixture.ts'
 import { MERGED_RUNBOOKS, PAIR, mergedDeployMd, seedDeployScenario } from './scenario.ts'
 import type { MergeFixture } from './fixture.ts'
+import { createEventBus, createFakeSubmitPlatform } from '../_support/task-fixtures.ts'
 
 interface RawTool {
   name: string
   execute(args: unknown, exec: unknown): Promise<string>
 }
 
-function rowContext(host: unknown, options: { tools?: boolean; services?: Record<string, unknown> } = {}): {
+function rowContext(host: unknown, options: { tools?: boolean; services?: Record<string, unknown>; bus?: ReturnType<typeof createEventBus> } = {}): {
   ctx: Record<string, unknown>
   provided: Record<string, unknown>
   disposers: Array<() => void>
   injectedDeps: string[][]
   registered: RawTool[]
   unregistered: string[]
+  emit(name: string, payload: unknown): void
 } {
   const provided: Record<string, unknown> = {}
   const disposers: Array<() => void> = []
   const injectedDeps: string[][] = []
   const registered: RawTool[] = []
   const unregistered: string[] = []
+  const bus = options.bus ?? createEventBus()
   const toolsService = options.tools === false ? undefined : {
     register(tool: unknown) {
       const raw = tool as RawTool
@@ -63,8 +66,11 @@ function rowContext(host: unknown, options: { tools?: boolean; services?: Record
       callback(scope)
       return undefined
     },
+    on(name: string, listener: (payload: unknown) => void, options?: { readonly global?: boolean }) {
+      return bus.subscribe(name, listener, options)
+    },
   }
-  return { ctx, provided, disposers, injectedDeps, registered, unregistered }
+  return { ctx, provided, disposers, injectedDeps, registered, unregistered, emit: (name, payload) => bus.emit(name, payload) }
 }
 
 function runtimeHostOf(f: MergeFixture): Record<string, unknown> {
@@ -107,29 +113,21 @@ test('merge row assembly: provides MergeService and registers no model tool (DCR
 })
 test('merge row runs merge.author through platform subagent and stages one Proposal', async () => {
   const f = await seedDeployScenario()
-  let activations = 0
-  const services: Record<string, unknown> = {
-    agents: { get: (id: string) => id === 'child-1' ? { id } : undefined },
-    subagents: {
-      startActivation: async (spec: Record<string, unknown>) => {
-        activations += 1
-        assert.equal(spec.provider, 'spawn')
-        assert.equal(spec.delivery, 'caller')
-        return {
-          childId: 'job-child',
-          result: Promise.resolve({ stopReason: 'completed', structured: { target: 'deploy-service', content: mergedDeployMd(), sources: ['deploy-alpha', 'deploy-beta'], supportFiles: [...MERGED_RUNBOOKS] } }),
-          dispose: async () => {},
-        }
-      },
-    },
-  }
   try {
-    const harness = rowContext(runtimeHostOf(f), { services })
+    const bus = createEventBus()
+    const platform = createFakeSubmitPlatform({
+      parentId: 'child-1', emit: bus.emit,
+      autoSubmit: () => ({ target: 'deploy-service', content: mergedDeployMd(), sources: ['deploy-alpha', 'deploy-beta'], supportFiles: [...MERGED_RUNBOOKS] }),
+    })
+    const services: Record<string, unknown> = { agents: platform.agents, subagents: platform.subagents }
+    const harness = rowContext(runtimeHostOf(f), { services, bus })
     mergeRow.apply(harness.ctx as never)
     const service = harness.provided.evolutionMerge as MergeService
     const text = await service.run('pair deploy-alpha deploy-beta --target deploy-service --mode merge-into-existing', { agent: { session: { id: 'child-1' } } })
     assert.ok(text.includes('已生成待批合并 Proposal'), text)
-    assert.equal(activations, 1)
+    assert.equal(platform.activations.length, 1)
+    assert.equal(platform.activations[0]!.spec.provider, 'spawn')
+    assert.equal(platform.activations[0]!.spec.delivery, 'caller')
     const pending = f.home.read((reader) => reader.listProposals({ status: 'pending' }))
     assert.equal(pending.length, 1)
     assert.equal(pending[0]?.kind, 'merge')
@@ -157,22 +155,21 @@ test('merge row registers no tools and missing runtime service throws a clear er
 
 test('WP8 merge row aux rejection happens before any Proposal is staged', async () => {
   const f = await seedDeployScenario()
-  const services: Record<string, unknown> = {
-    agents: { get: (id: string) => id === 'child-1' ? { id } : undefined },
-    llm: { async *stream() { yield { type: 'text-delta', index: 0, text: '{"ok":false,"reason":"draft misses required target content"}' }; yield { type: 'finish', reason: { kind: 'stop' } } } },
-    subagents: {
-      startActivation: async () => ({
-        childId: 'job-child',
-        result: Promise.resolve({ stopReason: 'completed', structured: { target: 'deploy-service', content: mergedDeployMd(), sources: ['deploy-alpha', 'deploy-beta'], supportFiles: [...MERGED_RUNBOOKS] } }),
-        dispose: async () => {},
-      }),
-    },
-  }
   try {
+    const bus = createEventBus()
+    const platform = createFakeSubmitPlatform({
+      parentId: 'child-1', emit: bus.emit,
+      autoSubmit: () => ({ target: 'deploy-service', content: mergedDeployMd(), sources: ['deploy-alpha', 'deploy-beta'], supportFiles: [...MERGED_RUNBOOKS] }),
+    })
+    const services: Record<string, unknown> = {
+      agents: platform.agents,
+      subagents: platform.subagents,
+      llm: { async *stream() { yield { type: 'text-delta', index: 0, text: '{"ok":false,"reason":"draft misses required target content"}' }; yield { type: 'finish', reason: { kind: 'stop' } } } },
+    }
     const host = runtimeHostOf(f) as { config: { get<T>(key: string): T } } & Record<string, unknown>
     const original = host.config
     host.config = { get<T>(key: string): T { if (key === 'curator.curatorProvider') return 'mock' as T; if (key === 'curator.curatorModel') return 'mock' as T; return original.get<T>(key) } }
-    const harness = rowContext(host, { services })
+    const harness = rowContext(host, { services, bus })
     mergeRow.apply(harness.ctx as never)
     const service = harness.provided.evolutionMerge as MergeService
     const text = await service.run('pair deploy-alpha deploy-beta --target deploy-service --mode merge-into-existing', { agent: { session: { id: 'child-1' } } })

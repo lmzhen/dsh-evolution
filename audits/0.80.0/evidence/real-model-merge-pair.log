@@ -1,0 +1,3 @@
+session session-ace8da89-d087-4291-9472-08d4d3d3cea4
+CMD /evolution merge pair alpha beta --target gamma --mode create-umbrella
+RESULT 200 11458ms {"type":"server-response","rpcId":"r1","result":{"ok":true,"value":{"commandId":"cmd-f87088e8-2","result":{"kind":"success","text":"merge pair：已生成待批合并 Proposal（prop_51fe6cf9926b48cd），批准后生效。"}}}}

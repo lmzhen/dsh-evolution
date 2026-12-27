@@ -21,7 +21,7 @@ import {
   type SkillAction, type SkillManageRequest, type SkillManageResult,
 } from '../domain/skills/skill-write-service.ts'
 import { UsageService } from '../domain/skills/usage-service.ts'
-import { isJobChildSession } from '../jobs/active-children.ts'
+import { isTaskChildSession } from '../agency/child-fence.ts'
 import type { Actor } from '../kernel/plan.ts'
 import { EvolutionError } from '../shared/errors.ts'
 import type { EditRoundContext } from '../shared/contract.ts'
@@ -215,7 +215,7 @@ export function createSkillManageTool(options: SkillManageToolOptions): Register
       const args = validateSkillManageArgs(rawArgs)
       const agent = exec?.agent
       const sessionId = sessionIdOfAgent(agent)
-      if (sessionId !== undefined && isJobChildSession(sessionId)) throw new EvolutionError('PROTECTED', { reason: 'job-child-read-only' })
+      if (sessionId !== undefined && isTaskChildSession(sessionId)) throw new EvolutionError('PROTECTED', { reason: 'job-child-read-only' })
       const actor: Actor = sessionId === undefined ? { type: 'agent', id: 'tool' } : { type: 'session', id: sessionId }
       const origin = skillToolOrigin(agent, isReviewSession)
       const callId = typeof exec?.callId === 'string' ? exec.callId : undefined

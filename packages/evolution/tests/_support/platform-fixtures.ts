@@ -1,10 +1,10 @@
 /**
  * WP0 — real platform-shaped contract fixtures (no production imports).
  *
- * Source of truth (DSH 0.3.0-rc.5):
+ * Source of truth (DSH 0.4.0-rc.1):
  *   overlay/packages/llm/llm/src/types.ts:163-172,496-508
  *   overlay/packages/core/tools/src/contracts.ts:376-380,446-466
- *   overlay/packages/subagent/subagent/src/types.ts:213-249
+ *   overlay/packages/subagent/subagent/src/types.ts:228-245
  *   overlay/packages/core/agent/src/runtime-types.ts:318-337
  *   client config form: ConfigForm.mutate(ops, expectedRevision?): Promise<boolean>
  *
@@ -120,16 +120,14 @@ export const SUBAGENT_STOP_REASONS: readonly SubagentStopReason[] = ['completed'
 
 export interface SubagentResultFixture {
   readonly output: readonly TextBlock[]
-  readonly structured?: unknown
   readonly diagnostic?: string
   readonly stopReason: SubagentStopReason
 }
 
-/** Platform SubagentResult: stopReason is mandatory and non-completed output may be partial. */
-export function subagentResult(stopReason: SubagentStopReason, options: { output?: readonly TextBlock[]; structured?: unknown; diagnostic?: string } = {}): SubagentResultFixture {
+/** Platform 0.4 SubagentResult: stopReason is mandatory, output may be partial, no structured field exists. */
+export function subagentResult(stopReason: SubagentStopReason, options: { output?: readonly TextBlock[]; diagnostic?: string } = {}): SubagentResultFixture {
   return {
-    output: options.output ?? [{ type: 'text', text: JSON.stringify(options.structured ?? { content: 'fixture' }) }],
-    ...(options.structured === undefined ? {} : { structured: options.structured }),
+    output: options.output ?? [{ type: 'text', text: 'fixture output' }],
     ...(options.diagnostic === undefined ? {} : { diagnostic: options.diagnostic }),
     stopReason,
   }

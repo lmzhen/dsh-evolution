@@ -18,19 +18,19 @@ dsh-evolution 是 DeepSeek Harness（DSH）的能力进化插件：把项目事�
 | 持久状态 | store-v2 域 + sidecar + merge-state + unit journal + reports/events/activity 文件 | E2 Vault `state.db`（8 表）+ 物化 `skills/`/`memory/` + `held`；旧 1.0 `home.db` 仅离线迁移读取 |
 | 写路径 | approval 队列/lease、tool 直接写、curator 直接写、merge 专用提交 | 一条 `Intent → ChangeSet → authorizer → Commit | PendingChange`；旧 `TxPlan`/Proposal 外壳由 `VaultMemoryHome` 兼容承接 |
 | 读证据 | 多套（review reads/SkillObservationStore/session projection） | 内存 `ReadLedger` + 计划 `inputs`；工具事件 hash 匹配才记 |
-| 合并 | vendor 引擎 + 本地 potion 模型目录 + pair 账本 | 确定性预筛 + golden；`merge.author` live-session Job + AuxModel 生成待批 Proposal；无 pair 账本/磁盘暂存 |
+| 合并 | vendor 引擎 + 本地 potion 模型目录 + pair 账本 | 确定性预筛 + golden；`merge.author` live-session Agency 子代理任务 + AuxModel 生成待批 Proposal；无 pair 账本/磁盘暂存 |
 | 路由 | 20 条 `/api/dsh-evolution/*` | 2 条 exact：`POST /api/evolution/v1/query`、`POST /api/evolution/v1/command` |
 | 错误 | 文案 + E-3xx | `{code, params}`；`ERROR_CODES` 78 + `API_ERROR_CODES` 13；旧 E-3xx 仅映射表 |
 | 设置 | 8 张 namespace 卡 + 独立 policy 层 | 7 张行卡（44 E3）+ 行配置；policy 字段分配到行；`/evolution params` 只读 99 项 |
 | 数据 | 旧 home 原地演进 | 一次性 `evolve-migrate`（plan/stage/verify/switch/rollback）；0.69 旧管线已删除 |
 
-本文档描述的是当前源码树的真实状态。**当前发布版为 0.79.0（2026-12-26；原生适配 DSH 0.3.0-rc.5；发布到 npm `next`；GitHub Actions run 51827905048，OIDC/provenance）。** npm `latest` 仍为 0.77.0（DSH 0.3.0-rc.4 用户请固定 `0.77.0`）；rc5 用户请安装 `@0.79.0` / `@next`。0.79.0 新增**模型白名单模式**（只允许名单内模型触发自动 aux 复核、执行 curator 模型提名/技能改写，并拦截名单外模型的 memory/skill_manage 写工具；默认关闭，旧行为不变），详见 [features.md](features.md#模型白名单模式0790) 与 [configuration.md](configuration.md)。0.78.0 把平台线升级到 DSH 0.3.0-rc.5（声明/engines/契约锚点/rc5 重建/干净安装与真机验收；无业务逻辑改动）；0.77.0 保持为 rc.4 发布线。0.77.0 包含 0.76.0 的 Issue #34/#35 与 PR #36 根因修复、技能 Markdown 阅读，以及正常版本差异默认“改动预览”。0.76.0 之前：0.71.1（2026-12-19，run 50352878765）。0.70.0 是首次发布，0.70.1 修复了发布后 npm Web 端真机 QA 发现的缺陷；0.71.0 完成了 E2 Vault 清债回归根治；0.71.1 发布 review 结果通知模式补丁。已发布版本经 GitHub Actions `.github/workflows/release.yml` 以 **npm trusted publishing（OIDC；provenance）** 发布，经 `npm-publish` environment 批准后发布 3 tarball（runtime→all→host）。桌面端按用户 2026-11-18 口径 waived（DCR-G6-1）；证据与口径以 [developer/verification.md](developer/verification.md)、[developer/release-runbook.md](developer/release-runbook.md) 为准。
+本文档描述的是当前源码树的真实状态。**当前源码树是 0.80.0 候选**（原生适配 DSH `0.4.0-rc.1`；尚未发布；npm `next` 仍为 0.79.0 / DSH `0.3.0-rc.5`，`latest` 为 0.77.0 / DSH `0.3.0-rc.4`）。0.80.0 仅做平台线/内部执行架构兼容：`src/agency/` 取代旧 `src/jobs/`，三个 live-session 模型任务（深度复核/合并作者/整理提名）仍用真实 spawn 子代理，结果改为由子代理作用域内部 `evolution_job_submit` 工具提交（字段/命令/提案/错误码保持旧口径）；产品命令、配置、页面、工具动作、审批、白名单、上下文与迁移器不变。0.79.0（已发布到 npm `next`）新增模型白名单模式；0.78.0 适配 DSH 0.3.0-rc.5。候选验证与未验证边界见 [developer/verification.md](developer/verification.md) 与 `audits/0.80.0/IMPLEMENTATION-EVIDENCE.md`；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1）。
 
 ## 三个包
 
 | 包（发布名） | 源码名 | 内容 |
 |---|---|---|
-| `@lmzhen/dsh-evolution` | `@deepseek-ai/dsh-evolution` | 唯一运行时与唯一客户端：shared、kernel 类型、vault、change、diagnosis、jobs、domain、platform、rows、client、migrate；根导出是仅 all 挂载的 UI 根行 |
+| `@lmzhen/dsh-evolution` | `@deepseek-ai/dsh-evolution` | 唯一运行时与唯一客户端：shared、kernel 类型、vault、change、diagnosis、agency、domain、platform、rows、client、migrate；根导出是仅 all 挂载的 UI 根行 |
 | `@lmzhen/dsh-evolution-all` | `@deepseek-ai/dsh-evolution-all` | 完整安装：12 行（runtime + 10 能力行 + UI 根行） |
 | `@lmzhen/dsh-evolution-host` | `@deepseek-ai/dsh-evolution-host` | 自动化安装：8 行（runtime + memory、skills、review、approval、curator、merge、maintenance） |
 
@@ -57,7 +57,7 @@ host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false
 
 ## 安装与升级入口
 
-- 新装：见 [getting-started.md](getting-started.md)。npm `latest` 为 `@lmzhen/dsh-evolution-all` / `-host` **0.77.0**（DSH 0.3.0-rc.4 固定此版）；**0.79.0（DSH 0.3.0-rc.5）已发布到 npm `next`**，安装 `@lmzhen/dsh-evolution-all@0.79.0`（或 `@next`）。all 合成 12 行、host 合成 8 行；0.78.0 registry fresh 安装（all 12 行 / host 8 行；无豁免）与 clean-Vault Chrome 29/29 真机验收已通过，见 [release-runbook.md](developer/release-runbook.md) 0.78.0 节与 `audits/0.78.0/`（0.77.0 的 rc.4 fresh 记录保留在 `audits/0.77.0/`）。
+- 新装：见 [getting-started.md](getting-started.md)。npm `latest` 为 `@lmzhen/dsh-evolution-all` / `-host` **0.77.0**（DSH 0.3.0-rc.4 固定此版）；**0.79.0（DSH 0.3.0-rc.5）已发布到 npm `next`**，安装 `@lmzhen/dsh-evolution-all@0.79.0`（或 `@next`）。当前工作树 **0.80.0 候选**适配 DSH `0.4.0-rc.1`，**尚未发布**；本地 tarball/overrides 安装步骤见 getting-started。all 合成 12 行、host 合成 8 行；0.80.0 候选真机证据见 `audits/0.80.0/`。
 - 从旧 1.0 home 迁移：先停旧宿主，运行 `evolve-migrate plan` 检查报告，再依次 `stage`、`verify`、`switch`；回滚用 `rollback --receipt`，步骤见 [migration.md](migration.md)。
 - 1.0 运行时不读取旧目录；旧 home 请只通过迁移器处理。
 
@@ -79,9 +79,9 @@ host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false
 
 ## 当前边界
 
-- **当前 npm 发布线**：`latest` 为 `@lmzhen/dsh-evolution-all` / `-host` **0.77.0**（DSH 0.3.0-rc.4；2026-12-23，GitHub Actions run 51362831328，OIDC provenance；3/3 字节与 CI 工件一致，fresh/真机证据见 `audits/0.77.0/`）；**0.79.0**（模型白名单模式；原生适配 DSH 0.3.0-rc.5）已发布到 npm `next`（2026-12-26；GitHub Actions run 51708157351，OIDC provenance；3/3 registry 字节与 CI 工件一致；registry fresh all/host 无豁免安装、clean-Vault 29/29 真机与 host 启动已通过，证据见 `audits/0.78.0/`）。DSH rc.4 用户固定 `@0.77.0`；rc5 用户安装 `@0.78.0` / `@next`。桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），真实桌面未验。
+- **当前 npm 发布线**：`latest` 为 `@lmzhen/dsh-evolution-all` / `-host` **0.77.0**（DSH 0.3.0-rc.4；证据见 `audits/0.77.0/`）；**0.79.0**（模型白名单模式；原生适配 DSH 0.3.0-rc.5）已发布到 npm `next`（证据见 `audits/0.79.0/`）。DSH rc.4 用户固定 `@0.77.0`；rc5 用户安装 `@0.79.0` / `@next`。**0.80.0（DSH 0.4.0-rc.1）为当前工作树候选，未发布**；其边界与待办见 [developer/verification.md](developer/verification.md)。桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），真实桌面未验。
 - **迁移器**：0.69 旧迁移管线与 `migrate home` 已按 DCR-21 删除；1.0 源使用 `evolve-migrate`，保留 receipts/backup 直到确认无需回滚。
-- **已接与未接边界**：review aux 的 parent/model/tool 端口、merge 作者（live-session Job+Proposal）、AuxModel 复核/提名、`/evolution offload|condense`、curator LLM/consolidate/restore、review/learn inject、自动 turnEnd→inject、记忆自动注入、maintenance handoff 注入与 curator 自动 tick 均已接；归档技能已进入 Web `history.skills`/`skills.detail` 并可 restore；无平台 subagent/llm 时会话返回 `NEEDS_LIVE_SESSION` 或 typed 说明。仍未接：桌面真机验收；旧内核 GC/备份/重建接口已删除（E2 Vault retention/backup 待切 runtime）。逐项见 [features.md](features.md)。
+- **已接与未接边界**：review aux 的 parent/model/tool 端口、merge 作者（live-session `merge.author` Agency 子代理任务+Proposal；0.80 通过内部 `evolution_job_submit` 提交）、AuxModel 复核/提名、`/evolution offload|condense`、curator LLM/consolidate/restore、review/learn inject、自动 turnEnd→inject、记忆自动注入、maintenance handoff 注入与 curator 自动 tick 均已接；归档技能已进入 Web `history.skills`/`skills.detail` 并可 restore；无平台 subagent/llm 时会话返回 `NEEDS_LIVE_SESSION` 或 typed 说明。仍未接：桌面真机验收；旧内核 GC/备份/重建接口已删除（E2 Vault retention/backup 待切 runtime）；0.80 的 PTC/chat 任务子代理、旧功能全链路 0.4 与 A/B 见 verification 的未验证项。逐项见 [features.md](features.md)。
 - **旧数据默认不复制**：旧 0.69 迁移管线已按 DCR-21 删除；1.0 旧 home 仅由 `evolve-migrate` 离线导入 E2 Vault，旧 `domain-map.json`、`projection-journal.json`、`view-snapshots.json`、`.root-migration.json` 不导入。
 - **旧 19 包**：1.0 主树不保留源码；它们的 npm 版本与 0.69.x 分支在发布时冻结/deprecated。
 

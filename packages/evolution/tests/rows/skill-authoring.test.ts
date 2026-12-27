@@ -13,7 +13,7 @@ import { sha256Hex } from '../../src/shared/content.ts'
 import { ProviderRowsReader } from '../../src/domain/skills/provider-rows.ts'
 import { apply } from '../../src/rows/skill-authoring.ts'
 import { runWithEditRound } from '../../src/domain/skills/edit-round.ts'
-import { registerJobChild, unregisterJobChild } from '../../src/jobs/active-children.ts'
+import { registerTaskChild, unregisterTaskChild } from '../../src/agency/child-fence.ts'
 import { makeFixture, skillMd, type Fixture } from '../domain/write-fixture.ts'
 import type { RowContext, RuntimeHost } from '../../src/rows/row-kit.ts'
 
@@ -131,14 +131,14 @@ test('skill_manage tool rejects writes from an active Job child session', async 
   try {
     await withRow(f, {}, async (fc) => {
       const tool = fc.tools[0]!
-      registerJobChild('job-child-skill')
+      registerTaskChild('job-child-skill')
       try {
         await assert.rejects(
           () => tool.execute({ action: 'create', name: 'alpha', content: skillMd('alpha', 'body') }, { agent: agentOf('job-child-skill') }),
           (error: { code?: string; params?: Record<string, unknown> }) => error.code === 'PROTECTED' && error.params?.reason === 'job-child-read-only',
         )
       } finally {
-        unregisterJobChild('job-child-skill')
+        unregisterTaskChild('job-child-skill')
       }
       assert.equal(f.skill.read('alpha'), null)
     })

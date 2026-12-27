@@ -51,7 +51,7 @@ export interface RealRuntimeHost {
   readonly config: unknown
   readonly diagnostics: unknown
   readonly history: unknown
-  readonly jobStore?: unknown
+  readonly runStore?: unknown
   readonly [key: string]: unknown
 }
 

@@ -19,10 +19,7 @@ import type { ReviewViewPayload } from '../shared/contract.ts'
 import { attachToolEvents, createSessionAuditedProbe, normalizeSessionFeedEvent } from '../platform/tool-events.ts'
 import { attachReviewInboxEvents } from '../platform/review-inbox.ts'
 import { createReviewPorts } from '../platform/review-aux.ts'
-import { JobManager } from '../jobs/manager.ts'
-import { createPlatformSubagentJobPort } from '../jobs/subagent-jobs.ts'
-import { runSessionJob, type SessionJobOptions } from '../jobs/session-job.ts'
-import { isJobChildSession } from '../jobs/active-children.ts'
+import { createAgencyRuntime, isTaskChildSession, rowEventSubscribe, type TaskRunOptions } from '../agency/index.ts'
 import { createWhitelistReader, domainHost, runtimeOf, safeGet, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-review'
@@ -66,10 +63,14 @@ export function apply(ctx: RowContext): void {
   const graph = new GraphService(domain)
   const replay = new ReplayService(domain)
   const review = new ReviewService(domain, { health, feedback, graph, replay })
-  const subagent = createPlatformSubagentJobPort((name) => get(name))
-  const jobs = new JobManager({ subagent, ...(host.jobStore === undefined ? {} : { store: host.jobStore }) })
-  const runDeep = async (skillIds: readonly string[], opts: SessionJobOptions): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly code: string; readonly params: Record<string, unknown> }> => {
-    const outcome = await runSessionJob(jobs, 'review.deep', { skillIds }, opts)
+  const runtime = createAgencyRuntime({
+    get: (name) => get(name),
+    on: rowEventSubscribe(ctx),
+    ...(host.runStore === undefined ? {} : { store: host.runStore }),
+  })
+  ctx.effect?.(() => () => runtime.dispose())
+  const runDeep = async (skillIds: readonly string[], opts: TaskRunOptions): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly code: string; readonly params: Record<string, unknown> }> => {
+    const outcome = await runtime.runTask('review.deep', { skillIds }, opts)
     if (!outcome.ok) return outcome
     const output = outcome.result as { summary?: unknown; findings?: unknown } | undefined
     if (typeof output?.summary !== 'string' || !Array.isArray(output.findings)) return { ok: false, code: 'JOB_OUTPUT_INVALID', params: { kind: 'review.deep', runId: outcome.runId } }
@@ -109,7 +110,7 @@ export function apply(ctx: RowContext): void {
     try {
       await deliverCompletedTurn({
         review, auxQueue, diagnostics, readWhitelist: readSnapshot,
-        isForeground: (s) => isForeground(s as { header?: { origin?: unknown } } | undefined, isJobChildSession(sessionId)),
+        isForeground: (s) => isForeground(s as { header?: { origin?: unknown } } | undefined, isTaskChildSession(sessionId)),
         injectNotice: async (sid, plan, onInserted) => {
           const agents = get('agents') as ReviewAgentsLike | undefined
           const agent = agents?.get?.(sid)

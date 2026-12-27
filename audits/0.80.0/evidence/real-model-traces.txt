@@ -1,0 +1,43 @@
+# Real-model task traces (decoded from isolated host 3190 session logs)
+# Source: D:\dsh\_lab\evolution-1.0\home-080-real\sessions\--D-dsh-_lab-evolution-1.0--\<child-id>\session.v4.jsonl.zstd
+# Mapping from Vault runs table (run id -> kind -> status -> child_session_id)
+
+run_run_251a830153434ea6  review.deep       failed    65a9b1d2-c6e8-4962-882a-c511f2eb5188  (no credential; pre-model failure)
+run_run_1573151cb04f4cae  curator.nominate  failed    d2d6f243-7c58-4ff0-9612-2c2ebfae82da  (no credential; pre-model failure)
+run_run_db42d003b4694c02  review.deep       completed 9ea54e8e-ae22-4460-9d44-b87938992fb2
+  tool/call skill {"name":"alpha"} -> ok
+  tool/call skill_manage {"action":"inspect","name":"alpha"} -> Error: [PROTECTED] job-child-read-only
+  tool/call evolution_job_submit {summary, findings} -> Result accepted
+run_run_261db3b7b6b74556  review.deep       completed 1c43b57e-03ce-4715-864c-6e7723574236
+  tool/call skill {"name":"alpha"} -> ok
+  tool/call evolution_job_submit {summary, findings} -> Result accepted
+run_run_9ed47ebf9a434a46  curator.nominate  completed bfc57e94-18ba-45b8-b7e7-72c86dfd192f
+  tool/call skill {"name":"alpha"} -> ok
+  tool/call evolution_job_submit {summary, nominations} -> Result accepted
+run_run_20b5a297b05e4cc0  merge.author      completed fbc45f3d-2a44-4ca0-ac6f-fcd7b13dbddb  (approved: prop_51fe6cf9926b48cd)
+  tool/call skill {"name":"alpha"} -> ok
+  tool/call skill {"name":"beta"} -> ok
+  tool/call evolution_job_submit {target:"gamma", content, sources, supportFiles} -> Result accepted
+run_run_9084bc27b83a4a7f  merge.author      completed efe2ff6c-e50d-4eb8-a886-2298ae005cf8
+  tool/call evolution_job_submit {target:"gamma", content, sources} -> Result accepted
+run_run_68af3acf121f433b  review.deep       completed 1f27bf79-f555-4edb-b66c-b141a7da2323  (final artifact)
+  tool/call skill {"name":"alpha"} -> Error: skill "alpha" is unknown or no longer available (archived after merge)
+  tool/call skill_search {"query":"alpha"} -> Found 0
+  tool/call evolution_job_submit {summary, findings:[]} -> Result accepted
+run_run_a1a69b034313427a  curator.nominate  completed 17aae6bb-9ea9-47c0-a95d-20a821ccb14a  (final artifact)
+  tool/call skill {"name":"alpha"} -> Error: unknown/unavailable (archived)
+  tool/call skill_manage {"action":"list"} -> Error: [PROTECTED] job-child-read-only
+  tool/call skill_manage {"action":"inspect","name":"alpha"} -> Error: [PROTECTED] job-child-read-only
+  tool/call skill_search {"query":"alpha","limit":20} -> Found 0
+  tool/call skill {"name":"Alpha"} -> invalid skill name
+  tool/call skill {"name":"gamma"} -> ok
+  tool/call skill_search {"query":"acceptance checks"} -> Found 1 (gamma)
+  tool/call skill_search {"query":"merge"} -> Found 1 (gamma)
+  tool/call evolution_job_submit {summary, nominations} -> Result accepted
+
+# Hung pre-guidance attempt (run_run_08c9907d528d4147, curator.nominate failed):
+# child f7694805-55fa-4743-9b6b-1c39f4c8ec97:
+#   skill_manage inspect/review/list -> [PROTECTED] job-child-read-only
+#   then parallel tool/call pwsh + glob; trace ends at pwsh call with no tool/result.
+#   host 3190 became unresponsive (event loop stalled); only the host process was killed.
+# After adding prompt evidence guidance, no successful child attempted pwsh/glob in these runs.

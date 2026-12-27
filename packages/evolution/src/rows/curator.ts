@@ -4,9 +4,7 @@
  * whitelist governance gate (off = legacy path; on = all/route checked; skip never calls the model).
  */
 import { readCuratorSettings } from '../domain/curator/settings.ts'
-import { JobManager } from '../jobs/manager.ts'
-import { createPlatformSubagentJobPort } from '../jobs/subagent-jobs.ts'
-import { runSessionJob, type SessionJobOptions } from '../jobs/session-job.ts'
+import { createAgencyRuntime, rowEventSubscribe, type TaskRunOptions } from '../agency/index.ts'
 import { createCuratorWiring } from './curator-wiring.ts'
 import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
 
@@ -19,11 +17,15 @@ export function apply(ctx: RowContext): void {
   const wiring = createCuratorWiring(ctx, host, domainHost(host))
   ctx.provide('evolutionCurator', wiring.service)
   ctx.provide('evolutionCondense', wiring.condense)
-  const subagent = createPlatformSubagentJobPort((name) => ctx.get(name))
-  const jobs = new JobManager({ subagent, ...(host.jobStore === undefined ? {} : { store: host.jobStore }) })
+  const runtime = createAgencyRuntime({
+    get: (name) => ctx.get(name),
+    on: rowEventSubscribe(ctx),
+    ...(host.runStore === undefined ? {} : { store: host.runStore }),
+  })
+  ctx.effect?.(() => () => runtime.dispose())
   ctx.provide('evolutionCuratorJobs', {
-    runNominate: async (skillIds: readonly string[], opts: SessionJobOptions): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly code: string; readonly params: Record<string, unknown> }> => {
-      const outcome = await runSessionJob(jobs, 'curator.nominate', { skillIds }, opts)
+    runNominate: async (skillIds: readonly string[], opts: TaskRunOptions): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly code: string; readonly params: Record<string, unknown> }> => {
+      const outcome = await runtime.runTask('curator.nominate', { skillIds }, opts)
       if (!outcome.ok) return outcome
       const output = outcome.result as { summary?: unknown; nominations?: unknown } | undefined
       if (typeof output?.summary !== 'string' || !Array.isArray(output.nominations)) {

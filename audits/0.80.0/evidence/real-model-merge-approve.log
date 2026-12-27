@@ -1,0 +1,3 @@
+session session-b2d702d1-88a7-483b-9adf-2866259c032b
+CMD /evolution merge approve prop_51fe6cf9926b48cd
+RESULT 200 175ms {"type":"server-response","rpcId":"r1","result":{"ok":true,"value":{"commandId":"cmd-f87088e8-4","result":{"kind":"success","text":"merge approve：合并计划已应用（tx tx_6059fe0dfa83cf2830716891f45e68561bb65027a2189a045d24e4e79ba1858f）"}}}}

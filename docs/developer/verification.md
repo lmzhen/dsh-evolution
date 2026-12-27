@@ -1,8 +1,30 @@
 # 当前验收台账
 
-本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-25（0.78.0 已发布，DSH 0.3.0-rc.5）。
+本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-28（0.80.0 候选，DSH 0.4.0-rc.1，未发布）。
 
-## 当前版本与状态
+## 0.80.0 候选（当前工作树，未发布）
+
+- 范围：DSH 平台线 `0.3.0-rc.5` → `0.4.0-rc.1`；三包版本 `0.80.0`（根/三包/`RELEASE_VERSION`/`FAMILY_VERSION`/expiry registry 同步）；内部执行层由 `src/agency/` 取代旧 `src/jobs/`，旧 `jobs/` 文件/旧 `VaultRunStore` 路径/旧测试全部删除，生命周期算法为旧 JobManager 的行为保持等价搬迁（含两处旧缺陷修复）；无产品命令/配置/页面/工具动作的主动增删。证据总览：`audits/0.80.0/IMPLEMENTATION-EVIDENCE.md` 与 `audits/0.80.0/evidence/`。
+- 完整测试：**653 tests / 653 pass / 0 fail / 0 skip**（`D:\dsh\_lab\evolution-1.0\final-tests.log` → `audits/0.80.0/evidence/full-tests.log`）；基线 0.79 在 0.4 依赖下 637 pass。
+- 门禁（G01–G08，`--only` + `--dist`）：**8/8 PASS**（G01 预算、G02 结构、G03 生成物、G04 过期登记、G05 0.4 平台契约/锚点、G06 parity、G07 mutation 25/25、G08 release artifacts 3/3 tarballs；`audits/0.80.0/evidence/gates-G01-G08.log`）。`run-gates --skip-tests --allow-pending` 的 `doc-links` 步骤 **PASS**（13 docs / 92 links / 0 broken）。G09–G12 为发布后/打 tag 后的发布期门禁，候选阶段未执行：G09/G10/G12 `CANNOT-DECIDE`；G11 因仓库内历史 `evidence/release-evidence.json`（0.71.1）被默认发现而 FAIL，属于既有历史证据夹具，不代表 0.80.0 发布证据已签。不要用 G11 的旧文件冒充 0.80.0 证据或发布。
+- 预算实测：`src.total=45,895/50,000`（`agency=1,237/1,500`、`rows=1,498/1,500`、`platform=4,000/4,000`、`shared=2,709/2,712`、maxFile 598/600）；`tests.lines=24,248/55,000`、139 specs；`scripts.lines=7,404/8,000`；`fn.ge80=30/30`；生成物 26 files/291 lines；全部 PASS（余量很紧：新增源码前先看 G01）。
+- 构建/打包：在 `D:\dsh\_lab\evolution-1.0\overlay-040`（upstream `dsh-v0.4.0-rc.1` 精确树 + 已安装依赖）执行 `ci-overlay --no-clean` → `build-lib` → `prepare-release --version 0.80.0`（0 audit violation）；最终 tarball：runtime 876,646 B / all 5,512 B / host 4,217 B；sha256 见 `audits/0.80.0/evidence/sha256.txt`；`prepare-release` 将 `engines.dsh` 写成 `0.4.0-rc.1`、平台依赖写成精确 `0.4.0-rc.1`。最终 artifact 已重装到 `home-080-real`：对 delta 活跃技能重跑 deep review/curator nominate 成功；merge pair/approve 在最终打包前的候选构建上通过（最终构建仅再改错误归一化/工具 host/旧缺陷/提示词/文档，未重跑 merge pair）。
+- 隔离真机（0.4.0-rc.1 CLI，全新 `home-080-real`，all tarball + profile overrides 指向本地 runtime tarball）：安装 exit 0、installed runtime/all 0.80.0；`/evolution doctor`、`params`、`review.view`/`curator.view`/`diagnostics.view`/`overview` 等 200；`/evolution merge scan`、`/evolution curator run` 正常；`all` 12 行（doctor 列出 12 行）。`home-080-host` 全新安装 host tarball exit 0，依赖仅 host@0.80.0，dump-config 仅 8 行 runtime/能力行、无 UI。
+- 真实模型三任务（隔离宿主 3190，`DEEPSEEK_API_KEY` 由环境注入，不落盘；真实 `deepseek-official` 默认模型）：
+  - `/evolution review --deep --skills alpha`：**成功**（两次；5.5s / 10.9s；`深度复核完成（run_run_…）` + findings；run_db42 子会话 9ea54e8e trace 为 `skill` → `skill_manage inspect` 被旧规则拒 → `evolution_job_submit` accepted；run_261 子会话 1c43b57e trace 为 `skill` → `submit` accepted）。日志 `evidence/real-model-deep-review.log`，逐条 trace 见 `evidence/real-model-traces.txt`。
+  - `/evolution curator nominate alpha`：**成功**（8.6s；`整理提名完成（run_run_…）` + nomination；run_9ed 子会话 bfc57e94 trace 为 `skill` → `submit` accepted）。日志 `evidence/real-model-curator-nominate.log`。
+  - `/evolution merge pair alpha beta --target gamma --mode create-umbrella`：**成功**（11.5s；`merge pair：已生成待批合并 Proposal（prop_51fe6cf9926b48cd）`；run_20b5 子会话 fbc45f3d trace 为 `skill alpha` → `skill beta` → `submit` accepted；proposal 落库；随后 `/evolution merge approve prop_51fe…` 输出 `合并计划已应用（tx …）`）；日志 `evidence/real-model-merge-pair.log`、`evidence/real-model-merge-approve.log`。说明：首次合并冒烟因手写外部技能未带 managed 标记返回 `PROTECTED`（旧保护规则预期行为），用测试种子把 alpha/beta 标为 managed 后通过。
+  - 最终 artifact（alpha 已归档后新建 delta 活跃技能）重跑：refresh imported=1 → `/evolution review --deep --skills delta` 成功 12.7s → `/evolution curator nominate delta` 成功 6.2s；日志 `evidence/real-model-deep-final-artifact.log`、`evidence/real-model-nominate-final-artifact.log`、`evidence/real-model-refresh-final.log`。此前最终 artifact 上对已归档 alpha 的 deep/nominate 也均成功提交（模型正确报告不可加载；日志 `evidence/real-model-deep-alpha-archived.log`、`evidence/real-model-nominate-alpha-archived.log`）。
+- 真实 0.4 Web UI 冒烟（headless Chrome，all 形态）：登录/token 成功，打开「能力进化」工作台，DOM `.evo-workbench` 存在，导航显示 总览/技能库/记忆/变更与质量（复核、待我确认、合并建议、自动整理）/运行与诊断（维护、健康检查、诊断与参数），0 console error；截图 `evidence/workbench-0.4.png`、`evidence/home-0.4.png`。
+- **已知观察/未验证边界（不得在发布说明中省略）**：
+  - 首次在真实模型上跑 `curator nominate` 时（run_08c9，子会话 f7694805），模型先调用被旧规则拦截的 `skill_manage inspect/review/list`，随后并行调用 `pwsh` + `glob` 探索工作区；该调用在隔离宿主上导致事件循环卡住（宿主进程高 CPU、子会话停在 `pwsh` tool/call，无 tool/result），只能强制停宿主。未定位是平台 0.4 `pwsh`/沙箱/审批还是该命令/工作区所致；旧 0.79 子代理同样继承父工具面，不能断言这是 0.80 新引入；独立复核认为不归因 agency 代码。已在任务 prompt 中明确要求用平台 `skill` 工具取证、不要用 `skill_manage`/shell 工具探索；加指引后各次成功任务均未再调用 pwsh。任务子代理解除/收窄 shell 工具属于尚未做的安全加固（独立复核列为发布前 P1），在标准预设真实模型通过，但 PTC/chat 预设、模型不遵守指引、其他工作区大小等路径未验证。
+  - 仅完成三任务的真实模型冒烟（deep/curator 各 2 次、merge pair 1 次成功；另有若干失败/前置失败）；未做旧 0.79/0.3.0-rc.5 与新 0.80/0.4.0-rc.1 的预注册 A/B、未做多轮重复统计。
+  - 旧功能全链路 0.4 前置门未全跑：自动复核 aux 写/inject/notice/wake、审批/TTL/mergeApproval、白名单开启写入、PTC、迁移 CLI、10 页全量 UI 交互、host 形态启动（仅安装/dump-config）、desktop 均未在 0.4 真机验证；已有单测 653 全绿 + 部分真机命令/API/UI 冒烟，但不能据此声称“旧功能 0.4 全链路皆已证明”。
+  - 回退：未在 0.3.0-rc.5 + 0.79 上实测读取 0.80 产生的 run/子代理会话/Vault；schema 未改，按设计应兼容，但需实测；整套降级/恢复备份仍是回退口径。
+  - 发布：**未发布到 npm、未打 tag、未签独立发布复核/七轴 receipt、未做 registry fresh（0.80.0 不存在于 registry）**；发布前需要用户批准与上述剩余验证。
+  - 实现阶段独立只读复核（2 个评审：正确性/保持与债务）：均 **PASS WITH FIXES**、无 P0；已修：平台编码非 EvolutionError 启动异常归一化 `JOB_UNAVAILABLE`（run 行与抛出错误一致）、`evolution_job_submit` 声明 `host:'independent'`、run-store 更新单点失败本地 waiter 落定（旧 JobManager 同病，顺手修复）、prompt “exactly once/再调”措辞统一、证据 trace 与文档数字校准；仍未关：任务子代理 shell 卡死（P1，需收窄工具或用户书面接受并测预设）、v7“去旧骨架”表述已在 §11 修正为“行为保持等价搬迁”、旧功能 0.4/A-B/回退/merge 最终 pair 未验。
+
+## 0.78.0 历史记录（rc.5，发布后 2026-12-25）
 
 - 当前发布：**0.78.0 已发布到 npm `next`**（2026-12-25；原生适配 DSH `0.3.0-rc.5`；GitHub Actions [run 51708157351](https://github.com/lmzhen/dsh-evolution/actions/runs/51708157351) 整体 `success`，OIDC trusted publishing / provenance；SLSA v1 attestations）。npm `latest` 仍为 **0.77.0**（DSH `0.3.0-rc.4` 用户固定 `0.77.0`）；rc5 用户安装 `@0.78.0` / `@next`。
 - 发布提交 `1f22e6a950aa754d9467e689a00e81c30a753fc1`；annotated tag `v0.78.0` → tag object `2fd928df0ba7ae352c5f45b996a05359790b10f9`，发布成功后未移动；post-tag 仅文档/证据回填。

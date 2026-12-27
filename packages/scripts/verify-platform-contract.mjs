@@ -24,7 +24,7 @@
  *               rows/skills.ts (+ platform/); approval.ask/request forbidden; userQuestions/subagent only
  *               platform/; raw dispatch vocabulary only platform/events.ts; configForms only platform/;
  *               settings.yaml + second param tables only migrate/; host bundle never leaks a client.
- *   anchors     0.3.0-rc.5 public-contract facts (atomic-write.withFileLock, app-boot dsh.bundle.patch,
+ *   anchors     0.4.0-rc.1 public-contract facts (atomic-write.withFileLock, app-boot dsh.bundle.patch,
  *               client-modules parseDshClient/exactPackageSpecifier/__ModuleLoader__.load, skill
  *               registerProvider, tool-registry-native allow filter, user-questions blocking timeout,
  *               the 5 client inject packages). Frozen for the target platform line at authoring time;
@@ -50,7 +50,7 @@ import {
 } from './_lib/gate-common.mjs'
 import { RELEASE_VERSION } from './_lib/release-common.mjs'
 
-const PLATFORM_VERSION = '0.3.0-rc.5'
+const PLATFORM_VERSION = '0.4.0-rc.1'
 const NODE_RANGE = '^24.22.3 || >=26.13.1'
 const FAMILY_VERSION_RE = new RegExp('^' + RELEASE_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:-[0-9A-Za-z.-]+)?$')
 const FAMILY = { evolution: '@deepseek-ai/dsh-evolution', 'evolution-all': '@deepseek-ai/dsh-evolution-all', 'evolution-host': '@deepseek-ai/dsh-evolution-host' }
@@ -576,7 +576,7 @@ function checkStatic(root, familyRoot, layout, add) {
     if (/^ctx\.(?:on|effect|commands\.register|tools\.register|connection\.fetch\.register|sessionProjection\.register)\(/m.test(code)) add('MODULE_SCOPE_REGISTRATION', rel, 'module-scope ctx registration: must live in an apply/effect scope (HMR disposes first)')
     if (/\.approval\.ask\s*\(|approval\.ask\s*\(|\.approval\.request\s*\(|approval\.request\s*\(/.test(code)) add('APPROVAL_API_MISUSE', rel, 'proposal/tool flow must not call approval.ask/request (userQuestions.ask for tool confirm; family proposal table for pending)')
     if (/\buserQuestions\.ask\s*\(/.test(code) && !inPlatform) add('USER_QUESTIONS_OUTSIDE_PLATFORM', rel, 'userQuestions.ask only through a platform/ port (live root agent tool)')
-    if (/\bstartActivation\s*\(/.test(code) && !inPlatform && rel !== 'jobs/subagent-jobs.ts') add('SUBAGENT_OUTSIDE_PLATFORM', rel, 'subagent activation only in platform/ via the single structural jobs/subagent-jobs.ts adapter (public subagent API)')
+    if (/\bstartActivation\s*\(/.test(code) && !inPlatform && rel !== 'agency/executor.ts') add('SUBAGENT_OUTSIDE_PLATFORM', rel, 'subagent activation only in platform/ or the single Agency Runtime platform adapter agency/executor.ts (public subagent API)')
     if (/\bregisterProvider\b/.test(code) && !inPlatform && rel !== 'rows/skills.ts') add('PROVIDER_REGISTRATION_OUTSIDE_ALLOWED', rel, 'registerProvider only through the public ctx.inject(["skills"]) scope in rows/skills.ts (or a platform/ port)')
     if (/\bregisterProvider\b/.test(code) && rel === 'rows/skills.ts' && !/ctx\.inject\?*\.?\(\s*\[['"]skills['"]\]/.test(text)) add('PROVIDER_REGISTRATION_OUTSIDE_ALLOWED', rel, 'rows/skills.ts must register the provider inside ctx.inject(["skills"], scope => ...) (public Cordis scope)')
     if (/(?:connection\.fetch\.register\s*\(|fetch\?*\.register\s*\(|registry\.register\s*\(\s*\{[^}]*\bpath\s*:)/.test(code) && !inPlatform) add('ROUTE_REGISTRATION_OUTSIDE_PLATFORM', rel, 'HTTP route registration only in platform/ (rows call the platform route port)')

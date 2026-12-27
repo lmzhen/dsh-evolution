@@ -13,7 +13,7 @@ import type { ConfirmPort } from '../domain/policy/confirm.ts'
 import type { ConfigPort, DiagnosticsSink, DomainConfigSnapshot, DomainHost } from '../domain/policy/ports.ts'
 import type { HomeKernel } from '../kernel/home.ts'
 import type { HomePaths } from '../shared/paths.ts'
-import type { RunStore } from '../jobs/types.ts'
+import type { RunStore } from '../agency/types.ts'
 import { isEvolutionError } from '../shared/errors.ts'
 import { readWhitelist, type WhitelistReader, type WhitelistSnapshot } from '../domain/model-whitelist/snapshot.ts'
 
@@ -35,7 +35,7 @@ export interface RuntimeHost {
   readonly confirm: ConfirmPort
   readonly now: () => number
   readonly history: HistoryService
-  readonly jobStore?: RunStore
+  readonly runStore?: RunStore
 }
 
 /** Explicit G3 placeholder: never a fake implementation; consumers narrow with `isRowUnavailable`. */

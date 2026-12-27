@@ -14,7 +14,7 @@ import { MemoryService, type MemoryWriteResult } from '../domain/memory/memory-s
 import type { MemoryOperation, MemoryTarget } from '../domain/memory/memory-model.ts'
 import { evaluateApprovalGate } from '../domain/skills/write-shared.ts'
 import { truncateGraphemes } from '../domain/text-metrics.ts'
-import { isJobChildSession } from '../jobs/active-children.ts'
+import { isTaskChildSession } from '../agency/child-fence.ts'
 import type { Actor } from '../kernel/plan.ts'
 import type { ConfigPort } from '../domain/policy/ports.ts'
 import { EvolutionError } from '../shared/errors.ts'
@@ -218,7 +218,7 @@ export function createMemoryTool(options: MemoryToolOptions): RegisteredToolLike
       const { target, operations } = validateMemoryToolArgs(rawArgs)
       const agent = exec?.agent
       const sessionId = sessionIdOfAgent(agent)
-      if (sessionId !== undefined && isJobChildSession(sessionId)) throw new EvolutionError('PROTECTED', { reason: 'job-child-read-only' })
+      if (sessionId !== undefined && isTaskChildSession(sessionId)) throw new EvolutionError('PROTECTED', { reason: 'job-child-read-only' })
       const isReview = sessionId !== undefined && isReviewSession(sessionId)
       const origin = isReview ? 'background_review' : agent?.session?.header?.origin === 'subagent' ? 'subagent' : 'foreground'
       const sessionPolicy = sessionPolicyOf(get, agent?.session)

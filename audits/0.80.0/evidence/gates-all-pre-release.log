@@ -1,0 +1,33 @@
+
+run-gates root=D:\dsh\dsh-evolution-1.0 layout=flat registry=packages/scripts/gates.json lanes=all rows=all
+  [PASS         ] G01 verify-budget            exit= 0   3.6s — 0 violation(s), 0 pending section(s)
+  [PASS         ] G02 verify-structure         exit= 0   5.2s — 0 violation(s), 0 pending section(s)
+  [PASS         ] G03 verify-generated         exit= 0   1.3s — 0 violation(s), 0 pending section(s)
+  [PASS         ] G04 verify-expiry            exit= 0   1.6s — 0 violation(s), 0 pending section(s)
+  [PASS         ] G05 verify-platform-contract exit= 0   3.5s — platform anchors frozen-platform-contract (0 live checks); rows 12/8; client envelope=true
+  [PASS         ] G06 verify-parity            exit= 0   2.3s — 259 implemented, 95 deleted, 0 pending, 0 violation(s)
+  [PASS         ] G07 verify-mutations         exit= 0 103.0s — 25/25 anchors killed in 92.1s
+  [PASS         ] G08 verify-release-artifacts exit= 0   5.4s — dist=D:\dsh\_lab\evolution-1.0\overlay-040\packages\evolution\dist; 3/3 tarballs; files 347/13/13; rows all=12/host=8
+  [CANNOT-DECIDE] G09 verify-published         exit= 2   0.3s — registry not queried: pass --registry-dir <fixture> (lab) or --registry-url <url> after publish; pre-release: 0.80.0 is not published yet
+      - cannot-decide: registry not queried: pass --registry-dir <fixture> (lab) or --registry-url <url> after publish; pre-release: 0.80.0 is not published yet
+      - cannot-decide: fresh registry profile evidence missing: pass --fresh-evidence <json> (or provide <dist>/fresh-profile.json); pre-release: fresh-profile run happens post-publish
+  [CANNOT-DECIDE] G10 verify-tag-evidence      exit= 2   1.6s — tag v0.80.0 does not exist in D:\dsh\dsh-evolution-1.0 (expected after the measurement/evidence commit is tagged; pre-release PENDING)
+      - cannot-decide: tag v0.80.0 does not exist in D:\dsh\dsh-evolution-1.0 (expected after the measurement/evidence commit is tagged; pre-release PENDING)
+  [FAIL         ] G11 verify-release-evidence  exit= 1   0.3s — 9 violation(s)
+      - [EVIDENCE_VERSION] evidence: version 0.71.1 != 0.80.0
+      - [TAG_EVIDENCE] evidence: tag v0.71.1 != v0.80.0
+      - [ENGINES_EVIDENCE] evidence: evidence engines ^24.22.3 || >=26.4.0 != source engines ^24.22.3 || >=26.13.1 (D:\dsh\dsh-evolution-1.0\packages\evolution\package.json)
+      - [EVIDENCE_PACKAGES] @lmzhen/dsh-evolution: package version 0.71.1 != 0.80.0
+      - [EVIDENCE_PACKAGES_BINDING] @lmzhen/dsh-evolution: evidence 347b823ca6e6…/904276B vs actual b1973c90c880…/876646B vs manifest b1973c90c880…/876646B
+      - [EVIDENCE_PACKAGES] @lmzhen/dsh-evolution-all: package version 0.71.1 != 0.80.0
+      - [EVIDENCE_PACKAGES_BINDING] @lmzhen/dsh-evolution-all: evidence 98f5016ec3d2…/5002B vs actual a89cada164f6…/5512B vs manifest a89cada164f6…/5512B
+      - [EVIDENCE_PACKAGES] @lmzhen/dsh-evolution-host: package version 0.71.1 != 0.80.0
+      - [EVIDENCE_PACKAGES_BINDING] @lmzhen/dsh-evolution-host: evidence 04ab76e045f6…/3950B vs actual 9174c89162f4…/4217B vs manifest 9174c89162f4…/4217B
+  [CANNOT-DECIDE] G12 verify-review            exit= 2   0.2s — independent review receipt missing: D:\dsh\dsh-evolution-1.0\dist\review-record.json (pass --receipt <json>; real receipt is produced after the G5 final independent review; the Round 8 report is not a receipt)
+      - cannot-decide: independent review receipt missing: D:\dsh\dsh-evolution-1.0\dist\review-record.json (pass --receipt <json>; real receipt is produced after the G5 final independent review; the Round 8 report is not a receipt)
+  steps:
+  [SKIPPED      ] tests                    exit= -      - — --skip-tests
+  [PASS         ] doc-links                exit= 0   0.0s — 13 docs, 89 links, 0 broken
+
+summary: rows selected 12; implemented 8/12 PASS; pending 0; fail 1; cannot-decide 3; contract 0; steps: 1 PASS / 0 PENDING / 0 FAIL / 1 SKIPPED
+overall: FAIL; exit 1

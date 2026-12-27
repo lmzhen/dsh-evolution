@@ -8,11 +8,12 @@
 | `skill_manage` | `skill-authoring` | ✓ | — | 14 个技能写/读/反馈动作 |
 | `skill_search` | `skill-search` | ✓ | — | 本地技能摘要检索 |
 | 平台 `skill` | `skills` | ✓（`catalog.enabled`） | — | 平台工具，由家族 `SkillProvider` 供候选与正文，不是家族注册的工具 |
+| `evolution_job_submit` | 任务子代理作用域（内部） | 仅深度复核/合并作者/整理提名的子代理 | 仅同左 | 不是主 Agent 工具；由 Agency Runtime 在 `agent/created` 时注入任务子代理作用域，用于提交与旧 output schema 同形的结果；详见 [features.md](features.md#agency-任务交付0800dsh-04) |
 
-## 预设、工具可见性与原生过滤（DSH 0.3.0-rc.5）
+## 预设、工具可见性与原生过滤
 
 - 家族三个模型工具由 profile 根行通过 `ctx.tools.register(tool)` 注册；家族**不维护按预设名的工具过滤表**（旧 0.69 的 `minimal-preset` deny-list 未进入 1.0 重写），也不在 `agent/pre-step` 裁剪工具或技能目录。
-- 平台决定会话能看到哪些工具：DSH 0.3.0-rc.5 的 `chat` 预设挂载 `tool-registry-native` 且 `allow: [web_search, web_fetch]`，按“最近 root”规则把家族工具和其他 profile 插件工具一起过滤掉；`standard` / `ptc` / `cordis` 使用 profile 根的 root，家族工具可见；`minimal` 当前没有 allow-list，按平台默认仍可见。这是平台预设语义，不是插件特判。
+- 平台决定会话能看到哪些工具：DSH `0.4.0-rc.1` 的 `chat` 预设挂载 `tool-registry-native` 且 `allow: [web_search, web_fetch]`，按“最近 root”规则把家族工具和其他 profile 插件工具一起过滤掉；`standard` / `ptc` / `cordis` 使用 profile 根的 root，家族工具可见；`minimal` 当前没有 allow-list，按平台默认仍可见。这是平台预设语义，不是插件特判。
 - 会话级能力跟随平台可见性：`skills.usage.sessionScoped` 与 `review.sessionScoped` 都通过公开的 `ctx.tools.get(name, agent)` 探测家族工具（`memory` / `skill_manage` / `skill_search` / `skill`）；探测不通过时，usage 不计数并记 `usage.scoped-probe-miss`，自动复核跳过该会话并记 `review.scoped-probe-miss`。手动命令与工作台不受影响。
 - 记忆的 systemPrompt 注入没有插件侧 `inactivePreset` 开关：`chat` / `minimal` 由平台的 `persona complete:true` 抑制普通 prompt 段，`standard` 正常注入。
 - 需要让家族工具在某个预设可见时，改平台预设的 `tool-registry-native.allow`（原生机制），不要恢复插件侧按预设名硬编码的 deny-list。
@@ -81,7 +82,7 @@
 
 ## 已退役工具（DCR-12）
 
-`merge_stage` 与 `maintenance_probe` 不再注册为模型工具。合并作者改由 live-session Job+Proposal 承接（当前未挂接时返回 `NEEDS_LIVE_SESSION`）；维护的确定性读能力由 `skill_manage inspect`/Diagnosis 承接，13 项健康信号仍在诊断视图与维护 facts 中提供。历史工具名调用不再作为模型工具存在。
+`merge_stage` 与 `maintenance_probe` 不再注册为模型工具。合并作者改由 live-session `merge.author` Agency 子代理任务 + Proposal 承接（当前未挂接时返回 `NEEDS_LIVE_SESSION`）；维护的确定性读能力由 `skill_manage inspect`/Diagnosis 承接，13 项健康信号仍在诊断视图与维护 facts 中提供。历史工具名调用不再作为模型工具存在。`evolution_job_submit` 是任务子代理内部交付工具，只在任务子代理作用域注册，主 Agent 不暴露；它的参数 schema 与旧任务 output 字段相同（见上表与 features）。
 
 ## 调用示例与错误对照
 

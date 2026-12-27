@@ -1,0 +1,3 @@
+session session-b600f55a-2793-4c49-86ec-76de5d46a0bc
+CMD /evolution skills refresh
+RESULT 200 319ms {"type":"server-response","rpcId":"r1","result":{"ok":true,"value":{"commandId":"cmd-6118aef7-1","result":{"kind":"success","text":"已刷新：imported=1 deleted=0 issues=0 rev=18"}}}}

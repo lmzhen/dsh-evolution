@@ -159,7 +159,7 @@ class EvolutionError extends Error {
 - `NOT_IMPLEMENTED`：入口存在但依赖端口/机制未实现（`learn`、`review`、`offload`、`condense`、`propose`、`restore`、keep/整树恢复）。
 - `NOT_SUPPORTED`：旧机制被删除且不做等价实现；`approval.release`/旧 `migrate.state` 当前按 `UNKNOWN_OP`/`BAD_REQUEST` 处理，不再产生 `NOT_SUPPORTED`。
 - `NOT_RESTAGEABLE`：已按 DCR-12 移除；当前 `approval.restage` 对 stale history.undo/restore 与 stale skill 写计划真实重新提案（其他计划 `PLAN_NOT_APPLICABLE`）。
-- `SESSION_REQUIRED`：命令需要会话上下文（`/graph edit|delete`、`merge approve/reject/pair`）；`NO_LIVE_SESSION`：模型/子代理任务缺 live parent（typed 结果里也以 `NEEDS_LIVE_SESSION` 文本/服务码出现，路由层未知服务码归 `VALIDATION_FAILED`）。
+- `SESSION_REQUIRED`：命令需要会话上下文（`/graph edit|delete`、`merge approve/reject/pair`）；`NO_LIVE_SESSION`：模型/子代理任务缺 live parent（typed 结果里也以 `NEEDS_LIVE_SESSION` 文本/服务码出现，路由层未知服务码归 `VALIDATION_FAILED`）。0.4 的深度复核/整理提名/合并作者任务在缺少 live 子代理或提交工具注入失败时返回 `JOB_UNAVAILABLE`/`JOB_FAILED` 的现有错误形状，输出对象校验失败仍是 `JOB_OUTPUT_INVALID`。
 - `SERVICE_UNAVAILABLE`：行/服务未挂载或已关闭（如 `/evolution replay` 关闭、`/graph` 关闭、snapshot 缺失）。
 - `UNKNOWN_GROUP`：`/evolution params --group` 或 `params.view` 传了不存在的分组；`params.groups` 给出合法列表。
 - `UNKNOWN_OP`：路由收到未声明的 op；`BAD_REQUEST` 覆盖形状/参数/枚举/互斥（`field`、`reason`）。

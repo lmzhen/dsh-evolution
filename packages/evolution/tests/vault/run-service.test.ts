@@ -6,7 +6,7 @@ import test from 'node:test'
 import { createNodeVaultIo } from '../../src/platform/node-io.ts'
 import { openVault } from '../../src/vault/vault.ts'
 import { VaultRunService } from '../../src/vault/run-service.ts'
-import { VaultRunStore } from '../../src/vault/run-store.ts'
+import { VaultRunLedger } from '../../src/vault/run-ledger.ts'
 import { freshVault, human } from './helpers.ts'
 
 test('VaultRunService single-flight, timeout takeover and lifecycle events', async () => {
@@ -53,7 +53,7 @@ test('VaultRunService single-flight, timeout takeover and lifecycle events', asy
     const interrupted = vault.listEvents({ kinds: ['run.finished'] }).filter((event) => event.payload.status === 'interrupted')
     assert.equal(interrupted.length, 1)
     assert.equal(interrupted[0]?.payload.runId, other.runId)
-    assert.deepEqual(new VaultRunStore(vault).list(), [])
+    assert.deepEqual(new VaultRunLedger(vault).list(), [])
   } finally {
     vault.close()
   }

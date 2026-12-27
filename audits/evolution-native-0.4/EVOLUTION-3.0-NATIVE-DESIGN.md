@@ -327,3 +327,10 @@ interface TaskDefinition<I, O> {
 
 - **v7**（2026-12-28）：按“只留重点结论/思路、依最新要求从头设计、防止旧设计过拟合”重写：冻结产品契约；以第一性推导 Agency Runtime（TaskGateway/TaskDefinition/TaskCoordinator/RunLedger/TaskExecutor/OutcomeInjector）替代旧 Job/Port 设计；保留真实子代理+子作用域提交工具；其余非强制引擎冻结；明确功能侧变动仅 3 个任务交付协议；未写实现代码、待独立复核。
 - 历史：v1–v6 存档 `.v1.md`–`.v6.md`；Round 1/2/3 评审记录；v6 为上一版最小迁移方案，v7 在其经验基础上重新设计主体而非沿用旧结构。
+
+## 11. 实现回填（2026-12-28，0.80.0 候选；未发布）
+
+- 已按本稿落地 `agency/` 执行子系统并由真实 0.4 宿主验证三任务冒烟；实现证据见 `audits/0.80.0/IMPLEMENTATION-EVIDENCE.md`。
+- **诚实修正**：`TaskCoordinator` 的生命周期算法（状态机/租约/激活窗口/终态不重写/恢复/active-child）在实现上是对旧 `JobManager` 的**行为保持等价搬迁**，并补了两处旧缺陷修复（非 EvolutionError 的带 code 平台异常归一化为 `JOB_UNAVAILABLE`；store.update 单点失败时本地 waiter 落定而非悬挂）；`VaultRunLedger` 亦为旧 `VaultRunStore` 逻辑的新文件/新类名等价迁移。本稿不是“算法从零重写”；新的是模块归属/类型/边界/依赖方向（不再依赖旧 jobs/port 抽象），旧 `src/jobs/` 9 文件与旧测试全部删除。原“旧设计骨架不保留”的表述应理解为旧模块/旧接口不保留，生命周期行为契约按产品要求原样保持。
+- 实现偏差：新增 `agency/row-bridge.ts` 与 `agency/vault-home.ts` 以满足分层；任务 prompt 增加取证指引（用平台 `skill` 工具、不要用 `skill_manage`/shell 探索），因真实模型在未指引时调用 `pwsh` 造成宿主卡住（根因未定位，旧 0.79 同样继承工具）；`evolution_job_submit` 声明 `host:'independent'`；`FAMILY_VERSION` 从历史漂移 `0.78.0` 修为 `0.80.0`；重新生成的 bundle patch 带上了配置 schema 既有的 `modelWhitelistMode:false` 默认（默认值未改，只是生成物与 schema 对齐）。
+- 发布前未关闭项：任务子代理 shell 卡死的产品决策（收窄工具或书面接受；prompt 仅是缓解）、旧功能 0.4 全链路前置门、真实模型预注册 A/B、整套降级回退、独立发布复核、G09–G12/registry fresh；0.80.0 **未发布**。

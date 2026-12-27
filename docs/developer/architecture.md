@@ -1,6 +1,6 @@
 # 架构
 
-Evolution 2.0（**0.78.0 已发布**（2026-12-25，原生适配 DSH 0.3.0-rc.5，npm `next`）；npm `latest` 为 0.77.0（rc.4）；发布结果见 [release-runbook.md](release-runbook.md) 0.78.0 节）以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
+Evolution 2.0 当前工作树是 **0.80.0 候选**（平台线 DSH `0.4.0-rc.1`，尚未发布；npm `next` 仍为 0.79.0 / DSH `0.3.0-rc.5`，`latest` 为 0.77.0 / rc.4），以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
 
 ## 三个包与目录
 
@@ -13,7 +13,7 @@ packages/
       vault/          唯一权威状态：SQLite state.db + content-addressed objects + commits/events/proposals/runs/read_evidence/requests/meta
       change/         Intent/ChangeSet 授权与提交原语、VaultHome 兼容承接、提案视图/元数据、migration legacy plan 转换
       diagnosis/      纯规则：merge-scan、quality、skill-measure、共享类型
-      jobs/           Job/Run 模型、manager、active children、平台审批/会话桥、VaultHome 打开端口
+      agency/         Agency Runtime：TaskGateway/TaskDefinition、Coordinator、RunStore 契约、真实子代理执行器、子作用域 outcome 工具注入、任务子进程 fencing、merge 作者消费适配
       domain/         skills/ memory/ review/ merge/ curator/ ops/ policy/（旧业务服务与计划构建器）
       platform/       唯一值导入 @deepseek-ai/*：home-paths、lock、commands、routes、tool-events、tool-evidence、confirm、skill-provider、revision-watcher
       rows/           runtime 行装配 + 10 能力行 + UI 根 index.ts
@@ -40,7 +40,17 @@ packages/
 <DSH_HOME>/memories/       # 记忆物化（默认；DB 权威；memory.root 可配）
 ```
 
-兼容读取由 `change/vault-home.ts` 的 `VaultMemoryHome` 提供：把旧服务 API 投影到 Vault（skill/memory/events/tx/proposal/run/state 读面），旧业务 domain 服务仍通过该 façade 运行。新写入经 `Intent → ChangeSet → authorizer → Vault.commit | pending proposal`；`VaultHome` 负责旧 TxPlan/Proposal 到 E2 ChangeSet 的转换、CAS/证据/保护矩阵、`setAttrs` marker 投影、`runId/undoOf` 元数据与 handler 兼容。
+兼容读取由 `change/vault-home.ts` 的 `VaultMemoryHome` 提供：把旧服务 API 投影到 Vault（skill/memory/events/tx/proposal/run/state 读面），旧业务 domain 服务仍通过该 façade 运行。新写入经 `Intent → ChangeSet → authorizer → Vault.commit | pending proposal`；`VaultHome` 负责旧 TxPlan/Proposal 到 E2 ChangeSet 的转换、CAS/证据/保护矩阵、`setAttrs` marker 投影、`runId/undoOf` 元数据与 handler 兼容。运行记录由 `vault/run-ledger.ts` 的 `VaultRunLedger` 落既有 `runs` 表，读面/恢复语义与 0.79 兼容。
+
+### Agency Runtime（0.80.0 内部执行架构）
+
+`src/agency/` 取代原 `src/jobs/` 执行/生命周期层，只服务深度复核、合并作者、整理提名三个 live-session 模型任务；其它模型引擎（自动复核 aux/inject、merge AuxModel 二审、curator LLM/condense）与全部产品表面保持不变。
+
+- `definitions.ts`：三个 `TaskDefinition`（输入校验、prompt、旧 output schema、完整业务校验、`toProposalDraft`/文本/提案的 sink 契约、固定 120s/并发 1/输入上限）；prompt 追加“用平台 `skill` 工具取证、不要用 `skill_manage`/`memory` 或 shell 探索”的只读任务指引与 `evolution_job_submit` 提交指引。
+- `coordinator.ts`：`TaskCoordinator` 负责 run 状态机、持久 run 记录/租约心跳、120s 超时、并发/busy、父/命令取消、`childSessionId` 与 active-child fencing、孤儿恢复；保留旧错误码（`JOB_UNAVAILABLE`/`JOB_FAILED`/`JOB_TIMEOUT`/`JOB_INTERRUPTED`/`JOB_OUTPUT_INVALID`）与 `run_*` 记录形状；不包含平台/LLM/工具细节。
+- `executor.ts` + `outcome-tool.ts`：`createPlatformTaskExecutor` 用真实 `subagents.startActivation({provider:'spawn'})` 启动子代理（不传已删除的 `outputSchema`）；用 `agentOptions.evolutionJobToken` 内部标记关联本次 run；在 `agent/created`（首个模型装配前）通过 `agent.ctx.inject(['tools'], ...)` 仅向该子代理作用域注册 `evolution_job_submit`。工具执行完整校验（与 Coordinator 双校验）、首合法提交锁定、`exec.concludeTurn()` 收尾；最终 assistant 文本不解析；无提交/非 completed → 任务失败；子代理目录/面板/父预设/persona/系统提示/AGENTS.md/委派段/压缩/继承工具/route/cwd/策略/配额/读证据/usage 均沿用平台。
+- `gateway.ts`/`merge-author.ts`/`row-bridge.ts`：`createAgencyRuntime` 把平台 executor 绑定到 Coordinator；`runTask` 保持 `{ok,runId,result}|{code,params}` 旧返回；merge 作者适配保持 actor/origin 映射、结果投影、proposalId/错误形状；rows 只换接线，输出文本/提案/审批/undo 逻辑不变。
+- `child-fence.ts`/`run-ledger.ts`：`job-child-read-only` 与 active-child 语义、`VaultRunLedger` 持久读面继续覆盖旧契约；`types.ts` 为 Runtime 自有类型（不依赖旧 jobs/port 抽象）。
 
 ### 保护与证据矩阵
 
@@ -70,10 +80,10 @@ packages/
 
 ## 门禁、预算与测试
 
-- G01 预算（DCR-21 用户授权后）：`src.total<=50,000`；`shared<=2,712`（旧 0.70.1 的 1,250 加入 Vault/Change 共用 codec/model/path-rules/contract 等活跃模块后调整）；新增 `vault<=2,600`、`change<=5,000`、`diagnosis<=2,200`、`jobs<=1,000`；`migrate<=2,500`、`kernel<=4,000`、`platform<=4,000`、`rows<=1,500`、`client<=10,000`、文件<=380、单文件<=600、函数<=100 行。当前 `src.total` **44,288**，`tests.lines` **23,398**，`scripts.lines` **7,404/8,000**。
-- G02 结构：层依赖 `shared` 为叶子；`vault` 只 shared/platform/jobs；`change` 只 shared/vault；`jobs` 只 shared/change；`domain` 只 shared/kernel 公共类型/自身/诊断；`platform` 允许 shared/kernel 锁端口与 @deepseek-ai；`migrate` 允许 migrate/shared/kernel/platform/domain/vault；`rows` 允许 rows/kernel/domain/platform/jobs/shared。
-- G03 生成物：`shared/capabilities.ts` → 3×8 locale + 2 patch + `gen-registry.json`；G04 过期登记；G05 平台契约（0.3.0-rc.5 冻结契约 + 12 个源码锚点，live 12 checks）；G06 parity 显式 DCR-21 白名单（259 implemented / 6 equivalent / 95 deleted）；G07 mutation anchors **25**（含真实写路径保护、Vault CAS、迁移 receipt/备份校验锚点）；G08 release artifacts。
-- 全量测试当前 **626 tests**（136 specs；候选 rc5 重跑结果见 `audits/0.78.0/`）；tests.lines 23,398；测试预算基线记录在 43 文档的 Round 1199 根治方案与各轮切片中；基线 0.70.1 为 41,129 / 22,274。
+- G01 预算（0.80.0 适配后代更新）：`src.total<=50,000`；`shared<=2,712`；`vault<=2,600`、`change<=5,000`、`diagnosis<=2,200`、`agency<=1,500`（取代旧 `jobs<=1,000`，包含新 Runtime 与提交工具注入/校验）、`migrate<=2,500`、`kernel<=4,000`、`platform<=4,000`、`rows<=1,500`、`client<=10,000`、文件<=380、单文件<=600、函数<=100 行。0.80.0 候选实测：`src.total=45,895`（`agency=1,237`、`rows=1,498`、`platform=4,000`、`shared=2,709`、`maxFile=598`）；`tests.lines=24,248` / 139 specs / 653 tests；详见 [verification.md](verification.md)。
+- G02 结构：层依赖 `shared` 为叶子；`vault` 只 shared/platform/agency；`change` 只 shared/vault；`agency` 只 agency/shared/change（后者仅为 VaultHome 打开端口）；`domain` 只 shared/kernel 公共类型/自身/诊断；`platform` 允许 shared/kernel 锁端口与 @deepseek-ai；`migrate` 允许 migrate/shared/kernel/platform/domain/vault；`rows` 允许 rows/kernel/domain/platform/agency/shared。
+- G03 生成物：`shared/capabilities.ts` → 3×8 locale + 2 patch + `gen-registry.json`；G04 过期登记（0.80.0：migrator 续期至 0.81.0 的显式债务，零 waiver）；G05 平台契约（0.4.0-rc.1 冻结契约 + 12 个源码锚点，live 12 checks，`startActivation` 仅允许 `agency/executor.ts`/platform）；G06 parity 显式 DCR-21 白名单；G07 mutation anchors；G08 release artifacts。
+- 全量测试当前 **653 tests / 139 specs，653 pass / 0 fail / 0 skip**（0.80.0 候选新增 `agency/` 与 `platform/task-executor` 合同测试；见 [verification.md](verification.md)）；测试预算 `tests.lines<=55,000`、spec<=450。
 
 ## 读路径与客户端
 

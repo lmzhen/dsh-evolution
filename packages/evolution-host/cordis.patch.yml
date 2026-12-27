@@ -33,6 +33,7 @@
         sessionScoped: true
         reviewMode: 'aux'
         reviewEnabled: true
+        modelWhitelistMode: false
         analyzers:
           threat:
             enabled: true

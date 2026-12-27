@@ -21,7 +21,7 @@ import { observeTxWrites } from '../domain/skills/write-shared.ts'
 import { graphemeCount, truncateGraphemes } from '../domain/text-metrics.ts'
 import type { HomeKernel } from '../kernel/home.ts'
 import type { Actor, TxPlan } from '../kernel/plan.ts'
-import type { RunStore } from '../jobs/types.ts'
+import type { RunStore } from '../agency/types.ts'
 import { registerCommands } from '../platform/commands.ts'
 import { runtimeConfig } from '../platform/config-schema.ts'
 import { resolveHomeRoots, type ConfigEditorLike, type ProfileContextLike } from '../platform/home-paths.ts'
@@ -32,7 +32,7 @@ import { readWhitelist } from '../domain/model-whitelist/snapshot.ts'
 import { evaluateToolGate } from '../domain/model-whitelist/policy.ts'
 import { currentReviewModel } from '../domain/review/context.ts'
 import { readLastUsed, readRequestHeader } from '../domain/review/tool-context.ts'
-import { openVaultMemoryHome } from '../jobs/vault-home.ts'
+import { openVaultMemoryHome } from '../agency/vault-home.ts'
 import { createWhitelistReader, domainHost, liveConfigPort, unavailableConfirmPort, type RowContext, type RuntimeHost } from './row-kit.ts'
 
 export const name = 'evolution-runtime'
@@ -67,12 +67,12 @@ export async function apply(ctx: RowContext): Promise<void> {
   try {
     const now = () => Date.now()
     const history = new HistoryService(home)
-    const vaultHome = home as unknown as { createJobRunStore?: () => RunStore }
-    if (typeof vaultHome.createJobRunStore !== 'function') throw new Error('runtime home is missing the Job run store')
-    const jobStore = vaultHome.createJobRunStore()
+    const vaultHome = home as unknown as { createRunLedger?: () => RunStore }
+    if (typeof vaultHome.createRunLedger !== 'function') throw new Error('runtime home is missing the task run ledger')
+    const runStore = vaultHome.createRunLedger()
     const host: RuntimeHostWithServices = {
       home, paths: roots.paths, config, diagnostics, confirm: unavailableConfirmPort, now, history,
-      jobStore,
+      runStore,
       services: { get: (serviceName) => ctx.get(serviceName) },
     }
     try {

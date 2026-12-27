@@ -63,7 +63,7 @@ import {
 export interface MergeAuthorPort {
   author(input: MergeAuthorRequest): Promise<MergeAuthorOutcome>
   available?(): boolean
-  /** The author port owns the run record (G8 JobManager); do not also create a legacy lease. */
+  /** The author port owns the run record (Agency Runtime task); do not also create a legacy lease. */
   readonly ownedRun?: boolean
 }
 
@@ -76,7 +76,7 @@ export interface MergeAuthorRequest {
   pair: { a: string; b: string }
   mode: 'merge-into-existing' | 'create-umbrella'
   actor: Actor
-  /** Live session id for the G8 Job path (optional for old author ports/tests). */
+  /** Live session id for the Agency task path (optional for old author ports/tests). */
   childId?: string
 }
 
@@ -403,8 +403,8 @@ export class MergeService implements MergeCommandContext {
   }
 
   /**
-   * Stage a Job-authored merge candidate as a pending Proposal. Used by the G8 JobProposalPort;
-   * the JobManager owns the live-session run and records the returned proposalId.
+   * Stage a task-authored merge candidate as a pending Proposal. Used by the optional TaskProposalPort;
+   * the Agency task coordinator owns the live-session run and records the returned proposalId.
    */
   async stageMergeJobDraft(draft: { readonly candidate: unknown; readonly runId?: string }, actor: Actor, origin: WriteOrigin): Promise<{ proposalId: string }> {
     const c = draft.candidate as { target?: unknown; content?: unknown; sources?: unknown; supportFiles?: unknown } | null

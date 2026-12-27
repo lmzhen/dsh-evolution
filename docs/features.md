@@ -1,15 +1,15 @@
 # 功能指南
 
-dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。1.0 当前发布 0.79.0（2026-12-26；原生适配 DSH 0.3.0-rc.5，npm `next` 发布通道；DSH 0.3.0-rc.4 的正式发布线为 0.77.0 / npm `latest`）；本文以当前源码树为准，两类状态要分开看：
+dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。当前源码树是 **0.80.0 候选**（原生适配 DSH `0.4.0-rc.1`；尚未发布；npm `next` 当前仍为 0.79.0 / DSH `0.3.0-rc.5`，`latest` 为 0.77.0）；本文以当前源码树为准，两类状态要分开看：
 
 - **运行时可用的路径**：由 row 装配并由命令/工具/路由/查询直接触发的行为。本文标为“可用”。
 - **受端口/配置约束或未接的边界**：缺少宿主事件、模型、子代理或会话端口时返回明确的 typed 错误或空结果，不会伪造成功。汇总见[能力边界与明确结果](#能力边界与明确结果)。
 
 写操作都经过同一条 `TxPlan → apply` 写链；需要人审或延迟决策的写入落 `proposal` 表，等待 `/evolution approve` 或工作台。审批默认关闭，所以下文“默认直接写”指 `evolution-approval.enabled=false`。
 
-### 预设与工具过滤（0.3.0-rc.5 原生语义）
+### 预设与工具过滤（DSH 0.4.0-rc.1 原生语义）
 
-插件不再自己维护“哪些预设要隐藏家族工具”的名单：工具可见性由 DSH 预设的原生 root 决定。0.3.0-rc.5 的 `chat` 预设用 `tool-registry-native` 的 `allow: [web_search, web_fetch]` 原生过滤掉家族工具；`standard` / `ptc` / `cordis` 仍可见，`minimal` 按平台默认可见。`skills.usage.sessionScoped` 与 `review.sessionScoped` 使用同一个公开 `tools.get(name, agent)` 探针，探测不通过就跳过 usage 计数与自动复核（分别记 `usage.scoped-probe-miss` / `review.scoped-probe-miss`）；手动命令与工作台不受影响。细节见 [tools.md](tools.md#预设工具可见性与原生过滤dsh-030-rc5)。
+插件不再自己维护“哪些预设要隐藏家族工具”的名单：工具可见性由 DSH 预设的原生 root 决定。`0.4.0-rc.1` 的 `chat` 预设用 `tool-registry-native` 的 `allow: [web_search, web_fetch]` 原生过滤掉家族工具；`standard` / `ptc` / `cordis` 仍可见，`minimal` 按平台默认可见。`skills.usage.sessionScoped` 与 `review.sessionScoped` 使用同一个公开 `tools.get(name, agent)` 探针，探测不通过就跳过 usage 计数与自动复核（分别记 `usage.scoped-probe-miss` / `review.scoped-probe-miss`）；手动命令与工作台不受影响。细节见 [tools.md](tools.md#预设工具可见性与原生过滤)。
 
 ### 能力状态总表
 
@@ -20,15 +20,25 @@ dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，
 | 搜索 | `skill_search`、`/evolution skills refresh` | discovery 域卡片/裁剪投影/`skill-domain` 已按 DCR-12 退役（skill-search.mode/domain-map 无运行时消费者） |
 | 健康 | `/evolution skills health`、`skillHealth.rows`、`review.view` findings/quality | 独立 `skill-health` 行（出厂禁用） |
 | 维护 | `/evolution maintain`、`status/report/handoff/cancel`、handoff 在 run 结束时经 systemPrompt section 一次性注入（24h TTL，读取即清除） | 旧内核 GC/备份/重建接口已删除；E2 Vault retention/backup 待切 runtime；无自动 GC |
-| 复核/反馈 | `skill_manage feedback`、`review.view` 分析器、`/evolution replay`、自动 turnEnd→inject/aux 投递、`/evolution review|learn` 注入、`/evolution review --deep --skills` live-session Job | 深度复核通过 subagent Job；aux 工具执行仍限于三工具 allowlist |
-| 合并 | 确定性 `merge scan/candidates` 读模型、`merge undo`（已有合并事务）、`merge pair --target --mode` 经 live-session `merge.author` Job（平台 subagent）+ AuxModel 二次复核生成待批 Proposal | 无平台 subagent 时 `NEEDS_LIVE_SESSION`；不创建旧 merge run lease |
-| 整理 | `/evolution curator run|pause|resume|status|report|scope|restore|consolidate|nominate <skills...>`、`curator.*` ops、`mutations`、60s 自动 tick、平台 llm 提名、live-session `curator.nominate` Job | 平台 llm 端口不可用时 typed unavailable |
+| 复核/反馈 | `skill_manage feedback`、`review.view` 分析器、`/evolution replay`、自动 turnEnd→inject/aux 投递、`/evolution review|learn` 注入、`/evolution review --deep --skills` Agency 子代理任务 | 深度复核通过真实子代理任务（结果经 `evolution_job_submit` 提交）；aux 工具执行仍限于三工具 allowlist |
+| 合并 | 确定性 `merge scan/candidates` 读模型、`merge undo`（已有合并事务）、`merge pair --target --mode` 经 `merge.author` Agency 子代理任务 + AuxModel 二次复核生成待批 Proposal | 无平台 subagent 时 `NEEDS_LIVE_SESSION`；不创建旧 merge run lease |
+| 整理 | `/evolution curator run|pause|resume|status|report|scope|restore|consolidate|nominate <skills...>`、`curator.*` ops、`mutations`、60s 自动 tick、平台 llm 提名、`curator.nominate` Agency 子代理任务 | 平台 llm 端口不可用时 typed unavailable |
 | 审批 | `evolution-approval.enabled`、`pending/approve/reject`、`pending/view/preview`、工作台待批、restage 重暂存 | `release` 已按 DCR-12 退役；旧 lease 已删 |
 | 学习图 | `/graph`、`detail`、`edit`、`delete` | 图数据无持久化（每次读 DB） |
 | 诊断 | `/evolution doctor`、`params`、`diagnostics.view` | `lock`/`host` 事实为 `unknown` |
 | 工作台/设置 | 工作台 10 页、技能库正文/历史 Markdown 预览、版本差异“改动预览 | 两版正文 | 原文”、设置页 7 张 configForms 行卡、8 语 | 审批预览/合并正文仍纯文本；工作台仅 Web 端真机验收（桌面端未验收）；部分运行面依赖外部模型/子会话/搜索 provider，缺失时返回 typed 错误或空结果 |
 
-Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` 时，其 `skill_manage`/`memory` 工具写调用返回 `[PROTECTED] {reason:"job-child-read-only"}`（E2 授权层同义 `JOB_READ_ONLY`）；读工具仍可读取技能/记忆。
+任务子会话写保护：运行中的 Agency 任务绑定 `childSessionId` 时，其 `skill_manage`/`memory` 工具写调用返回 `[PROTECTED] {reason:"job-child-read-only"}`（E2 授权层同义 `JOB_READ_ONLY`）；平台 `skill`/文件读工具仍可读取技能与技能资源。
+
+### Agency 任务交付（0.80.0，DSH 0.4）
+
+DSH `0.4.0-rc.1` 删除了子代理结构化输出协议（`outputSchema` / `result.structured`）。深度复核、合并作者、整理提名三个任务仍运行在**真实 spawn 子代理**中（保留子代理面板/目录、父预设、persona、系统提示、AGENTS.md、委派段、压缩、继承工具、route/cwd/策略、配额与读证据），但结果交付改为：
+
+- 运行时在 `agent/created` 时给该任务子代理的作用域注入一个 `evolution_job_submit` 工具（父/主 Agent/其它子代理不可见）；子代理用平台的 `skill` 工具读取被点名的技能及其资源，完成后调用一次提交工具，参数为与旧 output 完全相同的对象（`{summary,findings}` / `{target,content,sources,supportFiles?}` / `{summary,nominations}`）。
+- 提交工具内执行完整的旧业务校验（范围、目标/来源匹配、support 路径、非空、256KiB 结果上限）；校验失败作为工具错误返回，模型可修正后再提交；首个合法提交被锁定；成功后调用平台 `exec.concludeTurn()` 收尾。最终 assistant 文本只是摘要，不解析、不用于结果。
+- 成功条件仍是原生子代理 `stopReason=completed` 且存在合法提交；无提交或未完成 → `JOB_FAILED`（与旧 Job 失败路径一致）；对象交回后下游校验失败 → `JOB_OUTPUT_INVALID`；120s 超时、并发 1、busy、取消、active-child 与 `childSessionId` 绑定保持不变。合并提案/AuxModel 二次复核/审批/undo、复核/整理文本拼装与 run 记录字段不变。
+- 任务提示要求子代理用 `skill` 工具取证，并明确不要在任务中调用 `skill_manage`/`memory` 或 shell 探索工作区（子代理仍继承父工具面，写工具按旧规则被 `job-child-read-only` 拒绝）。这是内部提示词约束，不新增/删除用户命令、配置或页面；`evolution_job_submit` 不是主 Agent 的模型工具。
+- `docs/tools.md` 只列主 Agent 面向的工具；`evolution_job_submit` 是任务子代理内部交付工具，不在主 Agent 工具目录中。
 
 ### 模型白名单模式（0.79.0）
 
@@ -154,7 +164,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 
 **何时用**：需要汇总技能质量、负反馈、威胁命中、引用/健康/学习图/回放发现时，读 `review.view`、健康结果和反馈聚合；要调整自动复核间隔时改 `review.*` 设置。
 
-**当前接线**：`ReviewService` 的 cadence/completion 计划由 `rows/review.ts` 消费平台 `session/event` 的 `turn/end` 驱动；`reviewMode=inject` 经 live agent 注入旧提示并走 notice inserted/claimed 窗口，`reviewMode=aux` 经 `jobs/review-aux` 的平台模型与工具端口执行受控复核，缺少端口时记录 `aux-review-unavailable` 诊断。`/evolution review` 与 `/evolution learn` 继续走 live-agent 注入；`/evolution review --deep --skills=<id,id>` 启动 `review.deep` live-session Job（要求会话 id，最多 4 个技能），输出经 schema 校验的结构化 findings 与运行记录。已可用的是只读分析与反馈写入：
+**当前接线**：`ReviewService` 的 cadence/completion 计划由 `rows/review.ts` 消费平台 `session/event` 的 `turn/end` 驱动；`reviewMode=inject` 经 live agent 注入旧提示并走 notice inserted/claimed 窗口，`reviewMode=aux` 经 `platform/review-aux` 的平台模型与工具端口执行受控复核，缺少端口时记录 `aux-review-unavailable` 诊断。`/evolution review` 与 `/evolution learn` 继续走 live-agent 注入；`/evolution review --deep --skills=<id,id>` 启动 `review.deep` live-session Agency 子代理任务（要求会话 id，最多 4 个技能），输出经完整校验的 findings 与运行记录。已可用的是只读分析与反馈写入：
 
 - `review.view` 返回 `{feedback, view}`：`feedback` 是按技能聚合的正/负计数、score、warn、lastNote；`view` 含 enabled/mode/settings/state/lastRun/findings/quality/warnings/generatedAt。
 - `review.analyze()`（经 `evolutionReview.analyze`，服务层）汇总 threat、feedback、quality、citations、health、learningGraph、replay、activity 分析器报告；分析器开关来自 `review.analyzers.*.enabled` 与 `review.activity.enabled`（默认全开）。
@@ -177,18 +187,18 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 
 **入口**：`/evolution replay`（见下）、`/evolution skills health`、`/evolution curator status|report`（质量写回）、`review.view`、`curator.view`、`skill_manage feedback`。
 
-**限制**：自动 `review` 的 delivery 已接 live-session 端口：inject 经 `agent.inject`，aux 经 `jobs/review-aux` 的平台 model/tool 端口（受三工具 allowlist 约束）；无 live agent/model 端口时返回/记录 typed 不可用，不伪造投递；旧 notice/wake 配置字段无 runtime 读取。
+**限制**：自动 `review` 的 delivery 已接 live-session 端口：inject 经 `agent.inject`，aux 经 `platform/review-aux` 的平台 model/tool 端口（受三工具 allowlist 约束）；无 live agent/model 端口时返回/记录 typed 不可用，不伪造投递；`reviewNotice`/`reviewWakeInject` 等既有 notice/wake 配置仍由 `ReviewService` 与 `auto-delivery` 读取。
 
 ## 合并
 
 **何时用**：两个技能内容重叠、需要合成一个伞技能或把窄技能并入已有目标时。合并是显式动作，不做后台默认扫描。
 
-**入口**：`/evolution merge <verb>` 转发给 `MergeService`；子命令集合：`scan|candidates|pair|pending|approve|reject|cancel|discard|undo|status|report|doctor|runs|skipped|resume|reconcile`；合并视图走 `merge.view|rows|body|history` 查询与 `merge.decision` 写 op；`merge_stage` 模型工具已按 DCR-12 退役，合并作者改由 live-session Job+Proposal 承接。
+**入口**：`/evolution merge <verb>` 转发给 `MergeService`；子命令集合：`scan|candidates|pair|pending|approve|reject|cancel|discard|undo|status|report|doctor|runs|skipped|resume|reconcile`；合并视图走 `merge.view|rows|body|history` 查询与 `merge.decision` 写 op；`merge_stage` 模型工具已按 DCR-12 退役，合并作者改由 live-session `merge.author` Agency 子代理任务 + Proposal 承接。
 
 | 子命令 | 当前行为 |
 |---|---|
 | `scan` / `candidates` | 确定性预筛；输出候选对、评分、理由、准入/排除计数 |
-| `pair <a> <b>` | 需会话；经 live-session `merge.author` Job + AuxModel 生成待批 Proposal；无平台 subagent 时 `NEEDS_LIVE_SESSION`，不建旧暂存/行 |
+| `pair <a> <b>` | 需会话；经 live-session `merge.author` Agency 子代理任务 + AuxModel 生成待批 Proposal；无平台 subagent 时 `NEEDS_LIVE_SESSION`，不建旧暂存/行 |
 | `approve <rowId>` / `reject <rowId>` | 需会话；对 pending merge Proposal 做 `home.decide` |
 | `cancel [<rowId>]` | 取消指定或全部 pending merge 计划 |
 | `discard <rowId>` | 取消指定待批行（必须给 id） |
@@ -204,7 +214,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 **当前行为（诚实口径）**：
 
 - `merge scan` / `merge candidates`：运行确定性预筛（名称/描述/引用/usage/归档等可解释特征），输出候选对、评分与理由、准入/排除计数。不依赖本地模型目录；旧 `mergeModelsRoot` 与 vendor 引擎已退役（`RETIRED_CONFIG`）。
-- `merge pair <a> <b> --target <name> --mode <merge-into-existing|create-umbrella>`：要求会话上下文；平台 subagent 可用时经 `merge.author` Job 生成合并稿并强制为待批 Proposal；无平台 subagent 返回 `NEEDS_LIVE_SESSION`。`merge_stage` 工具已按 DCR-12 退役，历史工具名不再注册。
+- `merge pair <a> <b> --target <name> --mode <merge-into-existing|create-umbrella>`：要求会话上下文；平台 subagent 可用时经 `merge.author` Agency 子代理任务生成合并稿并强制为待批 Proposal；无平台 subagent 返回 `NEEDS_LIVE_SESSION`。`merge_stage` 工具已按 DCR-12 退役，历史工具名不再注册。
 - `merge approve|reject <rowId>`：需要会话上下文；对 `pending` 的 merge Proposal 做 `home.decide`。`mergeApproval=false`（默认）时正常路径不经待批；没有作者端口时不会产生新的待批行。
 - `merge undo --run <runId|txId>`：按 `tx.undo_of` 撤销整次合并事务（恢复目标与来源、回滚归档），输出 undo tx 与 rev；没有可撤销内容时返回失败原因。
 - `merge cancel [<rowId>]` / `discard <rowId>`：取消（或丢弃）待批 merge 计划；无 id 的 `cancel` 取消全部待批计划。
@@ -232,7 +242,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 
 - 每次归档/consolidate 都经 `VaultMemoryHome` 转换并由 E2 `change/authorizer` 授权（旧 `WritePolicy` 注册处理器已删除）；consolidate 是单事务的多源归档+目标写入（`skill.consolidate`），失败不做半树回滚以外的补偿；`pin`/保护在提交事务内重新校验。
 - `suppressed` 列表与 `curator.state` 存于 `meta`；报告以 `artifact`/`report` 返回；`curator scope` 给出 managed/watched/exempted/protected 等集合。
-- `llmReview=true` 时使用 `platform/curator-model` 挂载的平台 LLM 端口；无 llm 端口时返回 `NEEDS_LIVE_SESSION`，确定性规则照常执行。`curator nominate <skills...>` 另行启动 `curator.nominate` live-session Job（需会话 id，最多 4 个技能），结果经 schema 校验后进入运行记录。
+- `llmReview=true` 时使用 `platform/curator-model` 挂载的平台 LLM 端口；无 llm 端口时返回 `NEEDS_LIVE_SESSION`，确定性规则照常执行。`curator nominate <skills...>` 另行启动 `curator.nominate` live-session Agency 子代理任务（需会话 id，最多 4 个技能），结果经完整校验后进入运行记录。
 - **自动定时器**：`rows/curator.ts` 每 60 秒检查 `curator.enabled`/`curator.autoStart`，满足时调用服务 `run()`；暂停、间隔、minIdle、首次基线与单飞仍由 `CuratorService` 自身的门判定。手动 `/evolution curator run` 继续使用 `ignoreGates:true`。
 
 **已退役的入口**：`/evolution propose`、`/evolution restore`、`/evolution migrate state`、`/evolution release` 已按 DCR-12 从命令表移除；恢复改用逐事务 undo/restore 与 `/evolution skill restore`。
@@ -355,7 +365,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 | “这个技能写错了/过时了” | 让 Agent `patch`/`update`；或 `/evolution skill undo` | 未读就改会 `READ_REQUIRED`；外部改动后 `STALE` |
 | “这个技能我一直在用、别动它” | `skill_manage pin` 或 `/evolution skill pin` | 固定后拒绝删除/后台复核/生命周期；保护名单 `curator.protectedSkillNames` |
 | “这个技能误删了” | `/evolution skill restore <name>` | 仅归档可恢复；先 `skill history`/`skills health` 确认名称 |
-| “这两个技能该合了” | `/evolution merge scan` 看候选；`pair` 经 live-session `merge.author` Job 生成待批 Proposal | 无平台 subagent/会话时返回 `NEEDS_LIVE_SESSION`；候选仍由确定性预筛产生 |
+| “这两个技能该合了” | `/evolution merge scan` 看候选；`pair` 经 live-session `merge.author` Agency 子代理任务生成待批 Proposal | 无平台 subagent/会话时返回 `NEEDS_LIVE_SESSION`；候选仍由确定性预筛产生 |
 | “库该体检了” | `/evolution maintain`、`/evolution skills health`、`/evolution curator run` | 报告不修复；修复走 patch/restructure/curator/merge 的显式计划 |
 | “帮我看看为什么模型变差/技能没用” | `skill_manage feedback`、`review.view`、健康 `quality_low` | 反馈只记负向；score 阈值 `< -0.25`；自动复核按 `review.reviewMode=inject|aux` 投递 |
 | “查一下这个参数现在是多少” | `/evolution params [--group g] [--json]` | 只读；`source=row/default/unregistered`；`applies` 判断能否在线改 |
@@ -367,23 +377,22 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 
 | 入口/能力 | 当前结果 | 缺什么 |
 |---|---|---|
-| `/evolution learn`、`/evolution review [target]` | 已接 live-agent `inject` 投递旧提示；无会话返回 `SESSION_REQUIRED`；`review --deep --skills` 启动 `review.deep` Job | 深度复核输出等待 Job 完成；不持久化旧 run lease |
+| `/evolution learn`、`/evolution review [target]` | 已接 live-agent `inject` 投递旧提示；无会话返回 `SESSION_REQUIRED`；`review --deep --skills` 启动 `review.deep` Agency 子代理任务 | 深度复核输出等待任务完成；不持久化旧 run lease |
 | `/evolution offload` / `/evolution condense` | offload 已接确定性 restructure（下放小节到 references）；condense 已接平台 llm 生成压缩稿（--dry-run 不写）| 治理子代理执行与取消、condense 模型路由配置 |
 | `/evolution propose`、`/evolution restore` | 命令已按 DCR-12 退役（不再声明；调用返回 BAD_REQUEST/unknown-subcommand） | 已被逐事务 undo/restore 取代，不恢复旧机制 |
 | `/evolution migrate state` | 命令已按 DCR-12 退役（不再声明）；使用独立 `evolve-migrate` CLI | 已由独立 CLI 取代 |
 | `/evolution release`、`approval.restage` | `/evolution release`/`approval.release` 已按 DCR-12 退役；`approval.restage` 已重做为可执行 op（stale skill 写与 history.undo/restore 计划重新提案；旧 lease 状态机已删除） | 其他 plan kind 返回 `PLAN_NOT_APPLICABLE` |
 | 自动复盘（turnEnd 投递、inject 写入父会话、reviewWakeInject/notice） | inject 模式已接 turnEnd→agent.inject 与 notice/ack；aux 模式已接平台 llm（agent.model 选择）与回合消息快照，按 review_done 上报 JSON；无 llm/模型端口时仍 `NEEDS_LIVE_SESSION` | review aux 父工具目录已接平台 tools.getAll/execute（按 memory/skill_manage/skill_search 过滤；review_wait/done 由执行器内置） |
-| curator 自动定时器与 LLM 提名 | 60s 自动 tick（受 enabled/autoStart/间隔/暂停门控）；确定性运行的 LLM 提名经 platform/curator-model 接平台 llm，无端口时 `NEEDS_LIVE_SESSION`；`curator nominate` 另走 `curator.nominate` live-session Job | 平台 llm provider/model 路由配置 |
-| merge 作者 | `merge pair --target <name> --mode ...` 在平台 subagent 可用时经 live-session `merge.author` Job 生成候选并暂存待批 Proposal；AuxModel 二次复核 | 无平台 subagent 或会话时 `NEEDS_LIVE_SESSION`；无同步 llm 回退作者 |
+| curator 自动定时器与 LLM 提名 | 60s 自动 tick（受 enabled/autoStart/间隔/暂停门控）；确定性运行的 LLM 提名经 platform/curator-model 接平台 llm，无端口时 `NEEDS_LIVE_SESSION`；`curator nominate` 另走 `curator.nominate` live-session Agency 子代理任务 | 平台 llm provider/model 路由配置 |
+| merge 作者 | `merge pair --target <name> --mode ...` 在平台 subagent 可用时经 live-session `merge.author` Agency 子代理任务生成候选并暂存待批 Proposal；AuxModel 二次复核 | 无平台 subagent 或会话时 `NEEDS_LIVE_SESSION`；无同步 llm 回退作者 |
 | `maintenance_probe` / handoff | `maintenance_probe` 已退役（读能力由 `skill_manage inspect`/Diagnosis 承接）；handoff 在 run 结束时经 systemPrompt section 注入 | 旧内核 GC/备份/重建接口已删除；E2 Vault retention/backup 待切 runtime；无自动 GC |
 | `/skill-domain generate` | 已按 DCR-12 退役，不再注册 | — |
 | 记忆自动注入（systemPrompt） | 已注册 evolution-memory systemPrompt section（order 700）并写 memory.inject evidence | preset 隔离细化 |
 | 技能搜索发现域卡片/目录裁剪 | 搜索基础可用；域裁剪与卡片投影未启用 | 域生成与 projection 接线 |
-| 工作台/设置页真实渲染 | DSH 0.3.0-rc.5：0.78.0 在 registry fresh + clean Vault 的隔离 rc.5 宿主完成改动预览/技能详情 29/29 Chrome 验收（`audits/0.78.0/`）；0.72.2–0.77.0 的设置页/configForms/locale 验收在 rc.4 | 0.78.0 未重跑 rc.5 的设置页/configForms、真实模型、PTC、桌面端；暗色、16px 字号与 8 语母语审校未在 0.78.0 专门截图 |
+| 工作台/设置页真实渲染 | DSH 0.3.0-rc.5：0.78.0 在 registry fresh + clean Vault 的隔离 rc.5 宿主完成改动预览/技能详情 29/29 Chrome 验收（`audits/0.78.0/`）；0.72.2–0.77.0 的设置页/configForms/locale 验收在 rc.4；0.80.0 在隔离 0.4.0-rc.1 宿主完成 API/命令/真实模型三任务冒烟（`audits/0.80.0/`） | 0.80.0 的 10 页 UI 全量点击、PTC 路径、桌面端与暗色/多语未在本轮重跑；旧 0.78.0 未重跑项仍如实保留 |
 
 其余已确认的边界：host 无 UI/模型写工具；`skill-health` 行出厂禁用；`history.stats` 的旧 usage/feedback 全量聚合未含（旧路由映射到 `overview`，见 [commands.md](commands.md#旧路由映射)）。
 
 ## 错误速查
 
 所有命令错误渲染为 `[CODE] {json params}`；路由错误为 `{ok:false,error:{code,params}}`；工具失败抛 typed 错误对象并带 `code`。完整分组、旧码映射与 Stale/Confirm 语义见 [errors.md](errors.md)。
-

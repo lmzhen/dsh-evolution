@@ -1,0 +1,3 @@
+session session-c38d31c8-0d77-4fd4-a4ee-87e9f590a8de
+CMD /evolution merge scan
+RESULT 200 124ms {"type":"server-response","rpcId":"r1","result":{"ok":true,"value":{"commandId":"cmd-f87088e8-1","result":{"kind":"success","text":"merge scan：确定性预筛候选 0 对（评估 1 对 / 2 技能）；准入 0 对，排除 0 对。\n未发现候选合并对。\n作者阶段：live-parent 子代理可用；请在会话中触发 authoring 生成合并计划（TxPlan）。"}}}}

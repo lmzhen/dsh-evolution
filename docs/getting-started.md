@@ -4,8 +4,8 @@
 
 | 项 | 要求 |
 |---|---|
-| DSH 平台 | `0.3.0-rc.5`（`engines.dsh` 固定为 rc.5；平台契约门禁按 rc.5 校验） |
-| Node | 清单声明 `^24.22.3 \|\| >=26.13.1`（与 DSH 0.3.0-rc.5 的 engines 对齐）；测试在 Node 24.22.3 与 26.13.1 上运行，二者均在范围内；真机仍按 G5 验证 |
+| DSH 平台 | `0.4.0-rc.1`（`engines.dsh` 固定为 `0.4.0-rc.1`；平台契约门禁按 0.4 线校验） |
+| Node | 清单声明 `^24.22.3 \|\| >=26.13.1`（与 DSH 0.4.0-rc.1 的 engines 对齐）；测试在 Node 24.22.3 与 26.13.1 上运行，二者均在范围内；真机仍按 G5 验证 |
 | 存储 | 宿主提供 `node:sqlite`（`DatabaseSync`）；1.0 不提供第二套存储回退 |
 
 一个 profile 只能选一种安装形态：
@@ -21,17 +21,17 @@
 
 ### 2.1 当前可验证的方式：本地 tarball
 
-npm `latest` 当前仍是 `@lmzhen/dsh-evolution-all` / `-host` 的 **0.77.0**（DSH `0.3.0-rc.4` 用户请固定 `0.77.0`）；本工作树的 **0.79.0** 已发布到 npm `next`，适配 DSH `0.3.0-rc.5`：rc5 用户安装 `@lmzhen/dsh-evolution-all@0.78.0`（或 `@next`）。以下是当前工作树从源码本地构建与安装的流程：
+npm `latest` 当前仍是 `0.77.0`（DSH `0.3.0-rc.4`）；npm `next` 仍是已发布的 **0.79.0**（DSH `0.3.0-rc.5`）。本工作树是 **0.80.0 候选**，适配 DSH `0.4.0-rc.1`，**尚未发布**；0.3.0-rc.5 用户应继续用 0.79.0，不要安装 0.80.0 候选。以下是当前工作树从源码本地构建与安装的流程：
 
 ```powershell
-# 1) 准备干净 rc.5 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）
+# 1) 准备干净 0.4.0-rc.1 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）
 node packages/scripts/ci-overlay.mjs --upstream <upstream-checkout>
 # 2) 在 overlay 根安装依赖（yaml、minisearch、平台 cohort）
 pnpm install
 # 3) 构建三包：gen → tsc -b → tsdown → 客户端 bundle
 node <overlay>/packages/evolution/scripts/build-lib.mjs --root <overlay>
 # 4) 生成三份 tarball（审计 payload/exports/行数/scope）
-node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.79.0 --root <overlay>
+node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.80.0 --root <overlay>
 ```
 
 `prepare-release` 在 `packages/evolution/dist/` 下产出 `evolution`、`evolution-all`、`evolution-host` 三份 `.tgz` 与 `manifest.json`、`publish-order.json`，同时把包名、依赖、patch 行名、`engines.dsh` 改写成发布形态。
@@ -41,16 +41,16 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 ```powershell
 # 隔离环境；不要指向真实 home
 $env:DSH_HOME = "<fresh-home>"
-dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-0.79.0.tgz
-dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.79.0.tgz
+dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-0.80.0.tgz
+dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.80.0.tgz
 dsh plugin --profile <profile> --dump-config
 ```
 
-本地候选与发布后实测：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）；0.79.0 在 0.78.0 基础上新增模型白名单模式，已用 rc5 tag 源码重建（tag 前 lab 干净安装用本地 tarball + 本地 registry 代理，无豁免；installed runtime 与最终 tarball 字节一致），发布后 **registry fresh** 全新 home 从公共 npm 安装 all@0.78.0 / host@0.78.0 exit 0、平台依赖 `dsh-atomic-write`/`dsh-error` 0.3.0-rc.5、`--dump-config` 1452/1435 行与 rc.4 fresh 逐行一致（12/8 行）；空 Vault 首开技能库显示空态无读取错误；clean Vault（不复制 `-shm`/`-wal`）改动预览/技能详情 29/29 Chrome 验收通过、0 console error、longtask max 77ms；host 形态启动 HTTP 200。证据见 `audits/0.78.0/` 与 [developer/release-runbook.md](developer/release-runbook.md) 0.78.0 节。
+本地候选实测（0.80.0，未发布）：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。all tarball 与 runtime tarball 都在全新 0.4.0-rc.1 profile 中由 `file:` 安装；因为 0.80.0 未上 npm，all 内对 `@lmzhen/dsh-evolution@0.80.0` 的依赖需要在 profile `pnpm-workspace.yaml` 用 `overrides` 指向本地 runtime tarball。0.80.0 仅做平台线/内部执行架构兼容：真实 0.4 宿主中 doctor/params/review/curator/merge 查询与命令正常；真实模型完成深度复核、整理提名、合并作者三任务（结果经子代理作用域 `evolution_job_submit` 提交，合并生成待批 Proposal）。证据见 `audits/0.80.0/`。
 
 ### 2.2 发布之后
 
-npm `latest` 当前仍是 **0.77.0**（DSH `0.3.0-rc.4` 用户固定 `0.77.0`）；**0.79.0（DSH `0.3.0-rc.5`，新增模型白名单模式）已发布到 npm `next`**（2026-12-26；GitHub Actions run 51827905048，三包 `next=0.79.0`，registry fresh 验收见 `audits/0.79.0/RELEASE-EVIDENCE.md`）：rc5 用户在目标 profile 安装 `@lmzhen/dsh-evolution-all@0.78.0` 或 `@lmzhen/dsh-evolution-host@0.78.0`（或 `@next`），重启宿主；不要把 rc5 的 `@latest` 安装当作 0.78.0（latest 仍是 rc.4 线）。0.78.0 已在全新 registry home 完成 all/host 无豁免安装（12/8 行）、空 Vault 首开技能库、clean Vault 29/29 真机验收与 host 启动验证；详见 release-runbook 0.78.0 节与 `audits/0.78.0/RELEASE-EVIDENCE.md`。
+npm `latest` 当前仍是 **0.77.0**（DSH `0.3.0-rc.4`）；**npm `next` 当前是已发布的 0.79.0（DSH `0.3.0-rc.5`）**，0.3.0-rc.5 用户在目标 profile 安装 `@lmzhen/dsh-evolution-all@0.79.0` 或 `@lmzhen/dsh-evolution-host@0.79.0`（或 `@next`）。**0.80.0（DSH `0.4.0-rc.1`）目前只是本工作树候选，尚未发布到 npm**；发布前不要把 0.80.0 当作 registry 可用版本。
 
 ### 2.3 从旧 1.0 home 迁移到 E2 Vault
 

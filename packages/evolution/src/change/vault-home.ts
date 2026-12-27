@@ -15,7 +15,7 @@ import { buildMemoryProposalMeta, buildProposalMeta, memoryProposalMetaOf, propo
 import { applyLegacyState, type LegacyStatePlan, type LegacyStateReceipt } from './vault-state.ts'
 import { LegacyVaultRun } from './vault-run.ts'
 import { fromE2Actor, proposalPlanView, proposalViewFor } from './vault-proposal-view.ts'
-import { VaultRunStore } from '../vault/run-store.ts'
+import { VaultRunLedger } from '../vault/run-ledger.ts'
 import type { Vault } from '../vault/vault.ts'
 
 export interface LegacyActor { readonly type: string; readonly id?: string }
@@ -163,7 +163,7 @@ export class VaultMemoryHome {
   #requireOpen(): void { if (this.#closed) throw new LegacyError('HOME_CLOSED', {}) }
   revision(): number { this.#requireOpen(); return this.#vault.db.revision() }
   contentRevision(): number { this.#requireOpen(); return this.#vault.headSeq() }
-  createJobRunStore(): VaultRunStore { this.#requireOpen(); return new VaultRunStore(this.#vault) }
+  createRunLedger(): VaultRunLedger { this.#requireOpen(); return new VaultRunLedger(this.#vault) }
   async close(): Promise<void> { if (this.#closed) return; this.#closed = true; this.#vault.close() }
 
   subscribe(listener: (event: { rev: number; txId: string; class: 'A' | 'B'; kind: string }) => void): () => void {

@@ -141,7 +141,7 @@ export function renderAuthoringPrompt(inputs: Omit<MergeAuthoringInputs, 'prompt
     '',
     '## Rules',
     '',
-    `- Return the merged SKILL.md as the Job output field \`content\`; put every support file in \`supportFiles\` as {path, content} using skill-relative paths (references/..., templates/..., scripts/..., assets/...). Do not call a model tool.`,
+    `- Submit the merged SKILL.md as the \`content\` field of the \`evolution_job_submit\` tool result; put every support file in \`supportFiles\` as {path, content} using skill-relative paths (references/..., templates/..., scripts/..., assets/...). Use the submit tool for the result; do not write files directly.`,
     '- The read-only sections above are snapshots; do not modify them.',
     '- The merged SKILL.md must start with valid frontmatter whose `name` is exactly `' + target.name + '` and a non-empty description, followed by a non-empty body.',
     '- Include every support file the merged body cites in `supportFiles` (using the source content), unless an existing target already has that file and keeps it.',
@@ -167,7 +167,7 @@ export function renderAuthoringPrompt(inputs: Omit<MergeAuthoringInputs, 'prompt
   lines.push(
     '## Deliverable',
     '',
-    `Return the merged result in the merge.author Job output schema: \`target\` is "${target.name}", \`sources\` are ["${pair.a}", "${pair.b}"], \`content\` is the full merged SKILL.md, and \`supportFiles\` lists the cited support files as {path, content}. Do not call a model tool; the runtime stages the result as a Proposal.`,
+    `Submit the merged result with the \`evolution_job_submit\` tool: \`target\` is "${target.name}", \`sources\` are ["${pair.a}", "${pair.b}"], \`content\` is the full merged SKILL.md, and \`supportFiles\` lists the cited support files as {path, content}. The runtime stages the submitted result as a Proposal.`,
     '',
   )
   return lines.join('\n')

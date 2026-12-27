@@ -71,13 +71,13 @@ const RULES = [
 const ALLOWED_EDGES = {
   shared: ['shared'],
   kernel: ['kernel', 'shared'],
-  vault: ['vault', 'shared', 'platform', 'jobs'],
+  vault: ['vault', 'shared', 'platform', 'agency'],
   change: ['change', 'shared', 'vault'],
   diagnosis: ['diagnosis', 'shared'],
-  jobs: ['jobs', 'shared', 'change'],
+  agency: ['agency', 'shared', 'change'],
   domain: ['domain', 'shared', 'kernel', 'diagnosis'],
   platform: ['platform', 'shared', 'kernel'],
-  rows: ['rows', 'shared', 'kernel', 'domain', 'platform', 'jobs'],
+  rows: ['rows', 'shared', 'kernel', 'domain', 'platform', 'agency'],
   client: ['client', 'shared'],
   migrate: ['migrate', 'shared', 'kernel', 'platform', 'domain', 'vault'],
   root: ['root', 'shared', 'rows'],
@@ -118,7 +118,7 @@ function classifyRel(rel) {
   const parts = rel.split('/')
   if (parts[0] === 'generated') return 'generated'
   if (parts[0] === 'migrate') return 'migrate'
-  if (['kernel', 'shared', 'vault', 'change', 'diagnosis', 'jobs', 'domain', 'platform', 'rows', 'client'].includes(parts[0])) return parts[0]
+  if (['kernel', 'shared', 'vault', 'change', 'diagnosis', 'agency', 'domain', 'platform', 'rows', 'client'].includes(parts[0])) return parts[0]
   if (parts.length === 1) {
     if (/^(index|runtime)\.tsx?$/.test(parts[0])) return 'root'
     if (/^migrate\.tsx?$/.test(parts[0])) return 'migrate'

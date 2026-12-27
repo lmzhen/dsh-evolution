@@ -1,5 +1,17 @@
 # 发布 Runbook
 
+## 0.80.0 候选（DSH 0.4.0-rc.1，未发布）
+
+**状态：实现/候选验证完成，未发布、未打 tag、未签发布复核。** npm `next` 仍为 0.79.0（DSH 0.3.0-rc.5），`latest` 仍为 0.77.0（DSH 0.3.0-rc.4）；0.80.0 只存在于本轮 lab overlay `D:\dsh\_lab\evolution-1.0\overlay-040\packages\evolution\dist\`。发布前必须经用户明确批准、独立复核与发布期门禁 G09–G12，不能用本文档或历史 receipt 冒充发布证据。
+
+- 范围：平台线 `0.3.0-rc.5` → `0.4.0-rc.1`；三包 `0.80.0`；`src/agency/` 取代旧 `src/jobs/`（真实子代理 + 子作用域 `evolution_job_submit` 提交工具；旧结构化输出协议不再使用）；保留全部用户可感命令/配置/页面/工具动作/审批/白名单/上下文/迁移器；修复 `FAMILY_VERSION` 历史漂移为 `0.80.0`。
+- 变更文档：`audits/evolution-native-0.4/EVOLUTION-3.0-NATIVE-DESIGN.md`（v7）与 `audits/0.80.0/IMPLEMENTATION-EVIDENCE.md`。
+- 候选构建/打包：`overlay-040`；最终 runtime 876,646 B / all 5,512 B / host 4,217 B；`prepare-release` 0 audit violation；`engines.dsh`/平台依赖精确 `0.4.0-rc.1`。sha256 见 `audits/0.80.0/evidence/sha256.txt`。
+- 回归：全量 653/653 tests pass；G01–G08 8/8 PASS（G07 25/25、G08 3/3 tarballs）；`doc-links` PASS；预算 `src.total=45,895/50,000`、`agency=1,237/1,500`（platform/rows/shared/fn 余量极紧）。
+- 真实宿主：隔离 0.4.0-rc.1 Web 宿主（全新 `home-080-real`，all 12 行；`home-080-host` 安装 host 8 行）完成 API/命令/工作台 UI 冒烟；真实模型完成深度复核、整理提名、合并作者（生成待批 Proposal 并成功 approve 应用）。三任务各 1 次成功冒烟，**未做旧/新预注册 A/B**。
+- 必须带入发布说明的边界/观察：①任务子代理继承父工具面；首次 curator nominate 真实模型尝试 `pwsh` 导致隔离宿主卡住（未定位平台/环境根因；旧 0.79 同样继承工具），已加 prompt 指引要求用平台 `skill` 工具取证、不用 `skill_manage`/shell；加指引后三任务通过，但 PTC/chat 预设、模型不守指引、shell 工具加固未验证/未做（独立复核 P1）。②旧功能 0.4 全链路前置门未全跑（aux 自动复核写、审批/TTL、白名单写入、PTC、迁移器、10 页全量交互、host 启动、desktop 未跑）。③回退整套降级（0.3.0-rc.5 + 0.79.0）未实测读 0.80 新 run/子代理会话/Vault；schema 未改，按设计兼容。④G09–G12 未在候选阶段通过；发布前需独立复核、真实模型 A/B/剩余旧功能验证、registry fresh 与发布证据。⑤实现阶段独立复核 P0=0/PASS WITH FIXES，遗留事项见 verification。
+- 升级/回退口径：0.79.0 只配 DSH 0.3.0-rc.5，0.80.0 只配 0.4.0-rc.1；回退=整套降级或恢复升级前备份；不改 Vault schema/配置 key/默认值。未发布前不要向用户给出 `npm install @0.80.0` 的指引；本地候选安装需 profile overrides 指向本地 runtime tarball（见 getting-started）。
+
 ## 0.79.0 正式发布结果
 
 **0.79.0 已发布并完成发布后验收（2026-12-26）**。GitHub Actions run [51827905048](https://github.com/lmzhen/dsh-evolution/actions/runs/51827905048) 整体 `success`：build job `160229690042`（freeze/assets、rc5 upstream、overlay、单元测试、G01–G08）、publish job `160231597497`（`npm-publish` 环境批准，OIDC trusted publishing）。
@@ -121,7 +133,7 @@
 
 ---
 
-以下为 0.72.2/0.72.1/0.72.0/0.71.1 及更早的历史记录与通用 Runbook（通用操作已更新到 0.78.0 / DSH 0.3.0-rc.5；0.78.0 候选状态见文首）。
+以下为 0.72.2/0.72.1/0.72.0/0.71.1 及更早的历史记录与通用 Runbook（通用操作已更新到 0.80.0 / DSH 0.4.0-rc.1；0.80.0 候选状态与发布前剩余见文首 0.80.0 节）。
 
 **0.71.1 已发布**（2026-12-19；GitHub Actions run `50352878765`，OIDC trusted publishing/provenance；npm latest=0.71.1；measured `8b32433b`，tag `v0.71.1` → tagCommit `b7c1c51fb`）；**0.71.0 为前一版**（2026-12-19；GitHub Actions run `50336774950`，OIDC trusted publishing/provenance；npm latest=0.71.0）；旧 `v0.70.1` 与 `v0.71.0` tag 均已发布、不可移动/复用。measured commit `874ab623`，tag `v0.71.0` → `9b54e758`，post-publish evidence commit `b0c1fd4a` 在 tag 后。当前状态见 [verification.md](verification.md) 和 43 文档的 Round 1199 根治方案。
 
@@ -129,7 +141,7 @@
 
 - P0/P1 独立复核问题清零（保护矩阵/迁移安全/入口/release workflow/门禁不再放宽/文档与 freeze ledger 同步）；
 - G01–G08 全绿（含当前 `scripts.lines=8,000` 预算边界与 clean checkout 演练）；G09–G12 需要真实发布输入；
-- 全量测试通过（0.78.0 候选：626 tests；设置 `DSH_EVOLUTION_PLATFORM_SOURCE` 后 WP0 rc5 source anchor 执行；最终 pass/skip 数字以发布记录与 `audits/0.78.0/evidence/` 为准），源码/测试不得因修复再明显膨胀，必要新增在 43 文档记录；
+- 全量测试通过（0.80.0 候选：651 tests；设置 `DSH_EVOLUTION_PLATFORM_SOURCE=<0.4 source>/packages` 后 WP0 source anchor 执行；见 `audits/0.80.0/evidence/full-tests.log`），源码/测试不得因修复再明显膨胀，必要新增在 43 文档记录；
 - 独立复核人签发新 7 轴 receipt（budget/structure/parity/platform-contract/migration/real-machine/release），附 host-readings；旧 0.70.1 证据不得复用；
 - 真实 1.0 home 副本执行 `plan→stage→verify→switch→rollback`（含备份可回滚）并在发布说明留证据；
 - 仓库所有最终变更（含当前未跟踪的源码/测试文件）经审阅后按切片 commit（仅在用户解除 commit 限制后）。
@@ -137,19 +149,19 @@
 ## 1. 构建与打包
 
 ```powershell
-# 在 lab overlay（0.3.0-rc.5 upstream + 当前 family）执行
+# 在 lab overlay（0.4.0-rc.1 upstream + 当前 family）执行
 node packages/scripts/ci-overlay.mjs --upstream <overlay> --family packages --no-clean
 Set-Location <overlay>
 node packages/evolution/scripts/build-lib.mjs --root <overlay>
-node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 0.78.0 --root <overlay>
+node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 0.80.0 --root <overlay>
 ```
 
-产物在 `<overlay>/packages/evolution/dist/`：三个 0.78.0 tarball + `manifest.json` + `publish-order.json`。当前 lab 参考工件（README/代码仍可能随后续改动变化，须重新生成；0.78.0 候选实测）：
+产物在 `<overlay>/packages/evolution/dist/`：三个 0.80.0 tarball + `manifest.json` + `publish-order.json`。当前 lab 参考工件（README/代码仍可能随后续改动变化，须重新生成；0.80.0 候选实测，sha256 见 `audits/0.80.0/evidence/sha256.txt`）：
 
-- expiry：migrator `migrate-v1-e2` 续期至 **0.79.0**（为 0.78.0 续期一版的显式债务；零 waiver、G04 PASS；退役需单独数据兼容决策）。
-- runtime `lmzhen-dsh-evolution-0.78.0.tgz`（候选实测 837,845 B）
-- all `lmzhen-dsh-evolution-all-0.78.0.tgz`（候选实测 5,308 B）
-- host `lmzhen-dsh-evolution-host-0.78.0.tgz`（候选实测 4,153 B）
+- expiry：migrator `migrate-v1-e2` 续期至 **0.81.0**（为 0.80.0 续期一版的显式债务；零 waiver、G04 PASS；退役需单独数据兼容决策）。
+- runtime `lmzhen-dsh-evolution-0.80.0.tgz`（最终候选实测 876,554 B）
+- all `lmzhen-dsh-evolution-all-0.80.0.tgz`（最终候选实测 5,512 B）
+- host `lmzhen-dsh-evolution-host-0.80.0.tgz`（最终候选实测 4,217 B）
 - G08：`node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evolution/dist`
 
 `evolve-migrate` bin 指向 `lib/migrate.js`（shebang + realpath 判断）；打包后必须实测安装包/符号链接 `.bin` 执行 smoke（POSIX symlink 与 Windows shim）。
@@ -164,9 +176,9 @@ node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 
 ## 3. 发布（需用户明确批准后）
 
 - commit 当前工作树（用户解除 commit 限制后；禁止混入未审阅文件）；
-- 创建并 push 不可移动 tag `v0.78.0`（不得移动已发布的 v0.70.1/v0.71.0/v0.71.1/v0.77.0）；
-- GitHub Actions `release.yml`：build 三包 → `npm-publish` environment 审批 → npm trusted publishing OIDC/provenance 发布（runtime → all → host）；发布 dist-tag 从 `platform-line.json` 的 `npmTag` 读取（0.78.0 候选为 `next`，缺省 `latest`）；
-- 校验 registry 字节 = tarball 字节、dist.attestations、tag/commit/工件摘要反查、dist-tags（0.78.0：`next=0.78.0`、`latest=0.77.0`）；G09–G12 如未执行则如实记录，不得写成全绿；
+- 创建并 push 不可移动 tag `v0.80.0`（不得移动已发布的 v0.70.1/v0.71.0/v0.71.1/v0.77.0/v0.78.0/v0.79.0）；
+- GitHub Actions `release.yml`：build 三包 → `npm-publish` environment 审批 → npm trusted publishing OIDC/provenance 发布（runtime → all → host）；发布 dist-tag 从 `platform-line.json` 的 `npmTag` 读取（0.80.0 候选为 `next`，缺省 `latest`）；
+- 校验 registry 字节 = tarball 字节、dist.attestations、tag/commit/工件摘要反查、dist-tags（0.80.0 预期：`next=0.80.0`、`latest=0.77.0`）；G09–G12 如未执行则如实记录，不得写成全绿；
 - registry 新装 fresh profile 真机验收（all 12 行 / host 8 行、启动/接口/UI smoke、迁移/审批/设置）；记录证据与升级指南，完成后回填文档。
 
 ## 4. 发布结果摘要

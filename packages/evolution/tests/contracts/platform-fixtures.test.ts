@@ -46,15 +46,15 @@ test('WP0 tool failure fixture puts the routing code at error.info.code', () => 
   assert.deepEqual(result.content, [{ type: 'text', text: 'no such action' }])
 })
 
-test('WP0 SubagentResult fixture always carries platform stopReason and allows partial non-completed output', () => {
+test('WP0 SubagentResult fixture carries platform stopReason and output without the removed structured field', () => {
   for (const stopReason of SUBAGENT_STOP_REASONS) {
-    const result = subagentResult(stopReason, { structured: { content: 'partial' }, diagnostic: stopReason === 'completed' ? undefined : 'stopped' })
+    const result = subagentResult(stopReason, { output: [{ type: 'text', text: 'partial' }], diagnostic: stopReason === 'completed' ? undefined : 'stopped' })
     assert.equal(result.stopReason, stopReason)
     assert.ok(Array.isArray(result.output))
-    assert.equal(result.structured !== undefined, true)
+    assert.equal('structured' in result, false)
     if (stopReason !== 'completed') assert.ok(result.stopReason !== 'completed')
   }
-  assert.equal(subagentResult('error', { structured: { content: 'partial' } }).stopReason, 'error')
+  assert.equal(subagentResult('error', { output: [{ type: 'text', text: 'partial' }] }).stopReason, 'error')
 })
 
 test('WP0 ConfigForm.mutate and inbox fixtures retain boolean/event-kind contracts', async () => {

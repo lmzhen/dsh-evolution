@@ -17,6 +17,7 @@ import { apply as applyCurator } from '../../src/rows/curator.ts'
 import { apply as applyMaintenance } from '../../src/rows/maintenance.ts'
 import { apply as applySkillHealth } from '../../src/rows/skill-health.ts'
 import type { RowContext, RuntimeHost } from '../../src/rows/row-kit.ts'
+import { createFakeSubmitPlatform, reviewOutput, curatorOutput } from '../_support/task-fixtures.ts'
 
 interface Harness {
   ctx: RowContext
@@ -145,35 +146,34 @@ test('rows/review: sessionScoped follows native tool visibility — chat-filtere
   } finally { await f.close() }
 })
 
-test('rows/review and rows/curator: deep review and nomination exercise the JobManager through live agents', async () => {
+test('rows/review and rows/curator: deep review and nomination exercise the Agency Runtime through live agents', async () => {
   const f = await makeFixture()
   try {
-    const el = (label: string) => ({ label })
-    const parent = el('parent')
-    const activation = async (spec: Record<string, unknown>) => {
-      assert.equal(spec.provider, 'spawn')
-      assert.equal(spec.parent, parent)
-      const kind = String(spec.label)
-      const structured = kind === 'review.deep'
-        ? { summary: 'deep review summary', findings: [{ skillId: 'alpha', severity: 'warn', message: 'check alpha' }] }
-        : { summary: 'nomination summary', nominations: [{ skillId: 'alpha', reason: 'stale', action: 'archive' }] }
-      return { childId: 'child-job', result: Promise.resolve({ stopReason: 'completed', structured }), dispose: async () => {} }
+    const makeDeps = (h: ReturnType<typeof harnessOf>) => {
+      const emit = (name: string, payload: unknown): void => {
+        for (const listener of [...(h.eventListeners.get(name) ?? [])]) listener(payload)
+      }
+      return createFakeSubmitPlatform({
+        parentId: 'sess-job', emit,
+        autoSubmit: (spec) => String(spec.label) === 'review.deep' ? reviewOutput('deep review summary') : curatorOutput('nomination summary'),
+      })
     }
-    const deps = { agents: { get: (id: string) => id === 'sess-job' ? parent : undefined }, subagents: { startActivation: activation } }
 
     const reviewHarness = harnessOf(runtimeHostOf(f))
-    reviewHarness.provided.set('agents', deps.agents)
-    reviewHarness.provided.set('subagents', deps.subagents)
+    const reviewDeps = makeDeps(reviewHarness)
+    reviewHarness.provided.set('agents', reviewDeps.agents)
+    reviewHarness.provided.set('subagents', reviewDeps.subagents)
     applyReview(reviewHarness.ctx)
     const review = reviewHarness.provided.get('evolutionReview') as { runDeep: (skills: readonly string[], opts: { sessionId: string }) => Promise<{ ok: boolean; text?: string }> }
     const deep = await review.runDeep(['alpha'], { sessionId: 'sess-job' })
-    assert.equal(deep.ok, true)
+    assert.equal(deep.ok, true, JSON.stringify(deep))
     assert.ok((deep.text ?? '').includes('deep review summary'))
     assert.ok((deep.text ?? '').includes('[warn] alpha: check alpha'))
 
     const curatorHarness = harnessOf(runtimeHostOf(f))
-    curatorHarness.provided.set('agents', deps.agents)
-    curatorHarness.provided.set('subagents', deps.subagents)
+    const curatorDeps = makeDeps(curatorHarness)
+    curatorHarness.provided.set('agents', curatorDeps.agents)
+    curatorHarness.provided.set('subagents', curatorDeps.subagents)
     applyCurator(curatorHarness.ctx)
     const jobs = curatorHarness.provided.get('evolutionCuratorJobs') as { runNominate: (skills: readonly string[], opts: { sessionId: string }) => Promise<{ ok: boolean; text?: string }> }
     const nominated = await jobs.runNominate(['alpha'], { sessionId: 'sess-job' })

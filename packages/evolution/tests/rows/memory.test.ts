@@ -11,7 +11,7 @@ import test from 'node:test'
 import { MemoryService } from '../../src/domain/memory/memory-service.ts'
 import { createMemoryTool, validateMemoryToolArgs, readEntryPreviewChars, type MemoryToolOutput } from '../../src/rows/memory.ts'
 import { apply } from '../../src/rows/memory.ts'
-import { registerJobChild, unregisterJobChild } from '../../src/jobs/active-children.ts'
+import { registerTaskChild, unregisterTaskChild } from '../../src/agency/child-fence.ts'
 import { makeFixture, type Fixture } from '../domain/write-fixture.ts'
 import type { RowContext, RuntimeHost } from '../../src/rows/row-kit.ts'
 
@@ -41,11 +41,11 @@ test('memory tool rejects writes from an active Job child session', async () => 
   try {
     const svc = serviceOf(f)
     const tool = toolFor(f, svc)
-    registerJobChild('job-child-memory')
+    registerTaskChild('job-child-memory')
     try {
       await rejectsWithCode(tool.execute({ target: 'memory', action: 'add', facts: 'blocked' }, { agent: { id: 'job-child-memory' } }) as Promise<unknown>, 'PROTECTED')
     } finally {
-      unregisterJobChild('job-child-memory')
+      unregisterTaskChild('job-child-memory')
     }
     assert.deepEqual(svc.read('memory').entries, [])
   } finally {

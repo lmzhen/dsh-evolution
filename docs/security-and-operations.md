@@ -1,6 +1,6 @@
 # 安全与运维
 
-当前工作树（0.78.0 已发布到 npm `next`，平台线 DSH 0.3.0-rc.5；npm `latest` 为 0.77.0/rc.4）以 **E2 Vault** 为唯一持久权威：`<DSH_HOME>/evolution/state.db`（SQLite，WAL + synchronous=FULL；8 表 `meta/objects/commits/events/proposals/runs/read_evidence/requests`）+ 物化 `skills/`、`<DSH_HOME>/memories/` 投影。旧 `home.db` 只由离线迁移器读取；旧 HomeKernel/旧 WritePolicy 处理器/旧 0.69 迁移已删除（DCR-21）。架构见 [developer/architecture.md](developer/architecture.md)。
+当前工作树是 **0.80.0 候选**（平台线 DSH `0.4.0-rc.1`；尚未发布；npm `next` 仍为 0.79.0 / DSH `0.3.0-rc.5`，`latest` 为 0.77.0 / rc.4），以 **E2 Vault** 为唯一持久权威：`<DSH_HOME>/evolution/state.db`（SQLite，WAL + synchronous=FULL；8 表 `meta/objects/commits/events/proposals/runs/read_evidence/requests`）+ 物化 `skills/`、`<DSH_HOME>/memories/` 投影。旧 `home.db` 只由离线迁移器读取；旧 HomeKernel/旧 WritePolicy 处理器/旧 0.69 迁移已删除（DCR-21）。架构见 [developer/architecture.md](developer/architecture.md)。
 
 ## 并发与锁
 

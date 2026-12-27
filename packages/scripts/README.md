@@ -136,7 +136,7 @@ prints the verdict as `INCOMPLETE`, never `PASS`.
   5 kinds, migrator sunset 0.72.0, legacy window 0.71.0 reminder, PTC review exception 0.72.0,
   zero waivers).
 - Implemented with the G5 gate work: **G05** `verify-platform-contract` (public platform contract +
-  frozen 0.3.0-rc.5 anchors, optional live `--platform` re-verification, G3/G4-UI surfaces reported
+  frozen 0.4.0-rc.1 anchors, optional live `--platform` re-verification, G3/G4-UI surfaces reported
   DEFERRED), **G06** `verify-parity` (auditable C1/C2 requirement registry against the live tree;
   PENDING requirements keep it exit 2, partial surfaces / registry mismatches FAIL exit 1 — never a
   fake PASS), **G07** `verify-mutations` (25 invariant anchors on a temp copy, each must kill its
@@ -262,7 +262,7 @@ DCR-7 / DCR-G1b-16 / DCR-BUILD-08). `--json` report: `anchors`, `platformLine`, 
   (`platform: web`, non-empty unique `inject` from the 5 shipped client packages), exports whitelist
   (16 keys runtime / 4 keys bundles) + target shapes, `files[]` covering every shipped target,
   dependency cohort (`@deepseek-ai/dsh-evolution*` family refs `workspace:^`; platform deps
-  `workspace:^` or pinned 0.3.0-rc.5; no old `@lmzhen/*`/old family; bundles depend on the runtime).
+  `workspace:^` or pinned 0.4.0-rc.1; no old `@lmzhen/*`/old family; bundles depend on the runtime).
 - **rows**: `shared/capabilities.ts` imported as erasable TS: 12 rows in order, install forms,
   per-install config, the 5 tool↔row mappings; row modules (`rows/*.ts`, root `index.ts`) export
   `name`/`inject`/`apply` (`evolution-<id>`; capability rows inject `evolution`, runtime injects
@@ -284,10 +284,10 @@ DCR-7 / DCR-G1b-16 / DCR-BUILD-08). `--json` report: `anchors`, `platformLine`, 
   (`normalizeToolEvent` or `ToolDispatchNormalizer`); `configForms` only in `platform/` or the client
   seat; `settings.yaml` + `PARAM_EXPOSURE/NAMESPACES/ALIASES` only in `migrate/`; host bundle never
   leaks a client.
-- **anchors**: the 0.3.0-rc.5 public contract is frozen as anchors (`dsh-atomic-write.withFileLock`,
+- **anchors**: the 0.4.0-rc.1 public contract is frozen as anchors (`dsh-atomic-write.withFileLock`,
   `dsh-app-boot` `dsh.bundle.patch`, `dsh-client-modules` `parseDshClient`/`exactPackageSpecifier`/
   `__ModuleLoader__.load`, `dsh-skill.registerProvider`, the 5 client packages). Frozen mode is the
-  default (PASS means "the tree conforms to the 0.3.0-rc.5 contract registry"); with
+default (PASS means "the tree conforms to the 0.4.0-rc.1 contract registry"); with
   `--platform <upstream packages dir>` or `DSH_EVOLUTION_PLATFORM` the anchors are re-verified against the
   live upstream source tree (missing package/version drift/path drift/marker drift = red; next-rc
   rehearsal behavior).

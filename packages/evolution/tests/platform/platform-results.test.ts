@@ -4,7 +4,6 @@ import { createCuratorModelPort } from '../../src/platform/curator-model.ts'
 import { finishFailure } from '../../src/platform/llm-stream.ts'
 import { finishChunk, llmFailure, textStream, toolFailureResult } from '../_support/platform-fixtures.ts'
 import { createReviewPorts } from '../../src/platform/review-aux.ts'
-import { createPlatformSubagentJobPort } from '../../src/jobs/subagent-jobs.ts'
 
 test('WP5 finishFailure interprets real object FinishReason values and rejects error/aborted/max-tokens', () => {
   assert.equal(finishFailure((finishChunk('stop') as { reason?: unknown }).reason), null)
@@ -44,17 +43,4 @@ test('WP5 review aux accumulates real usage chunks and leaves usage undefined wh
   const noUsage = { async *stream() { yield { type: 'text-delta', index: 0, text: 'ok' }; yield finishChunk('stop') } }
   const plain = await createReviewPorts(noUsage, agent)!.model.next({ boundary: { messages: [] }, conversation: { instruction: 'review', turns: [] }, tools: [], signal: new AbortController().signal })
   assert.equal(plain.usage, undefined)
-})
-
-test('WP5 subagent adapter fails on non-completed stopReason even when partial structured output exists', async () => {
-  const make = (result: unknown) => createPlatformSubagentJobPort((name) => name === 'agents' ? { get: () => ({ id: 's' }) } : name === 'subagents' ? { startActivation: async () => ({ childId: 'c', result: Promise.resolve(result), dispose: async () => {} }) } : undefined)!
-  const request = { kind: 'merge.author', prompt: 'author', input: {}, outputSchema: { type: 'object' }, signal: new AbortController().signal, sessionId: 's' }
-  const ok = await make({ stopReason: 'completed', structured: { content: 'ok' } }).activate(request)
-  assert.deepEqual(await ok.result, { content: 'ok' })
-  for (const stopReason of ['error', 'aborted', 'max-tokens', 'refusal']) {
-    const handle = await make({ stopReason, structured: { content: 'partial' }, diagnostic: 'stopped early' }).activate(request)
-    await assert.rejects(() => handle.result, new RegExp(`${stopReason}.*stopped early`))
-  }
-  const missing = await make({ structured: { content: 'partial' } }).activate(request)
-  await assert.rejects(() => missing.result, /missing stopReason/)
 })
