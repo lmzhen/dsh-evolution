@@ -1,0 +1,59 @@
+{
+  "changed": [
+    {
+      "path": "packages/evolution/src/client/workbench/settings/install-scope.ts",
+      "category": "ui-i18n",
+      "before": "5a941d85de640eca568e9e1cda0dc98ceb303ea639584503996ab86eb8566446",
+      "after": "4d93ab443f019d8f251f91ab03ecca4be8140f9106c58f2e5cd2b5a38d3eddec"
+    },
+    {
+      "path": "packages/evolution/src/domain/merge/authoring.ts",
+      "category": "prompts",
+      "before": "555d16db89d66cc2a6bcea71f2c26511d6e06a167cf74f9fae2726ed79743303",
+      "after": "2e43b8a2eb0e08693e31f99a647767f9de46b71b4b7d038bf11b9ffb25e8bd0c"
+    },
+    {
+      "path": "packages/evolution/src/rows/curator.ts",
+      "category": "rows",
+      "before": "9fc6c4db8bef602facb64325a2608dad64a7adfe3f51c291f13de85f724ba5e8",
+      "after": "d10910ca6b1b59d58d119ad6b4d4b5fbbf0435d88537171c5f275ef8bd850332"
+    },
+    {
+      "path": "packages/evolution/src/rows/memory.ts",
+      "category": "rows",
+      "before": "8e0635fe73cee4eece251586041f3597b2427234b56f90ea1f74bfe0f3d42e65",
+      "after": "760e02b8f9b1fd2a7ec6dede1b5bb082352cc610e6f60b0298cd7ed37520b6a8"
+    },
+    {
+      "path": "packages/evolution/src/rows/merge.ts",
+      "category": "rows",
+      "before": "0c548753ba413e2cab2144d387ff9ef55bc01f7687c742c1a68b1f95446d195c",
+      "after": "b011ebb64b463819985c1b24fe4ae867bfa9e8a33e5af6fe2df8a3aa7ec9ac1f"
+    },
+    {
+      "path": "packages/evolution/src/rows/review.ts",
+      "category": "rows",
+      "before": "98e4a54e71f5e3c7fe16d32b3a622070a5198db09913d057b5fc505e9ac65430",
+      "after": "920f845fe26c224cd2b851590302a1f3620b919365bdf5b52ccc6f217f78a4bb"
+    },
+    {
+      "path": "packages/evolution/src/rows/row-kit.ts",
+      "category": "rows",
+      "before": "4db7738682cb1639812d4c4ccb60d784a4c3e7b3663ce8540c2e562db7cad0d9",
+      "after": "462f8482bc7f9374c37bd65a56082cedf371384108e2e7b6b8101772c8666a09"
+    },
+    {
+      "path": "packages/evolution/src/rows/runtime.ts",
+      "category": "rows",
+      "before": "789786007b607252918de1726e03c9052e90aef91fe232d5c92bf8ada54dc4ce",
+      "after": "3b24917fc48f331b53bf6f51b1e439f366faf69d385fc975adfb363ad5a855e1"
+    },
+    {
+      "path": "packages/evolution/src/rows/skill-authoring.ts",
+      "category": "rows",
+      "before": "e994c39a819ede3b973177f34efc93cd9dc56ce8c080bf22d0f33199c3229303",
+      "after": "5aaf0d4a16cf9b6c163f4fc2c7aa6853c31e4c07e153c3972b09719df0559f0a"
+    }
+  ],
+  "total": 130
+}
