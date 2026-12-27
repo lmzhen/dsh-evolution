@@ -99,7 +99,10 @@ export interface FakeChildAgent {
   readonly id: string
   readonly options: Record<string, unknown>
   readonly session: { readonly header: { readonly id: string; readonly origin: string; readonly parentSession: string } }
-  readonly ctx: { inject(deps: readonly string[], callback: (scope: { tools: { register(tool: FakeChildTool): () => void } }) => void): void }
+  readonly ctx: {
+    inject(deps: readonly string[], callback: (scope: { tools: { register(tool: FakeChildTool): () => void } }) => void): void
+    tools: { restrict(filter: unknown): void }
+  }
 }
 export interface FakeActivation {
   readonly spec: Record<string, unknown>
@@ -109,6 +112,7 @@ export interface FakeActivation {
   readonly result: ReturnType<typeof deferred<unknown>>
   readonly disposeCount: () => number
   readonly submitted: unknown[]
+  readonly restrictCalls: unknown[]
   readonly concluded: () => number
   resolveCompleted(): void
   resolve(stopReason: string, diagnostic?: string): void
@@ -148,6 +152,7 @@ export function createFakeSubmitPlatform(options: {
       const index = activations.length
       const childId = options.childId ?? `child-${index + 1}`
       const tools: FakeChildTool[] = []
+      const restrictCalls: unknown[] = []
       const child: FakeChildAgent = {
         id: childId,
         options: { ...(spec.agentOptions as Record<string, unknown> | undefined ?? {}) },
@@ -162,6 +167,7 @@ export function createFakeSubmitPlatform(options: {
               })
             }
           },
+          tools: { restrict(filter: unknown) { restrictCalls.push(filter) } },
         },
       }
       const result = deferred<unknown>()
@@ -173,7 +179,7 @@ export function createFakeSubmitPlatform(options: {
         result.resolve({ stopReason, output: [{ type: 'text', text: 'summary' }], ...(diagnostic === undefined ? {} : { diagnostic }) })
       }
       activation = {
-        spec, childId, child, tools, result, submitted,
+        spec, childId, child, tools, result, submitted, restrictCalls,
         disposeCount: () => disposeCount,
         concluded: () => concluded,
         resolveCompleted: () => complete('completed'),

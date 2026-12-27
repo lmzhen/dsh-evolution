@@ -11,6 +11,8 @@ import { LIMITS } from '../shared/limits.ts'
 import type { TaskDefinition, TaskExecutionRequest } from './types.ts'
 
 export const JOB_TOKEN_OPTION = 'evolutionJobToken' as const
+/** Shell/terminal tools are not needed by read-only task children and can stall the host under the 0.4 sandbox. */
+export const TASK_CHILD_DENIED_TOOLS = ['pwsh', 'bash', 'terminal'] as const
 
 export interface AgentCreatedPayloadLike {
   readonly agent?: AgentLike | undefined
@@ -23,6 +25,7 @@ export interface AgentLike {
 }
 export interface ToolScopeHostLike {
   readonly inject?: (deps: readonly string[], callback: (scope: ToolScopeLike) => void) => unknown
+  readonly tools?: { readonly restrict?: (filter: { readonly deny: readonly string[] }) => unknown } | undefined
 }
 export interface ToolScopeLike {
   readonly tools?: { readonly register?: (tool: unknown) => unknown } | undefined
@@ -166,6 +169,12 @@ export class OutcomeInjector {
         state.toolRegistered = true
         if (childId !== undefined) state.childSessionId = childId
       })
+      // Defence in depth: the task only needs skill/file reads + the submit tool. Denying shell/terminal tools in the
+      // child scope prevents the observed 0.4 pwsh/sandbox stall when a model ignores the prompt and explores the host.
+      // Unknown deny names are harmless; failure here is best-effort and the prompt guidance still applies.
+      if (typeof ctx.tools?.restrict === 'function') {
+        try { ctx.tools.restrict({ deny: TASK_CHILD_DENIED_TOOLS }) } catch { /* prompt guidance remains the fallback */ }
+      }
     } catch (error) {
       state.error = error
     }

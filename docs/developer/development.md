@@ -41,7 +41,7 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 ## 当前预算与债务基线
 
 - G01 预算：`src.total ≤ 50,000`；`shared ≤ 2,712`；`vault ≤ 2,600`、`change ≤ 5,000`、`diagnosis ≤ 2,200`、`agency ≤ 1,500`（取代原 `jobs ≤ 1,000`）、`migrate ≤ 2,500`、`kernel ≤ 4,000`、`platform ≤ 4,000`、`rows ≤ 1,500`、`client ≤ 10,000`；单文件 ≤ 600、函数 ≤ 100 行；`scripts.lines ≤ 8,000`。
-- 0.80.0 候选实测：源码 45,895 行（`agency=1,237`、`rows=1,498`、`platform=4,000`、`shared=2,709/2,712`、单文件最大 598）、测试 24,248 行 / 139 specs / 653 tests（全绿）、脚本 7,404/8,000；预算门 PASS；旧 `jobs/` 全部删除。余量提示：`platform` 4000/4000、`rows` 1498/1500、`fn.ge80` 30/30、`shared` 2709/2712、`maxFile` 598/600 均处于边界，下一批改动先腾预算或走显式 DCR。不再以继续删行为目标，新增代码/测试必须是关闭 P0/P1、适配平台线或补真实路径负例所必需，并在 43 文档记录。
+- 0.80.0 候选实测：源码 45,904 行（`agency=1,246`、`rows=1,498`、`platform=4,000`、`shared=2,709/2,712`、单文件最大 598）、测试 24,255 行 / 139 specs / 653 tests（全绿）、脚本 7,404/8,000；预算门 PASS；旧 `jobs/` 全部删除。余量提示：`platform` 4000/4000、`rows` 1498/1500、`fn.ge80` 30/30、`shared` 2709/2712、`maxFile` 598/600 均处于边界，下一批改动先腾预算或走显式 DCR。不再以继续删行为目标，新增代码/测试必须是关闭 P0/P1、适配平台线或补真实路径负例所必需，并在 43 文档记录。
 - 旧 0.69 迁移管线、旧 kernel 实现、旧 `WritePolicy` 注册处理器已删除；不要重新引入旧表/旧数据兼容分支或旧 `migrate home` 命令。
 
 ## 迁移 CLI 与发布准备

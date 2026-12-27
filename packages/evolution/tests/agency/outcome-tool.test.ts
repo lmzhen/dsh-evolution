@@ -43,6 +43,7 @@ test('outcome tool exists only in the task child scope and submits the validated
   assert.match(prompt, /Input JSON/)
   assert.match(prompt, new RegExp(TASK_SUBMIT_TOOL))
   assert.deepEqual(activation.tools.map((tool) => tool.name), [TASK_SUBMIT_TOOL])
+  assert.deepEqual(activation.restrictCalls, [{ deny: ['pwsh', 'bash', 'terminal'] }], 'task children deny shell/terminal tools in their own scope')
   const tool = activation.tools[0]!
   assert.equal(tool.parameters, request.outputSchema)
   assert.equal((tool as { host?: unknown }).host, 'independent', 'the in-memory submit tool must not be routed to an exec host')

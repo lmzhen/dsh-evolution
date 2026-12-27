@@ -7,7 +7,7 @@
 
 ## 1. 改动摘要（代码与债务）
 
-- 新建 `packages/evolution/src/agency/`（13 个源文件，1,237 行）：`types.ts`、`definitions.ts`、`outcome.ts`、`outcome-tool.ts`、`executor.ts`、`coordinator.ts`、`run-ledger.ts`、`child-fence.ts`、`gateway.ts`、`merge-author.ts`、`row-bridge.ts`、`index.ts`、`vault-home.ts`（`verify-budget` 计 1,237 行）。
+- 新建 `packages/evolution/src/agency/`（13 个源文件，1,246 行）：`types.ts`、`definitions.ts`、`outcome.ts`、`outcome-tool.ts`、`executor.ts`、`coordinator.ts`、`run-ledger.ts`、`child-fence.ts`、`gateway.ts`、`merge-author.ts`、`row-bridge.ts`、`index.ts`、`vault-home.ts`（`verify-budget` 计 1,246 行）。
 - 删除旧 `packages/evolution/src/jobs/` 全部 9 文件（840 行）与 `src/vault/run-store.ts`（84 行）；删除旧 `tests/jobs/`（9 个旧实现测试文件），替换为 `tests/agency/` 合同测试；删除 `jobs/review-aux` 等旧文案引用。
 - 适配仅限执行边界：
   - `rows/review.ts`、`rows/curator.ts`：`runDeep`/`runNominate` 改走 `createAgencyRuntime().runTask`；`isTaskChildSession` 替代旧 fence；`rowEventSubscribe` 绑定全局 `agent/created` 监听。
@@ -25,18 +25,18 @@
 
 - `build-lib`：exit 0；`evolution:31.js evolution-all:1.js evolution-host:1.js`；client body 899,675 B（wrapper id `@deepseek-ai/dsh-evolution`）。
 - `prepare-release`：exit 0，0 audit violation；tarball 见 [dist-manifest.json](evidence/dist-manifest.json) 与 [sha256.txt](evidence/sha256.txt)：
-  - `lmzhen-dsh-evolution-0.80.0.tgz`：876,646 B，sha256 `b1973c90c880fb20eed9fa047986d82cbc36b07b69ba31d2c2bdfecb2fdea6a6`（见 sha256.txt）
+  - `lmzhen-dsh-evolution-0.80.0.tgz`：876,965 B，sha256 `e9773d7a2aac323850a8249bd1e17e7bc38c037ebbb02c57fce3585f447b790d`（见 sha256.txt）
   - `lmzhen-dsh-evolution-all-0.80.0.tgz`：5,512 B，sha256 `a89cada164f600fcc02d5e172eb682eef7bdfd4019a610715e6357ee86bc2eea`
   - `lmzhen-dsh-evolution-host-0.80.0.tgz`：4,217 B，sha256 `9174c89162f413b5fe615e19264ad714e7e03ccfbeaa803ad1790afeb04d7cf0`
 - G08 artifact 检查：3/3 tarballs，files 347/13/13，rows all=12/host=8。
 
 ## 3. 自动验证
 
-- 全量测试：`node --test "packages/evolution/tests/**/*.test.ts"`（`DSH_EVOLUTION_PLATFORM_SOURCE=<040-source>/packages`）→ **653 tests / 653 pass / 0 fail / 0 skip**（225.2s）；日志 [full-tests.log](evidence/full-tests.log)。基线 0.79 在 0.4 依赖下为 637/637，差异来自旧 jobs 实现测试替换为 Agency 合同测试与新负例（含 coded start error 归一化、store update 单点失败、host independent）。
+- 全量测试：`node --test "packages/evolution/tests/**/*.test.ts"`（`DSH_EVOLUTION_PLATFORM_SOURCE=<040-source>/packages`）→ **653 tests / 653 pass / 0 fail / 0 skip**（最终 hardened 源码 239.3s）；日志 [full-tests.log](evidence/full-tests.log)。基线 0.79 在 0.4 依赖下为 637/637，差异来自旧 jobs 实现测试替换为 Agency 合同测试与新负例（含 coded start error 归一化、store update 单点失败、host independent、child shell deny）。
 - 门禁 G01–G08（`run-gates --only G01..G08 --typescript node_modules/typescript --dist <overlay dist>`）：**8/8 PASS**，日志 [gates-G01-G08.log](evidence/gates-G01-G08.log)：G01 预算 PASS、G02 结构 PASS、G03 生成物 PASS、G04 过期登记 PASS（migrator 0.81.0 提醒）、G05 平台契约 PASS（冻结锚点 + 0.4 源码 live 复验另见下）、G06 parity 259 implemented/95 deleted/0 pending、G07 25/25 killed（85.8s）、G08 3/3 tarballs。
 - G05 针对真实 0.4 源码：`node packages/scripts/verify-platform-contract.mjs --platform D:\dsh\_lab\dsh-040-rc1-source\packages` → **PASS**（0 violations；anchors source=platform-source verifiedAgainstSource=true checks=12 expected=0.4.0-rc.1）。
 - `run-gates --skip-tests --allow-pending`: doc-links **PASS**（13 docs / 89 links / 0 broken）；G09/G10/G12 CANNOT-DECIDE（未发布/未打 tag/无独立 receipt）；G11 因仓库既有 `evidence/release-evidence.json`（0.71.1）被默认发现而 FAIL（历史夹具，非 0.80.0 证据）；发布期门禁未执行，不能写成全绿。日志 [gates-all-pre-release.log](evidence/gates-all-pre-release.log)。
-- 预算实测：`src.total=45,895/50,000`；`agency=1,237/1,500`；`rows=1,498/1,500`；`platform=4,000/4,000`；`shared=2,709/2,712`；`maxFile=598/600`；`fn.ge80=30/30`；`tests.lines=24,248/55,000`、139 specs；`scripts.lines=7,404/8,000`；生成物 26 files/291 lines。
+- 预算实测：`src.total=45,904/50,000`；`agency=1,246/1,500`；`rows=1,498/1,500`；`platform=4,000/4,000`；`shared=2,709/2,712`；`maxFile=598/600`；`fn.ge80=30/30`；`tests.lines=24,255/55,000`、139 specs；`scripts.lines=7,404/8,000`；生成物 26 files/291 lines。
 
 ## 4. 真实 0.4 宿主验证（隔离环境）
 
@@ -61,13 +61,14 @@
   - 旧 `FAMILY_VERSION='0.78.0'` 漂移在本次版本统一时修复为 `0.80.0`（非功能改动，但用户可见安装范围版本文案变化）。
   - 重新生成的 bundle patch 带上了配置 schema 已定义的 `modelWhitelistMode:false`（此前生成物漏该默认；默认值未改，只对齐生成物/行 config；G05 曾因此报 ROW_CONFIG_MISMATCH）。
   - `evolution_job_submit` 声明 `host:'independent'`（纯内存工具不路由远端 exec host）；prompt “exactly once”与“再调”矛盾已统一。
+  - **任务子代理 shell 加固**：`OutcomeInjector` 在 `agent/created` 同时调用子作用域 `tools.restrict({deny:['pwsh','bash','terminal']})`（best-effort；失败不阻断），配合 prompt 取证指引；这是内部任务子代理工具面的收紧（旧 0.79 子代理继承 shell）。最终 artifact 在标准 preset 下真实模型 deep/nominate 成功；PTC/chat 预设下 `run_code`/其它壳工具是否完全不可达未验证；若 restricted 调用失败当前静默回退到 prompt 指引（未记录诊断）。
   - `TaskProposalPort`/`toMergeProposalDraft`/`proposals` 选项在 product rows 中不可达（旧设计同样只有合并测试注入）；为保留旧 proposalId/staging 合同测试而保留；产品合并提案仍由 MergeService 生成。`merge/service.ts` 注释已从 JobManager 更新为 Agency task。
   - 边界：非法 skillId/target 的校验错误（旧 `PATH_INVALID`）在提交工具内被转成可自纠的 `JOB_OUTPUT_INVALID:` 工具错误；若模型始终不修正则最终 `JOB_FAILED`，与旧直接把该对象交给 JobManager 得 `PATH_INVALID` 的极边缘错误码不同；独立复核列为 P2 记录，未改。
-  - 实现阶段独立评审（正确性、保持/债务）均 PASS WITH FIXES、无 P0；已修 coded 启动异常归一化、`host:'independent'`、store.update 单点失败落定、提示词矛盾、trace/文档校准；未实现“任务子代理收窄工具”“真实 A/B 预注册重复”“旧功能全链路 0.4 前置门”“整套降级回退演练”“独立发布复核”，均列为发布前剩余项。
+  - 实现阶段独立评审（正确性、保持/债务）均 PASS WITH FIXES、无 P0；已修 coded 启动异常归一化、`host:'independent'`、store.update 单点失败落定、提示词矛盾、trace/文档校准；另加任务子代理 shell 禁用加固并在最终 artifact 上真实模型复测通过；未实现“真实 A/B 预注册重复”“旧功能全链路 0.4 前置门”“整套降级回退演练”“独立发布复核”，均列为发布前剩余项。
 
 ## 6. 发布前剩余（不得省略）
 
-1. **P1** 对任务子代理 shell/pwsh 风险做决定与验证：是否在子作用域 deny `pwsh`/`bash`（需确认平台工具名与父预设组合）、或用自有只读技能工具替代；至少真实模型在 `standard`/`chat`/PTC 预设各测，确认不挂起；若改变子代理工具面须记录为内部安全收紧（独立复核要求发布前关闭或用户书面接受）。
+1. **P1（已缓解，仍有未验）** 任务子代理 shell/pwsh 风险：已加 prompt 取证指引 + 子作用域 deny `pwsh`/`bash`/`terminal`，最终 artifact 在 `standard` 预设真实模型 deep/nominate 成功；仍需在 `chat`、PTC 预设各测（确认 `run_code` 不能绕过 deny 调 shell、提交工具在 PTC 根可见/可调用），并确认平台是否静默忽略未知 deny；若仍有风险，备选为自有只读技能工具或用户书面接受。该内部工具面收紧须写进发布说明。
 2. 旧 0.79 在 0.4 上的全链路兼容前置门（至少：aux 自动复核写/inject/notice/wake、审批/TTL、mergeApproval、白名单写入、PTC、迁移器、10 页 UI、host 启动、desktop 边界）；发现断裂单列证据/最小修复/汇报。
 3. 真实模型 A/B：旧 0.79.0 + 0.3.0-rc.5 vs 新 0.80.0 + 0.4.0-rc.1 三任务固定样本（≥20/类），记录提交率/超时/时延/输出质量/提案接受；本次仅 deep/curator 各 2 次、merge pair 1 次成功冒烟。
 4. G09–G12 发布期门禁、独立发布复核（七轴）、registry fresh（需发布批准）、打 tag、CI、npm 发布（需用户明确批准）。

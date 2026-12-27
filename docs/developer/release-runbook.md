@@ -6,10 +6,10 @@
 
 - 范围：平台线 `0.3.0-rc.5` → `0.4.0-rc.1`；三包 `0.80.0`；`src/agency/` 取代旧 `src/jobs/`（真实子代理 + 子作用域 `evolution_job_submit` 提交工具；旧结构化输出协议不再使用）；保留全部用户可感命令/配置/页面/工具动作/审批/白名单/上下文/迁移器；修复 `FAMILY_VERSION` 历史漂移为 `0.80.0`。
 - 变更文档：`audits/evolution-native-0.4/EVOLUTION-3.0-NATIVE-DESIGN.md`（v7）与 `audits/0.80.0/IMPLEMENTATION-EVIDENCE.md`。
-- 候选构建/打包：`overlay-040`；最终 runtime 876,646 B / all 5,512 B / host 4,217 B；`prepare-release` 0 audit violation；`engines.dsh`/平台依赖精确 `0.4.0-rc.1`。sha256 见 `audits/0.80.0/evidence/sha256.txt`。
-- 回归：全量 653/653 tests pass；G01–G08 8/8 PASS（G07 25/25、G08 3/3 tarballs）；`doc-links` PASS；预算 `src.total=45,895/50,000`、`agency=1,237/1,500`（platform/rows/shared/fn 余量极紧）。
+- 候选构建/打包：`overlay-040`；最终 runtime 876,965 B / all 5,512 B / host 4,217 B；`prepare-release` 0 audit violation；`engines.dsh`/平台依赖精确 `0.4.0-rc.1`。sha256 见 `audits/0.80.0/evidence/sha256.txt`。
+- 回归：全量 653/653 tests pass；G01–G08 8/8 PASS（G07 25/25、G08 3/3 tarballs）；`doc-links` PASS；预算 `src.total=45,904/50,000`、`agency=1,246/1,500`（platform/rows/shared/fn 余量极紧）。
 - 真实宿主：隔离 0.4.0-rc.1 Web 宿主（全新 `home-080-real`，all 12 行；`home-080-host` 安装 host 8 行）完成 API/命令/工作台 UI 冒烟；真实模型完成深度复核、整理提名、合并作者（生成待批 Proposal 并成功 approve 应用）。三任务各 1 次成功冒烟，**未做旧/新预注册 A/B**。
-- 必须带入发布说明的边界/观察：①任务子代理继承父工具面；首次 curator nominate 真实模型尝试 `pwsh` 导致隔离宿主卡住（未定位平台/环境根因；旧 0.79 同样继承工具），已加 prompt 指引要求用平台 `skill` 工具取证、不用 `skill_manage`/shell；加指引后三任务通过，但 PTC/chat 预设、模型不守指引、shell 工具加固未验证/未做（独立复核 P1）。②旧功能 0.4 全链路前置门未全跑（aux 自动复核写、审批/TTL、白名单写入、PTC、迁移器、10 页全量交互、host 启动、desktop 未跑）。③回退整套降级（0.3.0-rc.5 + 0.79.0）未实测读 0.80 新 run/子代理会话/Vault；schema 未改，按设计兼容。④G09–G12 未在候选阶段通过；发布前需独立复核、真实模型 A/B/剩余旧功能验证、registry fresh 与发布证据。⑤实现阶段独立复核 P0=0/PASS WITH FIXES，遗留事项见 verification。
+- 必须带入发布说明的边界/观察：①任务子代理继承父工具面；首次 curator nominate 真实模型尝试 `pwsh` 导致隔离宿主卡住（未定位平台/环境根因；旧 0.79 同样继承工具），已加 prompt 指引要求用平台 `skill` 工具取证、不用 `skill_manage`/shell，并在任务子代理作用域 deny `pwsh`/`bash`/`terminal`（内部安全收紧；最终 artifact 标准 preset 真实模型 deep/nominate 复测通过）；chat/PTC 预设下 deny 是否覆盖 `run_code`/其它壳工具未验证（独立复核 P1 已缓解未全关）。②旧功能 0.4 全链路前置门未全跑（aux 自动复核写、审批/TTL、白名单写入、PTC、迁移器、10 页全量交互、host 启动、desktop 未跑）。③回退整套降级（0.3.0-rc.5 + 0.79.0）未实测读 0.80 新 run/子代理会话/Vault；schema 未改，按设计兼容。④G09–G12 未在候选阶段通过；发布前需独立复核、真实模型 A/B/剩余旧功能验证、registry fresh 与发布证据。⑤实现阶段独立复核 P0=0/PASS WITH FIXES，遗留事项见 verification。
 - 升级/回退口径：0.79.0 只配 DSH 0.3.0-rc.5，0.80.0 只配 0.4.0-rc.1；回退=整套降级或恢复升级前备份；不改 Vault schema/配置 key/默认值。未发布前不要向用户给出 `npm install @0.80.0` 的指引；本地候选安装需 profile overrides 指向本地 runtime tarball（见 getting-started）。
 
 ## 0.79.0 正式发布结果
