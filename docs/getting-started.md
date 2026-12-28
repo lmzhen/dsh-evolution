@@ -19,9 +19,24 @@
 
 ## 2. 安装
 
-### 2.1 当前可验证的方式：本地 tarball
+### 2.1 从 npm 安装（推荐）
 
-npm `latest` 当前仍是 `0.77.0`（DSH `0.3.0-rc.4`）；npm `next` 仍是已发布的 **0.79.0**（DSH `0.3.0-rc.5`）。本工作树是 **0.80.0 候选**，适配 DSH `0.4.0-rc.1`，**尚未发布**；0.3.0-rc.5 用户应继续用 0.79.0，不要安装 0.80.0 候选。以下是当前工作树从源码本地构建与安装的流程：
+`0.80.0` 适配 DSH `0.4.0-rc.1`，发布到 npm `next`（`@lmzhen/dsh-evolution-all` / `-host`；三包版本一致）：
+
+```bash
+# DSH 0.4.0-rc.1
+dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.80.0 --save-exact
+# 或仅宿主自动化（all/host 互斥，先卸 all 再装 host）
+dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.80.0 --save-exact
+# 重启宿主；all 的 Web 侧栏出现「能力进化」，设置页出现 7 张家族卡片
+```
+
+- DSH `0.3.0-rc.5` 用户继续使用 **0.79.0**；DSH `0.3.0-rc.4` 用户使用 npm `latest` 的 **0.77.0**；不要把 0.80.0 装到旧平台线。
+- 只安装 `all`（或 `host`）一个 bundle；同版本 runtime 由 npm 依赖解析自动安装，无需手动装 runtime。`all` 12 行 / host 8 行。
+
+### 2.2 从源码本地构建与安装（开发/候选）
+
+本地未发布 tarball（例如尚未推送 tag 的候选）需要先 profile `pnpm-workspace.yaml` 的 `overrides` 把 runtime 指向本地 tarball，再只 add all 或 host：
 
 ```powershell
 # 1) 准备干净 0.4.0-rc.1 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）
@@ -41,16 +56,15 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 ```powershell
 # 隔离环境；不要指向真实 home
 $env:DSH_HOME = "<fresh-home>"
-dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-0.80.0.tgz
+# 在 <fresh-home>/profiles/web/pnpm-workspace.yaml 追加：
+# overrides:
+#   '@lmzhen/dsh-evolution': 'file:<dist>/lmzhen-dsh-evolution-0.80.0.tgz'
 dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.80.0.tgz
+# 或 host 形态：file:<path>/lmzhen-dsh-evolution-host-0.80.0.tgz
 dsh plugin --profile <profile> --dump-config
 ```
 
-本地候选实测（0.80.0，未发布）：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。all tarball 与 runtime tarball 都在全新 0.4.0-rc.1 profile 中由 `file:` 安装；因为 0.80.0 未上 npm，all 内对 `@lmzhen/dsh-evolution@0.80.0` 的依赖需要在 profile `pnpm-workspace.yaml` 用 `overrides` 指向本地 runtime tarball。0.80.0 仅做平台线/内部执行架构兼容：真实 0.4 宿主中 doctor/params/review/curator/merge 查询与命令正常；真实模型完成深度复核、整理提名、合并作者三任务（结果经子代理作用域 `evolution_job_submit` 提交，合并生成待批 Proposal）。证据见 `audits/0.80.0/`。
-
-### 2.2 发布之后
-
-npm `latest` 当前仍是 **0.77.0**（DSH `0.3.0-rc.4`）；**npm `next` 当前是已发布的 0.79.0（DSH `0.3.0-rc.5`）**，0.3.0-rc.5 用户在目标 profile 安装 `@lmzhen/dsh-evolution-all@0.79.0` 或 `@lmzhen/dsh-evolution-host@0.79.0`（或 `@next`）。**0.80.0（DSH `0.4.0-rc.1`）目前只是本工作树候选，尚未发布到 npm**；发布前不要把 0.80.0 当作 registry 可用版本。
+本地候选实测（0.80.0，最终 tarball 877,119 B / all 5,395 B / host 4,142 B）：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。真实 0.4 宿主中 doctor/params/review/curator/merge 查询与命令正常；真实模型完成深度复核、整理提名、合并作者三任务（结果经子代理作用域 `evolution_job_submit` 提交；子代理固定 `standard` preset + 作用域 shell deny；PTC/chat 父会话的 deep/nominate 也已通过）。证据、边界与发布结果见 `audits/0.80.0/` 与 `docs/developer/verification.md`。
 
 ### 2.3 从旧 1.0 home 迁移到 E2 Vault
 

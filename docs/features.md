@@ -1,6 +1,6 @@
 # 功能指南
 
-dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。当前源码树是 **0.80.0 候选**（原生适配 DSH `0.4.0-rc.1`；尚未发布；npm `next` 当前仍为 0.79.0 / DSH `0.3.0-rc.5`，`latest` 为 0.77.0）；本文以当前源码树为准，两类状态要分开看：
+dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。当前版本 **0.80.0**（原生适配 DSH `0.4.0-rc.1`；npm `next`；DSH `0.3.0-rc.5` 线使用 0.79.0，`latest` 为 0.77.0 / rc.4）；本文以当前源码树为准，两类状态要分开看：
 
 - **运行时可用的路径**：由 row 装配并由命令/工具/路由/查询直接触发的行为。本文标为“可用”。
 - **受端口/配置约束或未接的边界**：缺少宿主事件、模型、子代理或会话端口时返回明确的 typed 错误或空结果，不会伪造成功。汇总见[能力边界与明确结果](#能力边界与明确结果)。
@@ -32,12 +32,12 @@ dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，
 
 ### Agency 任务交付（0.80.0，DSH 0.4）
 
-DSH `0.4.0-rc.1` 删除了子代理结构化输出协议（`outputSchema` / `result.structured`）。深度复核、合并作者、整理提名三个任务仍运行在**真实 spawn 子代理**中（保留子代理面板/目录、父预设、persona、系统提示、AGENTS.md、委派段、压缩、继承工具、route/cwd/策略、配额与读证据），但结果交付改为：
+DSH `0.4.0-rc.1` 删除了子代理结构化输出协议（`outputSchema` / `result.structured`）。深度复核、合并作者、整理提名三个任务仍运行在**真实 spawn 子代理**中（保留子代理面板/目录、persona、系统提示、AGENTS.md、委派段、压缩、route/cwd/策略、配额与读证据）；子代理由平台 `spawn` 的独立 `agentPreset` 固定为 **`standard` preset**（不继承 PTC/chat 父预设：PTC 的 `run_code` 嵌套调用在 0.4 会卡住宿主，chat 预设缺少 `skill` 等读工具），结果交付改为：
 
 - 运行时在 `agent/created` 时给该任务子代理的作用域注入一个 `evolution_job_submit` 工具（父/主 Agent/其它子代理不可见）；子代理用平台的 `skill` 工具读取被点名的技能及其资源，完成后调用一次提交工具，参数为与旧 output 完全相同的对象（`{summary,findings}` / `{target,content,sources,supportFiles?}` / `{summary,nominations}`）。
 - 提交工具内执行完整的旧业务校验（范围、目标/来源匹配、support 路径、非空、256KiB 结果上限）；校验失败作为工具错误返回，模型可修正后再提交；首个合法提交被锁定；成功后调用平台 `exec.concludeTurn()` 收尾。最终 assistant 文本只是摘要，不解析、不用于结果。
 - 成功条件仍是原生子代理 `stopReason=completed` 且存在合法提交；无提交或未完成 → `JOB_FAILED`（与旧 Job 失败路径一致）；对象交回后下游校验失败 → `JOB_OUTPUT_INVALID`；120s 超时、并发 1、busy、取消、active-child 与 `childSessionId` 绑定保持不变。合并提案/AuxModel 二次复核/审批/undo、复核/整理文本拼装与 run 记录字段不变。
-- 任务提示要求子代理用 `skill` 工具取证，并明确不要在任务中调用 `skill_manage`/`memory` 或 shell 探索工作区（子代理仍继承父工具面，写工具按旧规则被 `job-child-read-only` 拒绝）。这是内部提示词约束，不新增/删除用户命令、配置或页面；`evolution_job_submit` 不是主 Agent 的模型工具。
+- 任务提示要求子代理用 `skill` 工具取证，并明确不要在任务中调用 `skill_manage`/`memory` 或 shell 探索工作区；同时在任务子代理作用域调用 `tools.restrict({deny:['pwsh','bash','terminal']})` 并 **fail-closed**（无法建立作用域限制的任务不启动）。写工具按旧规则被 `job-child-read-only` 拒绝。`terminal_*` 系列工具与第三方 cua 工具未列入 deny；standard 预设默认不挂这些工具，但额外安装了 terminal/cua 插件的 profile 仍可能暴露它们。这是内部任务子代理工具面的收紧，不新增/删除用户命令、配置或页面；`evolution_job_submit` 不是主 Agent 的模型工具。标准、PTC、chat 三种父预设的真实模型冒烟（deep/nominate；合并作者为标准预设）均通过，无宿主卡死。
 - `docs/tools.md` 只列主 Agent 面向的工具；`evolution_job_submit` 是任务子代理内部交付工具，不在主 Agent 工具目录中。
 
 ### 模型白名单模式（0.79.0）
@@ -389,7 +389,7 @@ DSH `0.4.0-rc.1` 删除了子代理结构化输出协议（`outputSchema` / `res
 | `/skill-domain generate` | 已按 DCR-12 退役，不再注册 | — |
 | 记忆自动注入（systemPrompt） | 已注册 evolution-memory systemPrompt section（order 700）并写 memory.inject evidence | preset 隔离细化 |
 | 技能搜索发现域卡片/目录裁剪 | 搜索基础可用；域裁剪与卡片投影未启用 | 域生成与 projection 接线 |
-| 工作台/设置页真实渲染 | DSH 0.3.0-rc.5：0.78.0 在 registry fresh + clean Vault 的隔离 rc.5 宿主完成改动预览/技能详情 29/29 Chrome 验收（`audits/0.78.0/`）；0.72.2–0.77.0 的设置页/configForms/locale 验收在 rc.4；0.80.0 在隔离 0.4.0-rc.1 宿主完成 API/命令/真实模型三任务冒烟（`audits/0.80.0/`） | 0.80.0 的 10 页 UI 全量点击、PTC 路径、桌面端与暗色/多语未在本轮重跑；旧 0.78.0 未重跑项仍如实保留 |
+| 工作台/设置页真实渲染 | DSH 0.3.0-rc.5：0.78.0 在 registry fresh + clean Vault 的隔离 rc.5 宿主完成改动预览/技能详情 29/29 Chrome 验收（`audits/0.78.0/`）；0.72.2–0.77.0 的设置页/configForms/locale 验收在 rc.4；0.80.0 在隔离 0.4.0-rc.1 宿主完成 API/命令、工作台加载冒烟与真实模型 standard/PTC/chat 任务验证（`audits/0.80.0/`）；发布后 registry fresh 验收见 `audits/0.80.0/RELEASE-EVIDENCE.md` | 0.80.0 的 10 页逐页全量点击、暗色/多语/390 与桌面端未在候选阶段重跑；旧 0.78.0 未重跑项仍如实保留 |
 
 其余已确认的边界：host 无 UI/模型写工具；`skill-health` 行出厂禁用；`history.stats` 的旧 usage/feedback 全量聚合未含（旧路由映射到 `overview`，见 [commands.md](commands.md#旧路由映射)）。
 

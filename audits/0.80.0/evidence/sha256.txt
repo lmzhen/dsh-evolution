@@ -1,3 +1,3 @@
-e9773d7a2aac323850a8249bd1e17e7bc38c037ebbb02c57fce3585f447b790d  lmzhen-dsh-evolution-0.80.0.tgz
-a89cada164f600fcc02d5e172eb682eef7bdfd4019a610715e6357ee86bc2eea  lmzhen-dsh-evolution-all-0.80.0.tgz
-9174c89162f413b5fe615e19264ad714e7e03ccfbeaa803ad1790afeb04d7cf0  lmzhen-dsh-evolution-host-0.80.0.tgz
+766cf965f7f9ba24e493181893d94ff2a2080e5c8f52f827cd7891fd514fdff7  lmzhen-dsh-evolution-0.80.0.tgz
+02c2b9840364a442971b9154a4bb76b4a2a1dc72ed27c6a9d1cf7d32c2511205  lmzhen-dsh-evolution-all-0.80.0.tgz
+f358b035045fc88639800d5da37e1c9b9b73f03de19bfb3d8b444c3531e34a8b  lmzhen-dsh-evolution-host-0.80.0.tgz

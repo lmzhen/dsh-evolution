@@ -1,8 +1,9 @@
 /**
  * Native subagent task executor.
  *
- * Uses the platform's real spawn subagent (so the child inherits the parent's preset, persona,
- * system prompt, tools, compaction, model route, cwd, evidence accounting and subagent catalog),
+ * Uses the platform's real spawn subagent on the independent `standard` preset (so a PTC/chat parent
+ * cannot drag the child into its run_code/restricted tool surface, while the child still gets the
+ * platform persona, system prompt, tools, compaction, route/cwd, evidence accounting and catalog),
  * attaches one internal AgentOptions token, and lets the OutcomeInjector add the child-scoped
  * submit tool. The platform structured-output protocol is not used: completion requires a native
  * `completed` stop reason plus a validated submitted outcome.
@@ -11,6 +12,9 @@ import { EvolutionError } from '../shared/error.ts'
 import { getTaskDefinition } from './definitions.ts'
 import { JOB_TOKEN_OPTION, OutcomeInjector, type EventSubscribe } from './outcome-tool.ts'
 import type { TaskExecutionHandle, TaskExecutionRequest, TaskExecutorPort } from './types.ts'
+
+/** Task children run on the independent platform `standard` preset (spawn supports `agentPreset`). */
+export const TASK_CHILD_PRESET = 'standard' as const
 
 interface AgentCreatedHostLike {
   readonly get?: (id: string) => unknown
@@ -64,6 +68,7 @@ export function createPlatformTaskExecutor(get: (name: string) => unknown, subsc
       try {
         activation = await live.subagents.startActivation({
           provider: 'spawn',
+          agentPreset: TASK_CHILD_PRESET,
           parent,
           prompt: [{ type: 'text', text: request.prompt }],
           agentOptions: { [JOB_TOKEN_OPTION]: request.token },

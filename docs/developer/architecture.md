@@ -1,6 +1,6 @@
 # 架构
 
-Evolution 2.0 当前工作树是 **0.80.0 候选**（平台线 DSH `0.4.0-rc.1`，尚未发布；npm `next` 仍为 0.79.0 / DSH `0.3.0-rc.5`，`latest` 为 0.77.0 / rc.4），以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
+Evolution 2.0 当前版本 **0.80.0**（平台线 DSH `0.4.0-rc.1`；npm `next`；DSH 0.3.0-rc.5 线使用 0.79.0，`latest` 为 0.77.0 / rc.4），以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
 
 ## 三个包与目录
 
@@ -48,7 +48,7 @@ packages/
 
 - `definitions.ts`：三个 `TaskDefinition`（输入校验、prompt、旧 output schema、完整业务校验、`toProposalDraft`/文本/提案的 sink 契约、固定 120s/并发 1/输入上限）；prompt 追加“用平台 `skill` 工具取证、不要用 `skill_manage`/`memory` 或 shell 探索”的只读任务指引与 `evolution_job_submit` 提交指引。
 - `coordinator.ts`：`TaskCoordinator` 负责 run 状态机、持久 run 记录/租约心跳、120s 超时、并发/busy、父/命令取消、`childSessionId` 与 active-child fencing、孤儿恢复；保留旧错误码（`JOB_UNAVAILABLE`/`JOB_FAILED`/`JOB_TIMEOUT`/`JOB_INTERRUPTED`/`JOB_OUTPUT_INVALID`）与 `run_*` 记录形状；不包含平台/LLM/工具细节。
-- `executor.ts` + `outcome-tool.ts`：`createPlatformTaskExecutor` 用真实 `subagents.startActivation({provider:'spawn'})` 启动子代理（不传已删除的 `outputSchema`）；用 `agentOptions.evolutionJobToken` 内部标记关联本次 run；在 `agent/created`（首个模型装配前）通过 `agent.ctx.inject(['tools'], ...)` 仅向该子代理作用域注册 `evolution_job_submit`。工具执行完整校验（与 Coordinator 双校验）、首合法提交锁定、`exec.concludeTurn()` 收尾；最终 assistant 文本不解析；无提交/非 completed → 任务失败；子代理目录/面板/父预设/persona/系统提示/AGENTS.md/委派段/压缩/继承工具/route/cwd/策略/配额/读证据/usage 均沿用平台。
+- `executor.ts` + `outcome-tool.ts`：`createPlatformTaskExecutor` 用真实 `subagents.startActivation({provider:'spawn'})` 启动子代理（不传已删除的 `outputSchema`；显式 `agentPreset:'standard'`，避免 PTC `run_code`/chat 工具过滤影响任务）；用 `agentOptions.evolutionJobToken` 内部标记关联本次 run；在 `agent/created`（首个模型装配前）通过 `agent.ctx.inject(['tools'], ...)` 仅向该子代理作用域注册 `evolution_job_submit`，并调用 `ctx.tools.restrict({deny:['pwsh','bash','terminal']})` 且 fail-closed（失败即 `JOB_UNAVAILABLE submit-tool-unavailable`）。工具执行完整校验（与 Coordinator 双校验）、首合法提交锁定、`exec.concludeTurn()` 收尾；最终 assistant 文本不解析；无提交/非 completed → 任务失败；子代理目录/面板/persona/系统提示/AGENTS.md/委派段/压缩/route/cwd/策略/配额/读证据/usage 均沿用平台；真实 terminal_* 与第三方 cua 工具未 deny。
 - `gateway.ts`/`merge-author.ts`/`row-bridge.ts`：`createAgencyRuntime` 把平台 executor 绑定到 Coordinator；`runTask` 保持 `{ok,runId,result}|{code,params}` 旧返回；merge 作者适配保持 actor/origin 映射、结果投影、proposalId/错误形状；rows 只换接线，输出文本/提案/审批/undo 逻辑不变。
 - `child-fence.ts`/`run-ledger.ts`：`job-child-read-only` 与 active-child 语义、`VaultRunLedger` 持久读面继续覆盖旧契约；`types.ts` 为 Runtime 自有类型（不依赖旧 jobs/port 抽象）。
 
@@ -80,10 +80,10 @@ packages/
 
 ## 门禁、预算与测试
 
-- G01 预算（0.80.0 适配后代更新）：`src.total<=50,000`；`shared<=2,712`；`vault<=2,600`、`change<=5,000`、`diagnosis<=2,200`、`agency<=1,500`（取代旧 `jobs<=1,000`，包含新 Runtime 与提交工具注入/校验）、`migrate<=2,500`、`kernel<=4,000`、`platform<=4,000`、`rows<=1,500`、`client<=10,000`、文件<=380、单文件<=600、函数<=100 行。0.80.0 候选实测：`src.total=45,904`（`agency=1,246`、`rows=1,498`、`platform=4,000`、`shared=2,709`、`maxFile=598`）；`tests.lines=24,255` / 139 specs / 653 tests；详见 [verification.md](verification.md)。
+- G01 预算（0.80.0 适配后代更新）：`src.total<=50,000`；`shared<=2,712`；`vault<=2,600`、`change<=5,000`、`diagnosis<=2,200`、`agency<=1,500`（取代旧 `jobs<=1,000`，包含新 Runtime 与提交工具注入/校验）、`migrate<=2,500`、`kernel<=4,000`、`platform<=4,000`、`rows<=1,500`、`client<=10,000`、文件<=380、单文件<=600、函数<=100 行。0.80.0 最终候选实测：`src.total=45,916`（`agency=1,258`、`rows=1,498`、`platform=4,000`、`shared=2,709`、`maxFile=598`）；`tests.lines=24,280` / 139 specs / 655 tests；详见 [verification.md](verification.md)。
 - G02 结构：层依赖 `shared` 为叶子；`vault` 只 shared/platform/agency；`change` 只 shared/vault；`agency` 只 agency/shared/change（后者仅为 VaultHome 打开端口）；`domain` 只 shared/kernel 公共类型/自身/诊断；`platform` 允许 shared/kernel 锁端口与 @deepseek-ai；`migrate` 允许 migrate/shared/kernel/platform/domain/vault；`rows` 允许 rows/kernel/domain/platform/agency/shared。
 - G03 生成物：`shared/capabilities.ts` → 3×8 locale + 2 patch + `gen-registry.json`；G04 过期登记（0.80.0：migrator 续期至 0.81.0 的显式债务，零 waiver）；G05 平台契约（0.4.0-rc.1 冻结契约 + 12 个源码锚点，live 12 checks，`startActivation` 仅允许 `agency/executor.ts`/platform）；G06 parity 显式 DCR-21 白名单；G07 mutation anchors；G08 release artifacts。
-- 全量测试当前 **653 tests / 139 specs，653 pass / 0 fail / 0 skip**（0.80.0 候选新增 `agency/` 与 `platform/task-executor` 合同测试；见 [verification.md](verification.md)）；测试预算 `tests.lines<=55,000`、spec<=450。
+- 全量测试当前 **655 tests / 139 specs，655 pass / 0 fail / 0 skip**（0.80.0 候选新增 `agency/` 与 `platform/task-executor` 合同测试；见 [verification.md](verification.md)）；测试预算 `tests.lines<=55,000`、spec<=450。
 
 ## 读路径与客户端
 

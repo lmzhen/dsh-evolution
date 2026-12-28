@@ -2,20 +2,20 @@
 
 DeepSeek Harness 的 Evolution 1.0 **完整安装 bundle**：`@lmzhen/dsh-evolution` 运行时 + 10 个能力行 + 客户端工作台（共 **12 装载行**，1 个 bare root）。默认安装选本包。
 
-> 当前源码树是 **0.80.0 候选**（原生适配 DSH `0.4.0-rc.1`，尚未发布；npm `next` 仍为 0.79.0 / DSH `0.3.0-rc.5`，`latest` 为 0.77.0 / DSH `0.3.0-rc.4`）。与 `@lmzhen/dsh-evolution-host` 互斥：先卸 `all` 再装 `host`。
+> 当前版本：**0.80.0**（原生适配 DSH `0.4.0-rc.1`；npm `next` 发布通道）。DSH `0.3.0-rc.5` 线使用 0.79.0，DSH `0.3.0-rc.4` 线使用 `latest` 0.77.0。与 `@lmzhen/dsh-evolution-host` 互斥：先卸 `all` 再装 `host`。
 
 ## 安装
 
 ```bash
-# DSH 0.4.0-rc.1：0.80.0 目前只在本地 tarball（未发布）；先在 profile pnpm-workspace.yaml 的 overrides 指向 runtime tarball
-dsh plugin --profile web add file:<overlay>/packages/evolution/dist/lmzhen-dsh-evolution-all-0.80.0.tgz
-# 已发布通道：DSH 0.3.0-rc.5 用 0.79.0；DSH 0.3.0-rc.4 用 0.77.0
+# DSH 0.4.0-rc.1（npm next 的 0.80.0）
+dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.80.0
+# 旧平台线：DSH 0.3.0-rc.5 用 0.79.0；DSH 0.3.0-rc.4 用 0.77.0
 dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.79.0
 # 重启宿主后，Web 端侧栏出现「能力进化」工作台；设置页出现 7 张家族卡片（44 字段 + 诊断）
 ```
 
 - 装载行（12）：`runtime`、`memory`、`skills`、`skill-authoring`、`skill-search`、`skill-health`、`review`、`evolution-approval`、`curator`、`merge`、`maintenance`、`ui`（bare root）。
-- 依赖：`@lmzhen/dsh-evolution`（同版本）+ 平台依赖（包清单解析 `@deepseek-ai/dsh-atomic-write` / `@deepseek-ai/dsh-error` 精确 `0.4.0-rc.1`；`@deepseek-ai/schemastery` 走 npm 依赖）。本地候选需用 profile overrides 解析未发布的 runtime tarball。
+- 依赖：`@lmzhen/dsh-evolution`（同版本）+ 平台依赖（包清单解析 `@deepseek-ai/dsh-atomic-write` / `@deepseek-ai/dsh-error` 精确 `0.4.0-rc.1`；`@deepseek-ai/schemastery` 走 npm 依赖）。
 - 要求：Node `^24.22.3 || >=26.13.1`。
 
 ## 能做什么

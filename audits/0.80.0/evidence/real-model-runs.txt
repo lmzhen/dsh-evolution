@@ -1,0 +1,30 @@
+2026-12-27T16:58:20.551Z run_run_251a830153434ea6 review.deep failed dur=922 child=65a9b1d2-c6e8-4962-882a-c511f2eb5188 :: 
+2026-12-27T16:58:21.491Z run_run_1573151cb04f4cae curator.nominate failed dur=526 child=d2d6f243-7c58-4ff0-9612-2c2ebfae82da :: 
+2026-12-27T16:58:22.045Z run_4425b73635f74f2d curator succeeded dur=220 child=- :: 
+2026-12-27T17:00:13.911Z run_run_4d74979c2ab84cfb review.deep completed dur=17099 child=1bbfff2b-fb89-4c4f-bad7-f19d748e40dc :: skill -> glob ->  -> read -> send_message ->  -> evolution_job_submit(submit) -> 
+2026-12-27T17:00:31.191Z run_run_c4949ed5ddfc422a curator.nominate failed dur=463128 child=f3700d7d-98e4-45ba-9c84-8076f20338b0 :: 
+2026-12-27T17:08:14.320Z run_run_db42d003b4694c02 review.deep completed dur=10878 child=9ea54e8e-ae22-4460-9d44-b87938992fb2 :: skill -> skill_manage ->  -> evolution_job_submit(submit) -> 
+2026-12-27T17:08:32.909Z run_run_08c9907d528d4147 curator.nominate failed dur=649519 child=f7694805-55fa-4743-9b6b-1c39f4c8ec97 :: skill_manage ->  -> skill_manage ->  -> skill_manage ->  -> pwsh
+2026-12-27T17:19:22.434Z run_run_9ed47ebf9a434a46 curator.nominate completed dur=8478 child=bfc57e94-18ba-45b8-b7e7-72c86dfd192f :: skill -> evolution_job_submit(submit) -> 
+2026-12-27T17:19:47.384Z run_run_9084bc27b83a4a7f merge.author completed dur=2130 child=efe2ff6c-e50d-4eb8-a886-2298ae005cf8 :: evolution_job_submit(submit) -> 
+2026-12-27T17:20:23.505Z run_run_faa6508d61784627 merge.author completed dur=6753 child=9e148cb2-53df-4afa-8b87-841c41e0e4c3 :: skill -> skill -> evolution_job_submit(submit) -> 
+2026-12-27T17:21:48.639Z run_run_20b5a297b05e4cc0 merge.author completed dur=6877 child=fbc45f3d-2a44-4ca0-ac6f-fcd7b13dbddb :: skill -> skill -> evolution_job_submit(submit) -> 
+2026-12-27T17:28:36.963Z run_run_261db3b7b6b74556 review.deep completed dur=5489 child=1c43b57e-03ce-4715-864c-6e7723574236 :: skill -> evolution_job_submit(submit) -> 
+2026-12-27T17:38:28.609Z run_run_68af3acf121f433b review.deep completed dur=9101 child=1f27bf79-f555-4edb-b66c-b141a7da2323 :: skill ->  -> skill_search ->  -> evolution_job_submit(submit) -> 
+2026-12-27T17:38:38.547Z run_run_a1a69b034313427a curator.nominate completed dur=11554 child=17aae6bb-9ea9-47c0-a95d-20a821ccb14a :: skill ->  -> skill_manage ->  -> skill_manage ->  -> skill_search ->  -> skill ->  -> skill -> skill_search -> skill_search -> evolution_job_submit(submit) -> 
+2026-12-27T18:12:05.751Z run_run_0504f9e705ed49ce review.deep completed dur=12540 child=85929b28-2644-45fa-b69b-195bcb34a811 :: skill -> skill_manage ->  -> glob ->  -> read -> evolution_job_submit(submit) -> 
+2026-12-27T18:12:19.047Z run_run_076cf17a96424df0 curator.nominate completed dur=6161 child=dcb1e511-5ea2-429e-b066-0e8ee847fddc :: skill -> skill -> evolution_job_submit(submit) -> 
+2026-12-27T18:21:37.230Z run_run_eb92b3c8a9da49f1 review.deep completed dur=14653 child=b91928a5-a4e9-4f22-b919-5da983ac306a :: skill -> skill_manage ->  -> evolution_job_submit(submit) -> 
+2026-12-27T18:21:52.630Z run_run_f0b7ecaa891440f6 curator.nominate completed dur=17422 child=d70ef328-1682-4453-a68f-aa2a6c1a030a :: skill -> skill -> skill_manage ->  -> skill_manage ->  -> skill -> evolution_job_submit(submit) -> 
+2026-12-28T00:48:36.316Z run_run_af30b78208f040cd review.deep completed dur=51164 child=8b09f79b-946c-4d26-a1ea-0d9819aaef66 :: skill -> skill_manage ->  -> evolution_job_submit(submit) -> 
+2026-12-28T00:49:33.330Z run_run_747e07f98e4d4252 curator.nominate completed dur=34469 child=58db2ec4-c0bb-4456-b9d0-51faf5e0915b :: skill -> skill -> skill_manage ->  -> skill_search -> evolution_job_submit(submit) -> 
+2026-12-28T00:50:23.713Z run_run_e8b3a409a64b4b47 merge.author completed dur=16466 child=e6c4d039-cc80-4e70-9112-067fa75fd411 :: skill -> skill -> evolution_job_submit(submit) -> 
+2026-12-28T00:52:03.122Z run_run_2add2ee1fe584b55 review.deep failed dur=825123 child=6ae588d8-e463-40f0-bc01-ca0adcdead45 :: run_code
+2026-12-28T01:05:48.247Z run_run_4dd9f2b045e04cbf review.deep completed dur=52952 child=4d766903-0b81-442b-a35c-ac078cfecfb7 :: skill ->  -> skill_search ->  -> skill ->  -> skill_search -> skill_manage ->  -> skill ->  -> skill_search -> skill_search -> cordis_inspect -> cordis_inspect -> grep -> read -> read -> cordis_inspect ->  -> cordis_inspect -> evolution_job_submit(submit) -> 
+2026-12-28T01:06:52.173Z run_run_cfa3e5db97e04a02 curator.nominate completed dur=5911 child=f15f38e3-6f71-4e4f-aa40-38620b39d06d :: skill -> evolution_job_submit(submit) -> 
+2026-12-28T01:07:05.001Z run_run_10637e15b44c4cd3 review.deep completed dur=9367 child=4c1c9f46-5e31-49a2-b36a-4da542274bac :: skill -> evolution_job_submit(submit) -> 
+2026-12-28T01:07:21.381Z run_run_e2d92c641d434faa curator.nominate completed dur=7678 child=8afa3bce-2af2-4ab2-9937-7cb12e313b38 :: skill -> skill_search -> skill_manage ->  -> evolution_job_submit(submit) -> 
+2026-12-28T01:10:14.877Z run_run_98fc7d77cd004352 review.deep completed dur=95521 child=a9338bdf-2df0-4469-9f1c-f00ae2870f48 :: skill -> evolution_job_submit(submit) -> 
+2026-12-28T03:16:25.679Z run_run_04e7b4d7b07547d8 merge.author completed dur=4133 child=674df55f-35e2-4886-9877-f5f2fb113ba8 :: skill -> skill -> evolution_job_submit(submit) -> 
+2026-12-28T03:21:29.136Z run_run_6f8e524395eb43cf review.deep completed dur=12955 child=275b1a9f-a112-4749-bd29-7811444a60af :: skill -> skill_manage ->  -> skill_manage ->  -> evolution_job_submit(submit) -> 
+2026-12-28T03:21:42.708Z run_run_5b0d1d1309d0488a curator.nominate completed dur=7931 child=000d0afb-8f44-4cb6-a430-262d0ad9a944 :: skill -> skill ->  -> skill ->  -> evolution_job_submit(submit) -> 

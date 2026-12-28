@@ -140,7 +140,7 @@ test('WP5 F13 platform executor resolves late-mounted and replaced services per 
   let secondParent: unknown
   const emitChild = (agentOptions: Record<string, unknown>, childId: string): Array<{ execute(args: unknown, exec?: unknown): Promise<unknown> }> => {
     const tools: Array<{ execute(args: unknown, exec?: unknown): Promise<unknown> }> = []
-    bus.emit('agent/created', { agent: { id: childId, options: agentOptions, session: { header: { id: childId, origin: 'subagent' } }, ctx: { inject: (_deps: string[], cb: (scope: { tools: { register(tool: unknown): void } }) => void) => cb({ tools: { register: (tool: unknown) => { tools.push(tool as { execute(args: unknown, exec?: unknown): Promise<unknown> }) } } }) } } })
+    bus.emit('agent/created', { agent: { id: childId, options: agentOptions, session: { header: { id: childId, origin: 'subagent' } }, ctx: { tools: { restrict() {} }, inject: (_deps: string[], cb: (scope: { tools: { register(tool: unknown): void } }) => void) => cb({ tools: { register: (tool: unknown) => { tools.push(tool as { execute(args: unknown, exec?: unknown): Promise<unknown> }) } } }) } } })
     return tools
   }
   const makeActivation = (childId: string, parent: unknown) => async (spec: Record<string, unknown>) => {
@@ -173,11 +173,23 @@ test('OutcomeInjector registers only for a matching token and disposes cleanly',
   const state = injector.expect(requestOf({ token: 'tok' }), TASK_DEFINITIONS['review.deep'])
   assert.equal(state.toolRegistered, false)
   let registered: unknown
-  bus.emit('agent/created', { agent: { id: 'c1', options: { [JOB_TOKEN_OPTION]: 'tok' }, session: { header: { id: 'c1', origin: 'subagent' } }, ctx: { inject: (_deps: string[], cb: (scope: { tools: { register(tool: unknown): void } }) => void) => cb({ tools: { register: (tool: unknown) => { registered = tool } } }) } } })
+  bus.emit('agent/created', { agent: { id: 'c1', options: { [JOB_TOKEN_OPTION]: 'tok' }, session: { header: { id: 'c1', origin: 'subagent' } }, ctx: { tools: { restrict() {} }, inject: (_deps: string[], cb: (scope: { tools: { register(tool: unknown): void } }) => void) => cb({ tools: { register: (tool: unknown) => { registered = tool } } }) } } })
   assert.equal(state.toolRegistered, true)
   assert.equal((registered as { name?: string }).name, TASK_SUBMIT_TOOL)
   injector.release('tok')
   assert.equal(injector.stateOf('tok'), undefined)
   injector.dispose()
   assert.equal(bus.listenerCount('agent/created'), 0)
+})
+
+test('OutcomeInjector records an error and does not consider the tool usable when shell hardening is unavailable', () => {
+  const bus = createEventBus()
+  const injector = new OutcomeInjector(bus.subscribe)
+  const state = injector.expect(requestOf({ token: 'tok-no-restrict' }), TASK_DEFINITIONS['review.deep'])
+  bus.emit('agent/created', { agent: { id: 'c2', options: { [JOB_TOKEN_OPTION]: 'tok-no-restrict' }, session: { header: { id: 'c2', origin: 'subagent' } }, ctx: { inject: (_deps: string[], cb: (scope: { tools: { register(tool: unknown): void } }) => void) => cb({ tools: { register() {} } }) } } })
+  assert.equal(state.toolRegistered, true)
+  assert.equal(state.error instanceof Error, true)
+  assert.match((state.error as Error).message, /tools\.restrict/)
+  injector.release('tok-no-restrict')
+  injector.dispose()
 })

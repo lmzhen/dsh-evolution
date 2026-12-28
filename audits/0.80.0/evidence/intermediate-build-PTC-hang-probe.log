@@ -1,0 +1,9 @@
+create 200 67 {"type":"server-response","rpcId":"c1","result":{"ok":true,"value":{"sessionId":"session-4f9cbffa-2aa9-4c0c-af5a-51763695cdb2","agentPreset":"ptc"}}}
+session session-4f9cbffa-2aa9-4c0c-af5a-51763695cdb2 preset ptc
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+[DOMException [TimeoutError]: The operation was aborted due to timeout]
+
+Node.js v26.15.1

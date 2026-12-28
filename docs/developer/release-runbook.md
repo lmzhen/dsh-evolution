@@ -1,16 +1,16 @@
 # 发布 Runbook
 
-## 0.80.0 候选（DSH 0.4.0-rc.1，未发布）
+## 0.80.0（DSH 0.4.0-rc.1；用户已批准发布，tag/CI 执行中）
 
-**状态：实现/候选验证完成，未发布、未打 tag、未签发布复核。** npm `next` 仍为 0.79.0（DSH 0.3.0-rc.5），`latest` 仍为 0.77.0（DSH 0.3.0-rc.4）；0.80.0 只存在于本轮 lab overlay `D:\dsh\_lab\evolution-1.0\overlay-040\packages\evolution\dist\`。发布前必须经用户明确批准、独立复核与发布期门禁 G09–G12，不能用本文档或历史 receipt 冒充发布证据。
+**状态：发布准备完成，等待 tag CI 发布；发布后结果与证据回填到本节及 `audits/0.80.0/RELEASE-EVIDENCE.md`（post-tag 提交，不回移 tag）。** npm `next` 在发布前仍为 0.79.0（DSH 0.3.0-rc.5），`latest` 为 0.77.0（DSH 0.3.0-rc.4）；本地候选在 `overlay-040\packages\evolution\dist\`。用户已明确批准发布；独立发布复核 P1 问题已修复/重验（见 verification 与 IMPLEMENTATION-EVIDENCE）。G09–G12 在 1.0 workflow 中不执行（仅 G01–G08），不冒充签发；G11 历史夹具 FAIL 不冒充 0.80 证据。
 
 - 范围：平台线 `0.3.0-rc.5` → `0.4.0-rc.1`；三包 `0.80.0`；`src/agency/` 取代旧 `src/jobs/`（真实子代理 + 子作用域 `evolution_job_submit` 提交工具；旧结构化输出协议不再使用）；保留全部用户可感命令/配置/页面/工具动作/审批/白名单/上下文/迁移器；修复 `FAMILY_VERSION` 历史漂移为 `0.80.0`。
 - 变更文档：`audits/evolution-native-0.4/EVOLUTION-3.0-NATIVE-DESIGN.md`（v7）与 `audits/0.80.0/IMPLEMENTATION-EVIDENCE.md`。
-- 候选构建/打包：`overlay-040`；最终 runtime 876,965 B / all 5,512 B / host 4,217 B；`prepare-release` 0 audit violation；`engines.dsh`/平台依赖精确 `0.4.0-rc.1`。sha256 见 `audits/0.80.0/evidence/sha256.txt`。
-- 回归：全量 653/653 tests pass；G01–G08 8/8 PASS（G07 25/25、G08 3/3 tarballs）；`doc-links` PASS；预算 `src.total=45,904/50,000`、`agency=1,246/1,500`（platform/rows/shared/fn 余量极紧）。
-- 真实宿主：隔离 0.4.0-rc.1 Web 宿主（全新 `home-080-real`，all 12 行；`home-080-host` 安装 host 8 行）完成 API/命令/工作台 UI 冒烟；真实模型完成深度复核、整理提名、合并作者（生成待批 Proposal 并成功 approve 应用）。三任务各 1 次成功冒烟，**未做旧/新预注册 A/B**。
-- 必须带入发布说明的边界/观察：①任务子代理继承父工具面；首次 curator nominate 真实模型尝试 `pwsh` 导致隔离宿主卡住（未定位平台/环境根因；旧 0.79 同样继承工具），已加 prompt 指引要求用平台 `skill` 工具取证、不用 `skill_manage`/shell，并在任务子代理作用域 deny `pwsh`/`bash`/`terminal`（内部安全收紧；最终 artifact 标准 preset 真实模型 deep/nominate 复测通过）；chat/PTC 预设下 deny 是否覆盖 `run_code`/其它壳工具未验证（独立复核 P1 已缓解未全关）。②旧功能 0.4 全链路前置门未全跑（aux 自动复核写、审批/TTL、白名单写入、PTC、迁移器、10 页全量交互、host 启动、desktop 未跑）。③回退整套降级（0.3.0-rc.5 + 0.79.0）未实测读 0.80 新 run/子代理会话/Vault；schema 未改，按设计兼容。④G09–G12 未在候选阶段通过；发布前需独立复核、真实模型 A/B/剩余旧功能验证、registry fresh 与发布证据。⑤实现阶段独立复核 P0=0/PASS WITH FIXES，遗留事项见 verification。
-- 升级/回退口径：0.79.0 只配 DSH 0.3.0-rc.5，0.80.0 只配 0.4.0-rc.1；回退=整套降级或恢复升级前备份；不改 Vault schema/配置 key/默认值。未发布前不要向用户给出 `npm install @0.80.0` 的指引；本地候选安装需 profile overrides 指向本地 runtime tarball（见 getting-started）。
+- 候选构建/打包：`overlay-040`；最终 runtime 877,119 B / all 5,395 B / host 4,142 B（sha 见 `audits/0.80.0/evidence/sha256.txt`）；`prepare-release` 0 audit violation；`engines.dsh`/平台依赖精确 `0.4.0-rc.1`；三包 README 为 npm 发布口径；冻结台账 130/130、assets exit 0。
+- 回归：全量 **655/655 tests pass**；G01–G08 **8/8 PASS**（G05 live 12 checks、G07 25/25、G08 3/3 tarballs，files 347/13/13，all 12/host 8）；`doc-links` PASS；预算 `src.total=45,916/50,000`、`agency=1,258/1,500`（platform/rows/shared/fn 余量极紧）。
+- 真实宿主（最终候选）：隔离 0.4.0-rc.1 Web 宿主 `home-080-real`（all 12 行）真实模型：标准 preset deep/nominate + merge pair zeta/eta→theta 生成提案并 approve 应用；**PTC 与 chat 父会话的 deep/nominate 均成功**（修复：子代理固定 `agentPreset:'standard'` + 作用域 shell deny fail-closed；中间构建继承 PTC 父 preset 时发现 `run_code→tools.skill` 卡死，已记录并修复）；headless Chrome 打开工作台/导航/0 console error。host-only `home-080-host` 可启动、`agentPreset:'standard'` 存在、8 行；但 host 形态 `skills.catalog.enabled=false`，deep 子代理无法读技能、转 glob 探索导致 180s 无响应（既有形态限制，见 verification；发布后 host 只验安装/启动/8 行/API）。
+- 必须带入发布说明的边界/观察：①任务子代理固定 `standard` preset（不继承 PTC/chat 父 preset）；prompt 取证指引 + 子作用域 deny `pwsh`/`bash`/`terminal` 且 fail-closed；真实模型 standard/PTC/chat 均通过，无 pwsh/run_code 调用；真实 terminal 工具名 `terminal_open…terminal_close` 与第三方 cua 未 deny、`standard` 默认为空但额外插件 profile 可能暴露；standard roster 缺失时任务失败。②旧功能 0.4 全链路前门未全跑（aux 写/inject/notice/wake、审批/TTL、白名单写入、迁移器、10 页全量交互、desktop）；仅三任务真实模型冒烟与 655 单测，不是 A/B。③回退整套降级（0.3.0-rc.5 + 0.79.0）未实测读 0.80 新数据；schema 未改。④G09–G12 未签、G11 既有夹具 FAIL；CI 只跑 G01–G08；发布后 registry fresh all/host 安装、UI、真实模型与字节绑定为必做。⑤host-only 深度任务限制见 verification。⑥实现/发布复核记录见 `audits/0.80.0/RELEASE-EVIDENCE.md`（post-tag）。
+- 升级/回退口径：0.79.0 只配 DSH 0.3.0-rc.5，0.80.0 只配 0.4.0-rc.1；回退=整套降级或恢复升级前备份；不改 Vault schema/配置 key/默认值。发布后从 npm 安装 `@lmzhen/dsh-evolution-all@0.80.0`（DSH 0.4.0-rc.1，dist-tag `next`）；`latest` 仍为 0.77.0（rc.4），rc.5 用户用 0.79.0。
 
 ## 0.79.0 正式发布结果
 
@@ -141,7 +141,7 @@
 
 - P0/P1 独立复核问题清零（保护矩阵/迁移安全/入口/release workflow/门禁不再放宽/文档与 freeze ledger 同步）；
 - G01–G08 全绿（含当前 `scripts.lines=8,000` 预算边界与 clean checkout 演练）；G09–G12 需要真实发布输入；
-- 全量测试通过（0.80.0 候选：651 tests；设置 `DSH_EVOLUTION_PLATFORM_SOURCE=<0.4 source>/packages` 后 WP0 source anchor 执行；见 `audits/0.80.0/evidence/full-tests.log`），源码/测试不得因修复再明显膨胀，必要新增在 43 文档记录；
+- 全量测试通过（0.80.0：655 tests；设置 `DSH_EVOLUTION_PLATFORM_SOURCE=<0.4 source>/packages` 后 WP0 source anchor 执行；见 `audits/0.80.0/evidence/full-tests.log`），源码/测试不得因修复再明显膨胀，必要新增在 43 文档记录；
 - 独立复核人签发新 7 轴 receipt（budget/structure/parity/platform-contract/migration/real-machine/release），附 host-readings；旧 0.70.1 证据不得复用；
 - 真实 1.0 home 副本执行 `plan→stage→verify→switch→rollback`（含备份可回滚）并在发布说明留证据；
 - 仓库所有最终变更（含当前未跟踪的源码/测试文件）经审阅后按切片 commit（仅在用户解除 commit 限制后）。
@@ -159,9 +159,9 @@ node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 
 产物在 `<overlay>/packages/evolution/dist/`：三个 0.80.0 tarball + `manifest.json` + `publish-order.json`。当前 lab 参考工件（README/代码仍可能随后续改动变化，须重新生成；0.80.0 候选实测，sha256 见 `audits/0.80.0/evidence/sha256.txt`）：
 
 - expiry：migrator `migrate-v1-e2` 续期至 **0.81.0**（为 0.80.0 续期一版的显式债务；零 waiver、G04 PASS；退役需单独数据兼容决策）。
-- runtime `lmzhen-dsh-evolution-0.80.0.tgz`（最终候选实测 876,554 B）
-- all `lmzhen-dsh-evolution-all-0.80.0.tgz`（最终候选实测 5,512 B）
-- host `lmzhen-dsh-evolution-host-0.80.0.tgz`（最终候选实测 4,217 B）
+- runtime `lmzhen-dsh-evolution-0.80.0.tgz`（最终候选实测 877,119 B）
+- all `lmzhen-dsh-evolution-all-0.80.0.tgz`（最终候选实测 5,395 B）
+- host `lmzhen-dsh-evolution-host-0.80.0.tgz`（最终候选实测 4,142 B）
 - G08：`node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evolution/dist`
 
 `evolve-migrate` bin 指向 `lib/migrate.js`（shebang + realpath 判断）；打包后必须实测安装包/符号链接 `.bin` 执行 smoke（POSIX symlink 与 Windows shim）。

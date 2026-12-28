@@ -169,11 +169,19 @@ export class OutcomeInjector {
         state.toolRegistered = true
         if (childId !== undefined) state.childSessionId = childId
       })
+      if (state.error !== undefined) return
       // Defence in depth: the task only needs skill/file reads + the submit tool. Denying shell/terminal tools in the
       // child scope prevents the observed 0.4 pwsh/sandbox stall when a model ignores the prompt and explores the host.
-      // Unknown deny names are harmless; failure here is best-effort and the prompt guidance still applies.
-      if (typeof ctx.tools?.restrict === 'function') {
-        try { ctx.tools.restrict({ deny: TASK_CHILD_DENIED_TOOLS }) } catch { /* prompt guidance remains the fallback */ }
+      // This is fail-closed: a task child without a working scoped restriction is not started (all three tasks can
+      // deliver through the submit tool without a shell, so the capability loss is intentional and bounded).
+      if (typeof ctx.tools?.restrict !== 'function') {
+        state.error = new Error('subagent scope does not expose tools.restrict for task shell hardening')
+        return
+      }
+      try {
+        ctx.tools.restrict({ deny: TASK_CHILD_DENIED_TOOLS })
+      } catch (error) {
+        state.error = error
       }
     } catch (error) {
       state.error = error

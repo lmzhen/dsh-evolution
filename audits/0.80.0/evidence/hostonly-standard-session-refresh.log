@@ -1,0 +1,2 @@
+create 200 76 {"type":"server-response","rpcId":"c1","result":{"ok":true,"value":{"sessionId":"session-ef150e2d-4d79-4f30-a891-ff022b6e8b02","agentPreset":"standard"}}}
+CMD /evolution skills refresh => 200 319 {"type":"server-response","rpcId":"rvn5i8","result":{"ok":true,"value":{"commandId":"cmd-027c9aef-1","result":{"kind":"success","text":"已刷新：imported=1 deleted=0 issues=0 rev=1"}}}}

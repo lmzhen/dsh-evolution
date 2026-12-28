@@ -138,6 +138,7 @@ export function createFakeSubmitPlatform(options: {
   readonly autoSubmit?: (spec: Record<string, unknown>, tools: FakeChildTool[]) => unknown | Promise<unknown>
   readonly childId?: string
   readonly origin?: string
+  readonly restrictThrows?: boolean
 }): FakeSubmitPlatform {
   const parent = { id: options.parentId }
   const activations: FakeActivation[] = []
@@ -167,7 +168,7 @@ export function createFakeSubmitPlatform(options: {
               })
             }
           },
-          tools: { restrict(filter: unknown) { restrictCalls.push(filter) } },
+          tools: { restrict(filter: unknown) { if (options.restrictThrows) throw new Error('restrict unavailable'); restrictCalls.push(filter) } },
         },
       }
       const result = deferred<unknown>()

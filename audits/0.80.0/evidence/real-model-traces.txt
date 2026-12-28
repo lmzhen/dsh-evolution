@@ -1,43 +1,46 @@
-# Real-model task traces (decoded from isolated host 3190 session logs)
-# Source: D:\dsh\_lab\evolution-1.0\home-080-real\sessions\--D-dsh-_lab-evolution-1.0--\<child-id>\session.v4.jsonl.zstd
-# Mapping from Vault runs table (run id -> kind -> status -> child_session_id)
+# Real-model task runs — accurate mapping (isolated host port 3190, DSH 0.4.0-rc.1)
+# Sources: Vault runs table in home-080-real\evolution\state.db; child session logs
+#   home-080-real\sessions\--D-dsh-_lab-evolution-1.0--\<child-id>\session.v4.jsonl.zstd
+# All timestamps below are UTC as stored (local = UTC+8). Harness protocol: tool/call names in order.
+# `skill_manage` calls were rejected with [PROTECTED] job-child-read-only; `skill`/`skill_search`/`read` succeeded.
+# No successful final-candidate child called pwsh/bash/terminal or run_code.
 
-run_run_251a830153434ea6  review.deep       failed    65a9b1d2-c6e8-4962-882a-c511f2eb5188  (no credential; pre-model failure)
-run_run_1573151cb04f4cae  curator.nominate  failed    d2d6f243-7c58-4ff0-9612-2c2ebfae82da  (no credential; pre-model failure)
-run_run_db42d003b4694c02  review.deep       completed 9ea54e8e-ae22-4460-9d44-b87938992fb2
-  tool/call skill {"name":"alpha"} -> ok
-  tool/call skill_manage {"action":"inspect","name":"alpha"} -> Error: [PROTECTED] job-child-read-only
-  tool/call evolution_job_submit {summary, findings} -> Result accepted
-run_run_261db3b7b6b74556  review.deep       completed 1c43b57e-03ce-4715-864c-6e7723574236
-  tool/call skill {"name":"alpha"} -> ok
-  tool/call evolution_job_submit {summary, findings} -> Result accepted
-run_run_9ed47ebf9a434a46  curator.nominate  completed bfc57e94-18ba-45b8-b7e7-72c86dfd192f
-  tool/call skill {"name":"alpha"} -> ok
-  tool/call evolution_job_submit {summary, nominations} -> Result accepted
-run_run_20b5a297b05e4cc0  merge.author      completed fbc45f3d-2a44-4ca0-ac6f-fcd7b13dbddb  (approved: prop_51fe6cf9926b48cd)
-  tool/call skill {"name":"alpha"} -> ok
-  tool/call skill {"name":"beta"} -> ok
-  tool/call evolution_job_submit {target:"gamma", content, sources, supportFiles} -> Result accepted
-run_run_9084bc27b83a4a7f  merge.author      completed efe2ff6c-e50d-4eb8-a886-2298ae005cf8
-  tool/call evolution_job_submit {target:"gamma", content, sources} -> Result accepted
-run_run_68af3acf121f433b  review.deep       completed 1f27bf79-f555-4edb-b66c-b141a7da2323  (final artifact)
-  tool/call skill {"name":"alpha"} -> Error: skill "alpha" is unknown or no longer available (archived after merge)
-  tool/call skill_search {"query":"alpha"} -> Found 0
-  tool/call evolution_job_submit {summary, findings:[]} -> Result accepted
-run_run_a1a69b034313427a  curator.nominate  completed 17aae6bb-9ea9-47c0-a95d-20a821ccb14a  (final artifact)
-  tool/call skill {"name":"alpha"} -> Error: unknown/unavailable (archived)
-  tool/call skill_manage {"action":"list"} -> Error: [PROTECTED] job-child-read-only
-  tool/call skill_manage {"action":"inspect","name":"alpha"} -> Error: [PROTECTED] job-child-read-only
-  tool/call skill_search {"query":"alpha","limit":20} -> Found 0
-  tool/call skill {"name":"Alpha"} -> invalid skill name
-  tool/call skill {"name":"gamma"} -> ok
-  tool/call skill_search {"query":"acceptance checks"} -> Found 1 (gamma)
-  tool/call skill_search {"query":"merge"} -> Found 1 (gamma)
-  tool/call evolution_job_submit {summary, nominations} -> Result accepted
+## Builds
+# A (02:19 local, 876,965 B, sha e977…): best-effort shell deny, child inherited parent preset.
+#   Verified: review.deep run_eb92 (02:21), curator.nominate run_f0b7 (02:21) — both success.
+# B (02:44 local, 876,896 B): fail-closed shell deny + npm-ready README, child still inherited parent preset.
+#   Verified: review.deep run_af30, curator.nominate run_747e, merge.author run_e8b3 + approve prop_374d… (08:48–08:50 local) — success.
+#   PTC parent run_2add (08:52 local): child 6ae588d8 called run_code → tools.skill({name:"delta"}); host event loop stalled;
+#   HTTP unresponsive; host killed; run marked failed after 825,123 ms. This is the PTC-parent P1 found in release review.
+# C (FINAL candidate, 09:03 local, 877,119 B / sha 766cf965…; all 5,395 B / 02c2b984…; host 4,142 B / f358b035…):
+#   fail-closed shell deny + spawn agentPreset:'standard' + npm-ready README.
+#   ALL runs below marked [C] ran on this final candidate. No hang; no pwsh/bash/terminal/run_code call.
 
-# Hung pre-guidance attempt (run_run_08c9907d528d4147, curator.nominate failed):
-# child f7694805-55fa-4743-9b6b-1c39f4c8ec97:
-#   skill_manage inspect/review/list -> [PROTECTED] job-child-read-only
-#   then parallel tool/call pwsh + glob; trace ends at pwsh call with no tool/result.
-#   host 3190 became unresponsive (event loop stalled); only the host process was killed.
-# After adding prompt evidence guidance, no successful child attempted pwsh/glob in these runs.
+## Runs on final candidate C
+# [C] 01:05:48Z run_4dd9 ptc   review.deep       completed 52,952 ms  child 4d766903  (delta was archived after epsilon merge; child read/explored, then submit)
+#     tool/call: skill(delta)->search->skill->skill_search->skill_manage(blocked)->skill/search->cordis_inspect->grep->read->...->evolution_job_submit accepted
+# [C] 01:06:52Z run_cfa3 ptc   curator.nominate  completed  5,911 ms  child f15f38e3  skill(epsilon) -> evolution_job_submit accepted
+# [C] 01:07:05Z run_1063 chat  review.deep       completed  9,367 ms  child 4c1c9f46  skill(epsilon) -> evolution_job_submit accepted
+# [C] 01:07:21Z run_e2d9 chat  curator.nominate  completed  7,678 ms  child 8afa3bce  skill(epsilon) -> skill_search -> skill_manage(blocked) -> evolution_job_submit accepted
+# [C] 01:10:14Z run_98fc standard review.deep    completed 95,521 ms  child a9338bdf  skill(zeta) -> evolution_job_submit accepted
+# [C] 03:16:25Z run_04e7 standard merge.author   completed  4,133 ms  child 674df55f  skill(zeta) -> skill(eta) -> evolution_job_submit accepted
+#     proposal prop_56fbf32d728c42b7 approved: tx_afec00bc460735db04325836f670d282549ae4bae236fff30dde8dc9678ed21b (11:16 local)
+# [C] 03:21:29Z run_6f8e standard review.deep    completed 12,955 ms  child 275b1a9f  skill(epsilon) -> skill_manage(blocked)x2 -> evolution_job_submit accepted
+# [C] 03:21:42Z run_5b0d standard curator.nominate completed 7,931 ms  child 000d0afb  skill(epsilon) -> skill(...) -> evolution_job_submit accepted
+
+## Earlier runs (candidate builds A/B or earlier) — kept for history, NOT final-candidate evidence
+# 17:19Z run_9084 merge.author completed 2,130 ms child efe2ff6c direct evolution_job_submit accepted
+# 17:20Z run_faa6 merge.author completed 6,753 ms child 9e148cb2 skill(alpha)->skill(beta)->submit accepted
+# 17:21Z run_20b5 merge.author completed 6,877 ms child fbc45f3d skill(alpha)->skill(beta)->submit accepted (alpha/beta→gamma proposal prop_51fe… approved tx_6059…)
+# 17:28Z run_261 review.deep completed 5,489 ms child 1c43b57e skill(alpha)->submit accepted
+# 17:38Z run_68af review.deep completed 9,101 ms child 1f27bf79 skill(alpha fail)->search->submit accepted (alpha archived)
+# 17:38Z run_a1a6 curator.nominate completed 11,554 ms child 17aae6bb skill/search reads -> submit accepted (alpha archived)
+# 18:12Z run_0504 review.deep completed 12,540 ms child 85929b28 skill(delta)->skill_manage(blocked)->glob->read->submit accepted
+# 18:12Z run_076c curator.nominate completed 6,161 ms child dcb1e511 skill(delta)->skill(gamma)->submit accepted
+# 18:21Z run_eb92 review.deep completed 14,653 ms child b91928a5 skill(delta)->skill_manage(blocked)->submit accepted
+# 18:21Z run_f0b7 curator.nominate completed 17,422 ms child d70ef328 skill/search -> submit accepted
+# 00:48Z run_af30 review.deep completed 51,164 ms child 8b09f79b skill(delta)->skill_manage(blocked)->submit accepted
+# 00:49Z run_747e curator.nominate completed 34,469 ms child 58db2ec4 skill/search -> submit accepted
+# 00:50Z run_e8b3 merge.author completed 16,466 ms child e6c4d039 skill(delta)->skill(gamma)->submit accepted (proposal prop_374d… approved tx_36d8…)
+# 00:52Z run_2add ptc review.deep FAILED 825,123 ms child 6ae588d8 run_code(tools.skill) -> host stalled; killed (intermediate build B; fixed by standard preset in C)
+# 17:19Z–18:21Z earlier failures: run_251a/1573 pre-credential failures; run_4d74/…/08c9 curator attempts before prompt guidance (see earlier notes).

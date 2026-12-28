@@ -2,19 +2,18 @@
 
 Evolution 1.0（架构代称）的运行时、行实现与工作台：在 DeepSeek Harness（DSH）里维护技能、记忆、复核、写入审批、技能合并、生命周期整理、维护扫描与健康诊断。
 
-> 当前源码树是 **0.80.0 候选**（原生适配 DSH `0.4.0-rc.1`，尚未发布；npm `next` 仍为 0.79.0 / DSH `0.3.0-rc.5`，`latest` 为 0.77.0 / DSH `0.3.0-rc.4`）；旧 0.69.1 线已冻结。本包是 **3 包家族**的运行时核心，通常不单独安装，而是安装 `@lmzhen/dsh-evolution-all`（完整）或 `@lmzhen/dsh-evolution-host`（纯宿主）。
+> 当前版本：**0.80.0**（原生适配 DSH `0.4.0-rc.1`；npm `next` 发布通道）。DSH `0.3.0-rc.5` 线使用 0.79.0，DSH `0.3.0-rc.4` 线使用 `latest` 0.77.0；旧 0.69.1 线已冻结。本包是 **3 包家族**的运行时核心，通常不单独安装，而是安装 `@lmzhen/dsh-evolution-all`（完整）或 `@lmzhen/dsh-evolution-host`（纯宿主）。
 
 ## 安装
 
 DSH profile 安装请优先从 npm 安装 bundle：
 
 ```bash
-# DSH 0.4.0-rc.1：0.80.0 目前只在本地 tarball（未发布）；见 docs/getting-started.md 的本地候选流程
-node packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.80.0 --root <overlay>
-dsh plugin --profile web add file:<overlay>/packages/evolution/dist/lmzhen-dsh-evolution-all-0.80.0.tgz
+# DSH 0.4.0-rc.1（npm next 的 0.80.0）
+dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.80.0
 # 或仅宿主自动化（二者互斥，先卸 all 再装 host）
-dsh plugin --profile web add file:<overlay>/packages/evolution/dist/lmzhen-dsh-evolution-host-0.80.0.tgz
-# 已发布通道：DSH 0.3.0-rc.5 用 npm next 的 0.79.0；DSH 0.3.0-rc.4 用 npm latest 的 0.77.0
+dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.80.0
+# 旧平台线：DSH 0.3.0-rc.5 用 0.79.0；DSH 0.3.0-rc.4 用 npm latest 的 0.77.0
 dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.79.0
 ```
 
@@ -22,7 +21,7 @@ dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.79.0
 - `@lmzhen/dsh-evolution-host`：仅宿主自动化（8 装载行，不加载客户端；无工作台/设置面板）。
 - 本包 `@lmzhen/dsh-evolution`：runtime 与全部行模块、迁移 CLI（`lib/migrate.js`）。依赖 `@deepseek-ai/dsh-atomic-write`、`@deepseek-ai/dsh-error`、`@deepseek-ai/schemastery`、`minisearch`、`yaml`。
 
-要求：Node `^24.22.3 || >=26.13.1`；DSH 平台线 `0.4.0-rc.1`（0.80.0 候选）。未发布的 0.80.0 本地安装时，all 内对 runtime 的依赖需在 profile `pnpm-workspace.yaml` 用 `overrides` 指向本地 runtime tarball，详见 [docs/getting-started.md](../../docs/getting-started.md)。
+要求：Node `^24.22.3 || >=26.13.1`；DSH 平台线 `0.4.0-rc.1`。0.80.0 的 all/host 包依赖同版本 runtime，由 npm 正常解析；从源码构建/本地 tarball 安装流程见 [docs/getting-started.md](../../docs/getting-started.md)（本地未发布 tarball 需要在 profile `pnpm-workspace.yaml` 用 `overrides` 指向 runtime tarball）。
 
 ## 能力
 
@@ -43,7 +42,7 @@ dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.79.0
 ## 边界（诚实说明）
 
 - 已接线：`/evolution learn|review` live-agent 注入、review aux（平台 llm + 回合消息快照 + 父工具目录）、curator 自动 tick 与平台 llm 提名/restore/consolidate、merge pair 的 `merge.author` 子代理任务 + AuxModel 二次复核 + 待批 Proposal、记忆自动注入、maintenance handoff 注入、approval.restage、offload/condense。0.80.0 的深度复核/整理提名/合并作者结果由任务子代理调用内部 `evolution_job_submit` 提交（真实子代理，保留父预设/工具/目录），详见仓库 `docs/features.md#agency-任务交付0800dsh-04`。
-- 0.80.0 候选在隔离 0.4.0-rc.1 宿主完成 API/命令与真实模型三任务冒烟；10 页 UI 全量点击、PTC 路径、桌面端未在本轮重跑；0.79.0/0.78.0 的 Web fresh registry 验收保留在发布记录中。桌面端仍按用户 2026-11-18 Web-only 口径 waived（DCR-G6-1）。
+- 0.80.0 在隔离 0.4.0-rc.1 宿主完成 API/命令与真实模型三任务冒烟；发布后 registry fresh 验收与未验边界（旧功能 0.4 全链路、真实模型 A/B、桌面端等）见仓库 `docs/developer/verification.md` 与 `audits/0.80.0/`。桌面端仍按用户 2026-11-18 Web-only 口径 waived（DCR-G6-1）。
 - 发布记录与门禁证据：仓库 `docs/developer/verification.md`、`docs/developer/release-runbook.md`；本轮发布证据在仓库审计台账（`full-code-audit-2026-12-15/40-round12-release-record.md`）。
 
 ## 仓库与问题
