@@ -113,6 +113,35 @@ test('allowlist is enforced at execution time: an unlisted tool never reaches th
   assert.equal(result.toolCalls, 2, 'the refused call does not consume the executed-tool budget')
 })
 
+test('aux executor offers the full parent tool catalog and replays the opaque assistant message into later rounds', async () => {
+  const assistant = { id: 'a1', role: 'assistant', content: [{ type: 'reasoning', text: 'thought' }, { type: 'tool-call', id: 'c1', name: 'memory', arguments: '{}' }], source: { kind: 'model', provider: 'p', model: 'm', replayState: { response: {}, blocks: [{}, {}] } } }
+  let offered: string[] = []
+  let replayed: unknown
+  const ports: ReviewPorts = {
+    model: {
+      async next(input) {
+        if (input.round === 1) {
+          offered = input.tools.map((tool) => tool.name)
+          return { toolCalls: [call('c1', 'memory', { action: 'add', facts: 'x' })], assistant }
+        }
+        replayed = input.conversation.turns[0]?.assistant
+        return done('d1')
+      },
+    },
+    tools: { async execute(input) { return { results: input.calls.map((c) => ({ callId: c.id, isError: false, text: 'ok' })) } } },
+    toolsCatalog: [
+      { name: 'memory', description: 'm', parameters: { type: 'object' } },
+      { name: 'skill_manage', description: 's', parameters: { type: 'object' } },
+      { name: 'skill_search', description: 'q', parameters: { type: 'object' } },
+    ],
+  }
+  const result = await runReview({ boundary: { ...BOUNDARY, toolAllow: ['memory'] }, ports, instruction: 'review' })
+  if (isReviewUnavailable(result)) return assert.fail('unexpected unavailable')
+  assert.equal(result.status, 'completed')
+  assert.deepEqual(offered, ['memory', 'skill_manage', 'skill_search', REVIEW_WAIT_TOOL_NAME, REVIEW_DONE_TOOL_NAME])
+  assert.equal(replayed, assistant)
+})
+
 test('review_done must be the only call in its batch; a mixed batch is rejected and the review stays partial without a second done', async () => {
   const { ports } = portsOf({
     turns: [

@@ -5,7 +5,7 @@
  */
 import { normalizeRoute, type ModelRoute } from '../../shared/model-whitelist.ts'
 import type { TurnSignals } from './auto-delivery.ts'
-import { isReviewNotice } from './model.ts'
+import { isReviewNotice, isReviewResultNotice, type NoticeMessage } from './model.ts'
 
 export interface TurnState {
   readonly started: boolean
@@ -16,6 +16,9 @@ export interface TurnState {
   reasonKind?: string | undefined
   readonly messages: unknown[]
   readonly signals: { toolCalls: number; userChars: number; assistantChars: number; memorySignal: boolean; skillSignal: boolean }
+  noticeObserved: boolean
+  userObserved: boolean
+  noticeTurn?: boolean
 }
 export interface TurnFeedRaw { readonly kind: string; readonly data?: unknown }
 export interface TurnFeedEvent {
@@ -57,19 +60,31 @@ function messageTextChars(message: unknown): number {
   }
   return chars
 }
+function messageSourceOf(raw: unknown): Record<string, unknown> | null {
+  const record = recordOf(raw)
+  const candidate = recordOf(record?.message) ?? record
+  return recordOf(candidate?.source)
+}
+/** Platform-injected user-role context (catalog/time/runtime snapshots) is not human input. */
+function isPlatformContext(raw: unknown): boolean {
+  const source = messageSourceOf(raw)
+  if (source === null) return false
+  if (typeof source.form === 'string') return true
+  return source.kind === 'runtime-context' || source.kind === 'skill-catalog' || source.kind === 'time-context'
+}
 function fresh(turn: number): TurnState {
-  return { started: true, routes: [], routeUnknown: false, turn, messages: [], signals: { toolCalls: 0, userChars: 0, assistantChars: 0, memorySignal: false, skillSignal: false } }
+  return { started: true, routes: [], routeUnknown: false, turn, messages: [], signals: { toolCalls: 0, userChars: 0, assistantChars: 0, memorySignal: false, skillSignal: false }, noticeObserved: false, userObserved: false }
 }
 function emptyTurn(turn: number): TurnState { return { ...fresh(turn), started: false } }
-function noticeRaw(raw: unknown, data: unknown): boolean {
+function noticeMessage(raw: unknown, data?: unknown): NoticeMessage | null {
   const subject = recordOf(data) ?? recordOf(raw)
-  if (subject === null) return false
+  if (subject === null) return null
   const message = recordOf(subject.message)
   const candidate = recordOf(message) ?? subject
   const source = recordOf(candidate.source)
   const id = candidate.id
-  if (typeof id !== 'string' || id === '') return false
-  return isReviewNotice({ id, source: source as { kind?: string; form?: string; summary?: string } | undefined })
+  if (typeof id !== 'string' || id === '') return null
+  return { id, source: source as { kind?: string; form?: string; summary?: string } | undefined }
 }
 function routeFromAssistant(message: unknown): { route?: ModelRoute; unknown: boolean } {
   const record = recordOf(message)
@@ -101,10 +116,15 @@ export function createTurnPipeline(deps: { readonly now?: () => number } = {}): 
       return state
     }
     if (ev.kind === 'user' || ev.kind === 'assistant-message') {
-      if (ev.kind === 'user' && noticeRaw(ev.raw, undefined)) return undefined
       const state = read(sid) ?? fresh(0)
-      if (ev.kind === 'user') { state.signals.userChars += messageTextChars(ev.raw); state.messages.push(ev.raw) }
-      else {
+      if (ev.kind === 'user') {
+        const notice = noticeMessage(ev.raw)
+        if (notice !== null && isReviewResultNotice(notice)) { state.noticeObserved = true; put(sid, state); return undefined }
+        if (notice !== null && isReviewNotice(notice)) return undefined
+        if (!isPlatformContext(ev.raw)) state.userObserved = true
+        state.signals.userChars += messageTextChars(ev.raw)
+        state.messages.push(ev.raw)
+      } else {
         state.signals.assistantChars += messageTextChars(ev.raw)
         state.messages.push(ev.raw)
         const routed = routeFromAssistant(ev.raw)
@@ -133,7 +153,7 @@ export function createTurnPipeline(deps: { readonly now?: () => number } = {}): 
       const state = read(sid) ?? emptyTurn(typeof ev.turn === 'number' ? ev.turn : 0)
       states.delete(sid)
       const turn = typeof ev.turn === 'number' ? ev.turn : state.turn
-      return { ...state, turn, reasonKind: ev.reasonKind ?? 'completed' }
+      return { ...state, turn, reasonKind: ev.reasonKind ?? 'completed', noticeTurn: state.noticeObserved && !state.userObserved }
     }
     return undefined
   }
@@ -144,7 +164,6 @@ export function createTurnPipeline(deps: { readonly now?: () => number } = {}): 
       case 'turn-start':
         return observe({ sessionId, kind: 'turn-start', turn: typeof d?.turn === 'number' ? d.turn : 0 })
       case 'user-message':
-        if (noticeRaw(raw, data)) return undefined
         return observe({ sessionId, kind: 'user', raw: data })
       case 'assistant-message':
         return observe({ sessionId, kind: 'assistant-message', raw: d?.message })

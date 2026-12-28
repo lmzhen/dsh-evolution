@@ -10,15 +10,16 @@ import { GraphService } from '../domain/skills/learning-graph.ts'
 import { ReplayService } from '../domain/skills/replay.ts'
 import { ReviewService } from '../domain/review/service.ts'
 import { createAuxQueue } from '../domain/review/aux-queue.ts'
+import { REVIEW_ADDITION_TOOLS } from '../domain/review/executor.ts'
+import { modelCatalogOf } from '../domain/review/model-catalog.ts'
 import { createTurnPipeline, turnSignals, type TurnState } from '../domain/review/turn-pipeline.ts'
 import { deliverCompletedTurn, deliverInjectNotice } from '../domain/review/auto-delivery.ts'
 import { readWhitelist, whitelistView } from '../domain/model-whitelist/snapshot.ts'
 import { isForeground } from '../domain/model-whitelist/policy.ts'
-import type { ModelRoute } from '../shared/model-whitelist.ts'
 import type { ReviewViewPayload } from '../shared/contract.ts'
 import { attachToolEvents, createSessionAuditedProbe, normalizeSessionFeedEvent } from '../platform/tool-events.ts'
 import { attachReviewInboxEvents } from '../platform/review-inbox.ts'
-import { createReviewPorts } from '../platform/review-aux.ts'
+import { captureReviewPrefix, createReviewPorts } from '../platform/review-aux.ts'
 import { createAgencyRuntime, isTaskChildSession, rowEventSubscribe, type TaskRunOptions } from '../agency/index.ts'
 import { createWhitelistReader, domainHost, runtimeOf, safeGet, type RowContext } from './row-kit.ts'
 
@@ -27,27 +28,6 @@ export const inject = ['evolution']
 export { reviewConfig as Config } from '../platform/config-schema.ts'
 
 interface ReviewAgentsLike { get?: (sessionId: string) => { inject?: (message: unknown) => void } | undefined }
-
-/** Host llm catalog for the settings multi-select; failures degrade to empty (saved models still shown). */
-async function modelCatalogOf(llm: unknown): Promise<ModelRoute[]> {
-  try {
-    const service = llm as { listProviders?: () => Array<{ id?: unknown }>; listModels?: (provider: string) => Promise<Array<{ id?: unknown }>> } | undefined
-    if (typeof service?.listProviders !== 'function' || typeof service.listModels !== 'function') return []
-    const out: ModelRoute[] = []; const seen = new Set<string>()
-    for (const provider of service.listProviders()) {
-      if (typeof provider?.id !== 'string' || provider.id === '') continue
-      try {
-        for (const model of await service.listModels(provider.id)) {
-          if (typeof model?.id !== 'string' || model.id === '') continue
-          const key = JSON.stringify([provider.id, model.id])
-          if (seen.has(key)) continue
-          seen.add(key); out.push({ provider: provider.id, model: model.id })
-        }
-      } catch { /* one provider failure does not hide the others */ }
-    }
-    return out
-  } catch { return [] }
-}
 
 export function apply(ctx: RowContext): void {
   const host = runtimeOf(ctx)
@@ -103,11 +83,13 @@ export function apply(ctx: RowContext): void {
   ctx.effect?.(() => () => { lifecycle.abort(); pipeline.dispose() })
   const diagnostics = (code: string, detail: string): void => { try { host.diagnostics.record('review', { code, detail }) } catch { /* advisory */ } }
   const auxQueue = createAuxQueue({
-    review, signal: lifecycle.signal, get: (name) => get(name), diagnostics, createPorts: createReviewPorts, readWhitelist: readSnapshot,
+    review, signal: lifecycle.signal, get: (name) => get(name), diagnostics, readWhitelist: readSnapshot,
+    createPorts: (llm, agent, tools, selection) => createReviewPorts(llm, agent, tools, selection, REVIEW_ADDITION_TOOLS),
   })
   const deliver = async (state: TurnState, session: unknown): Promise<void> => {
     const sessionId = typeof (session as { id?: unknown } | undefined)?.id === 'string' ? (session as { id: string }).id : ''
     try {
+      const prefix = (state.reasonKind ?? 'completed') === 'completed' ? captureReviewPrefix(session) : undefined
       await deliverCompletedTurn({
         review, auxQueue, diagnostics, readWhitelist: readSnapshot,
         isForeground: (s) => isForeground(s as { header?: { origin?: unknown } } | undefined, isTaskChildSession(sessionId)),
@@ -129,6 +111,7 @@ export function apply(ctx: RowContext): void {
       }, {
         sessionId, session, reasonKind: state.reasonKind ?? 'completed', turn: state.turn,
         messages: state.messages, signals: turnSignals(state), routes: state.routes,
+        noticeTurn: state.noticeTurn === true, ...(prefix === undefined ? {} : { prefix }),
         ...(state.last === undefined ? {} : { last: state.last }), routeUnknown: state.routeUnknown, started: state.started,
       })
     } catch (error) {

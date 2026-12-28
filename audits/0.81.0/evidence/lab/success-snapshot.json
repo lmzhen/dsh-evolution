@@ -1,0 +1,78 @@
+{
+  "sid": "session-1d222228-f884-4947-b18c-e6abd94bb708",
+  "before": {
+    "last": {
+      "runId": "run_2fec563a7d3f43c1",
+      "status": "timeout",
+      "success": false,
+      "kind": "combined",
+      "trigger": "cadence",
+      "at": 1798477475228,
+      "reportId": "review-run_2fec563a7d3f43c1",
+      "resultRef": "artifact:review-run_2fec563a7d3f43c1"
+    },
+    "state": null,
+    "runs": [
+      {
+        "id": "run_2fec563a7d3f43c1",
+        "kind": "review",
+        "status": "failed",
+        "error": null,
+        "result": "{\"reportId\":\"review-run_2fec563a7d3f43c1\",\"resultRef\":\"artifact:review-run_2fec563a7d3f43c1\",\"status\":\"timeout\",\"kind\":\"combined\",\"sessionId\":\"session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b\"}"
+      }
+    ],
+    "objects": [
+      {
+        "blob": "8e7c6b2f534bae53e57d6c520717f9433f1d1db7dc32ce13a4f3f0760c2b4a7a",
+        "size": 1538,
+        "kind": "artifact"
+      }
+    ]
+  },
+  "after": {
+    "last": {
+      "runId": "run_1c8b2fe54f5d4dce",
+      "status": "completed",
+      "success": true,
+      "kind": "combined",
+      "trigger": "cadence",
+      "at": 1798477617796,
+      "reportId": "review-run_1c8b2fe54f5d4dce",
+      "resultRef": "artifact:review-run_1c8b2fe54f5d4dce"
+    },
+    "state": {
+      "turnsSinceMemory": 0,
+      "turnsSinceSkill": 0,
+      "lastTurn": 1,
+      "completionToolCalls": 1
+    },
+    "runs": [
+      {
+        "id": "run_2fec563a7d3f43c1",
+        "kind": "review",
+        "status": "failed",
+        "error": null,
+        "result": "{\"reportId\":\"review-run_2fec563a7d3f43c1\",\"resultRef\":\"artifact:review-run_2fec563a7d3f43c1\",\"status\":\"timeout\",\"kind\":\"combined\",\"sessionId\":\"session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b\"}"
+      },
+      {
+        "id": "run_1c8b2fe54f5d4dce",
+        "kind": "review",
+        "status": "succeeded",
+        "error": null,
+        "result": "{\"reportId\":\"review-run_1c8b2fe54f5d4dce\",\"resultRef\":\"artifact:review-run_1c8b2fe54f5d4dce\",\"status\":\"completed\",\"kind\":\"combined\",\"sessionId\":\"session-1d222228-f884-4947-b18c-e6abd94bb708\"}"
+      }
+    ],
+    "objects": [
+      {
+        "blob": "8e7c6b2f534bae53e57d6c520717f9433f1d1db7dc32ce13a4f3f0760c2b4a7a",
+        "size": 1538,
+        "kind": "artifact"
+      },
+      {
+        "blob": "da59275ec60f1a3e291759110c1ac0552004dc814827291a8b814c1051fe927d",
+        "size": 2302,
+        "kind": "artifact"
+      }
+    ]
+  }
+}

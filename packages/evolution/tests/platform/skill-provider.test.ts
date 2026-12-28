@@ -34,7 +34,7 @@ import {
   type SkillProviderSyncPort,
   type SkillProviderSyncReport,
 } from '../../src/platform/skill-provider.ts'
-import { RevisionWatcher, type RevisionWatcherEvent } from '../../src/platform/revision-watcher.ts'
+import { RevisionWatcher, type RevisionWatcherEvent } from '../../src/domain/skills/revision-watcher.ts'
 
 const ROOT = join(tmpdir(), 'evolution-g1b-provider-tests')
 

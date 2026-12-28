@@ -8,7 +8,7 @@ export type { TurnSignals }
 
 export interface DeliveryDeps {
   readonly review: ReviewService
-  readonly auxQueue: { push(sessionId: string, plan: DeliveryPlan, turn: number, messages: unknown[], model?: ModelRoute): Promise<void> }
+  readonly auxQueue: { push(sessionId: string, plan: DeliveryPlan, turn: number, messages: unknown[], model?: ModelRoute, prefix?: unknown): Promise<void> }
   readonly diagnostics: (code: string, detail: string) => void
   readonly readWhitelist: () => WhitelistSnapshot
   readonly isForeground: (session: unknown) => boolean
@@ -35,17 +35,22 @@ export interface CompletedTurnInput {
   readonly last?: ModelRoute | undefined
   readonly routeUnknown: boolean
   readonly started: boolean
+  /** Frozen parent request prefix captured synchronously at this boundary (adapter-owned, opaque here). */
+  readonly prefix?: unknown
+  /** True when this turn was opened only by a review result notice (never triggers another review). */
+  readonly noticeTurn?: boolean
 }
 
 export async function deliverCompletedTurn(deps: DeliveryDeps, input: CompletedTurnInput): Promise<void> {
   const { sessionId, session, reasonKind, turn, messages, signals } = input
   if (!deps.audited(sessionId)) { deps.discard(sessionId); return }
+  if (input.noticeTurn === true) return
   if (reasonKind !== 'completed') { await deps.review.turnEnd({ sessionId, turn, reasonKind, signals }); return }
   const snapshot = deps.readWhitelist()
   const legacyDeliver = async (): Promise<void> => {
     const result = await deps.review.turnEnd({ sessionId, turn, reasonKind, signals })
     if (result.plan === null) return
-    if (result.plan.mode === 'aux') await deps.auxQueue.push(sessionId, result.plan, turn, [...messages], undefined)
+    if (result.plan.mode === 'aux') await deps.auxQueue.push(sessionId, result.plan, turn, [...messages], undefined, input.prefix)
     else await deps.injectNotice(sessionId, result.plan, () => {})
   }
   if (snapshot.state === 'off' && !snapshot.readError) {
@@ -82,7 +87,7 @@ export async function deliverCompletedTurn(deps: DeliveryDeps, input: CompletedT
   const result = await deps.review.turnEnd({ sessionId, turn, reasonKind, signals })
   const plan = result.plan
   if (plan === null) return
-  if (plan.mode === 'aux') { await deps.auxQueue.push(sessionId, plan, turn, [...messages], decision.pinned); return }
+  if (plan.mode === 'aux') { await deps.auxQueue.push(sessionId, plan, turn, [...messages], decision.pinned, input.prefix); return }
   const latest = deps.readWhitelist()
   if (latest.state !== 'off' && !latest.readError) {
     deps.review.ackDelivery(sessionId, plan, false)

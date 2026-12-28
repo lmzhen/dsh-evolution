@@ -6,7 +6,6 @@
 import type { ModelRoute } from '../shared/model-whitelist.ts'
 import { normalizeRoute } from '../shared/model-whitelist.ts'
 import { assertStreamSuccess, streamOf } from './llm-stream.ts'
-import { userRequestInput } from './llm-messages.ts'
 
 interface ModelConfigPort { get<T>(key: string): T }
 export interface ModelInput { readonly prompt: string; readonly maxTokens: number; readonly timeoutMs: number; readonly signal?: AbortSignal }
@@ -49,7 +48,7 @@ export function createCuratorModelPort(config: ModelConfigPort, llm: unknown): {
       for await (const chunk of service.stream({
         provider: route.provider,
         model: route.model,
-        messages: [userRequestInput(input.prompt)],
+        messages: [{ role: 'user', content: [{ type: 'text', text: input.prompt }] }],
         maxTokens: input.maxTokens,
         signal: controller.signal,
       })) {

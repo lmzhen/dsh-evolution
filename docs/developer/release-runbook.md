@@ -1,5 +1,13 @@
 # 发布 Runbook
 
+## 0.81.0 发布记录（DSH 0.4.0-rc.1）
+
+- 范围：回退/重构 review aux 请求路径，严格恢复完成回合边界的冻结父请求前缀复用（父消息/工具/采样参数原样、父 assistant reasoning+replayState 回放、review_wait/done 经 developer tool-addition + 扩展 toolHistory、不设 review system）；打断失败结果通知→唤醒回合→再复核循环（结果通知回合无真实用户输入时不触发/不推进；平台注入上下文 user 消息不算真实输入）；保留 analyzers/view/设置/三态通知/白名单（新增 pinned 与冻结请求头路由一致性与 `route-unavailable`）/deep review/agency/inject 回落；无 schema/配置 key 变更；版本/expiry/freeze 元数据升 0.81.0。
+- 本地验证：全量 664/664 tests、G01–G08 8/8 PASS、冻结 130/130、assets clean、overlay tsc 0；最终 tarball runtime 881,556 B / all 5,582 B / host 4,222 B；证据 `audits/0.81.0/IMPLEMENTATION-EVIDENCE.md` 与 `audits/0.81.0/evidence/`。
+- 隔离真机（lab home-v081b，本地 tarball + 真实 key 仅环境注入）：成功路径真实模型 aux `run_1c8b2fe54f5d4dce` completed，2 请求 cacheReadTokens 13,056/14,336，父会话无 review 追加、无 completed 通知；失败路径（lab `reviewTimeoutMs=1`、`both`）`run_2fec563a7d3f43c1` timeout，通知一次 `self-improvement review (combined): timeout.`，followup turn 2 不触发复审，20s 后仍仅 1 个 review run、pendingDebt 保留。
+- 独立审查（只关注 P0/P1）：上下文独立子智能体首次 FAIL（P0：通知回合被平台注入 `skill-catalog`/`time-context`/`runtime-context` user 消息绕过早退）→ 按最小范围修复并补负例，复跑全量与门禁后**复审 PASS（上轮 P0 已关闭、未引入新 P0/P1）**，记录见 `audits/0.81.0/INDEPENDENT-PRINCIPLES-REVIEW.md`；P2 按用户“不要过度修正”保留并记录。用户已授权“审查通过后可直接发布新版本，无需询问开发者”。
+- 发布状态（待 tag/CI/registry 回填）：尚未打 tag；发布后按 tag/CI/registry fresh 安装、字节绑定与 dist-tags 结果回填本节与 `audits/0.81.0/RELEASE-EVIDENCE.md`。未验边界：registry fresh、双端恢复 review 配置、旧功能 0.4 全链路、真实模型 A/B；G09–G12 未签、G11 历史夹具 FAIL。
+
 ## 0.80.0 正式发布结果（DSH 0.4.0-rc.1）
 
 **0.80.0 已发布并完成发布后 registry fresh 验收与补充真机测试（2026-12-28）。** GitHub Actions run **52218946436** 整体 `success`：build job `161480069030`（freeze/assets、upstream `dsh-v0.4.0-rc.1`、overlay、build-lib、prepare-release、655 tests、G01–G08）；publish job `161481253219`（`npm-publish` environment `20016144300` 按用户“允许发布”授权批准，OIDC trusted publishing）。发布提交 `db164f7b9a52d4138b2b17fd77a478df912f469d`；annotated tag `v0.80.0`（tag object `2f9998b12c33949474d58edbaba4d1bf47d1ebcc`），发布后未移动；以下为 post-tag 回填，tag 未变。

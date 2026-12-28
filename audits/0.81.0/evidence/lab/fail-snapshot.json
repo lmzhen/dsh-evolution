@@ -1,0 +1,207 @@
+{
+  "sid": "session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b",
+  "before": {
+    "last": null,
+    "state": null,
+    "runs": [],
+    "eventsCount": 0,
+    "objects": [],
+    "events": []
+  },
+  "first": {
+    "last": {
+      "runId": "run_2fec563a7d3f43c1",
+      "status": "timeout",
+      "success": false,
+      "kind": "combined",
+      "trigger": "cadence",
+      "at": 1798477475228,
+      "reportId": "review-run_2fec563a7d3f43c1",
+      "resultRef": "artifact:review-run_2fec563a7d3f43c1"
+    },
+    "state": {
+      "turnsSinceMemory": 0,
+      "turnsSinceSkill": 0,
+      "lastTurn": 1,
+      "pendingDebt": {
+        "memory": true,
+        "skill": true
+      },
+      "completionToolCalls": 1
+    },
+    "runs": [
+      {
+        "id": "run_2fec563a7d3f43c1",
+        "kind": "review",
+        "status": "failed",
+        "created_at": 1798477475036,
+        "finished_at": 1798477475236,
+        "result": "{\"reportId\":\"review-run_2fec563a7d3f43c1\",\"resultRef\":\"artifact:review-run_2fec563a7d3f43c1\",\"status\":\"timeout\",\"kind\":\"combined\",\"sessionId\":\"session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b\"}",
+        "error": null
+      }
+    ],
+    "eventsCount": 11,
+    "objects": [
+      {
+        "blob": "8e7c6b2f534bae53e57d6c520717f9433f1d1db7dc32ce13a4f3f0760c2b4a7a",
+        "size": 1538,
+        "kind": "artifact"
+      }
+    ],
+    "events": [
+      {
+        "seq": 1,
+        "kind": "meta.recorded",
+        "payload": "{\"key\":\"curator.state\",\"value\":\"{\\\"schemaVersion\\\":1,\\\"lastRunAt\\\":1798477468146,\\\"runCount\\\":0,\\\"lastSummary\\\":\\\"first-run-deferred\\\",\\\"paused\\\":false}\"}"
+      },
+      {
+        "seq": 2,
+        "kind": "legacy.state.tx",
+        "payload": "{\"txId\":\"tx_b_my7j1rsj_1\",\"kind\":\"curator.state\",\"actor\":{\"type\":\"system\"},\"at\":1798477468147,\"rev\":1,\"runId\":null,\"result\":{}}"
+      },
+      {
+        "seq": 3,
+        "kind": "meta.recorded",
+        "payload": "{\"key\":\"review.state:session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b\",\"value\":\"{\\\"turnsSinceMemory\\\":0,\\\"turnsSinceSkill\\\":0,\\\"lastTurn\\\":1,\\\"pendingDebt\\\":{\\\"memory\\\":true,\\\"skill\\\":true},\\\"completionToolCalls\\\":1}\"}"
+      },
+      {
+        "seq": 4,
+        "kind": "legacy.state.tx",
+        "payload": "{\"txId\":\"tx_b_my7j1x2f_2\",\"kind\":\"review.state\",\"actor\":{\"type\":\"system\"},\"at\":1798477474983,\"rev\":2,\"runId\":null,\"result\":{}}"
+      },
+      {
+        "seq": 5,
+        "kind": "run.started",
+        "payload": "{\"runId\":\"run_2fec563a7d3f43c1\",\"kind\":\"review\",\"key\":\"session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b:combined\"}"
+      },
+      {
+        "seq": 6,
+        "kind": "meta.recorded",
+        "payload": "{\"key\":\"review.state:session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b\",\"value\":\"{\\\"turnsSinceMemory\\\":0,\\\"turnsSinceSkill\\\":0,\\\"lastTurn\\\":1,\\\"pendingDebt\\\":{\\\"memory\\\":true,\\\"skill\\\":true},\\\"completionToolCalls\\\":1}\"}"
+      },
+      {
+        "seq": 7,
+        "kind": "meta.recorded",
+        "payload": "{\"key\":\"review.last\",\"value\":\"{\\\"runId\\\":\\\"run_2fec563a7d3f43c1\\\",\\\"status\\\":\\\"timeout\\\",\\\"success\\\":false,\\\"kind\\\":\\\"combined\\\",\\\"trigger\\\":\\\"cadence\\\",\\\"at\\\":1798477475228,\\\"reportId\\\":\\\"review-run_2fec563a7d3f43c1\\\",\\\"resultRef\\\":\\\"artifact:review-run_2fec563a7d3f43c1\\\"}\"}"
+      },
+      {
+        "seq": 8,
+        "kind": "artifact.recorded",
+        "payload": "{\"artifactId\":\"review-run_2fec563a7d3f43c1\",\"artifactKind\":\"review.report\",\"contentHash\":\"8e7c6b2f534bae53e57d6c520717f9433f1d1db7dc32ce13a4f3f0760c2b4a7a\",\"createdAt\":1798477475236,\"meta\":null}"
+      },
+      {
+        "seq": 9,
+        "kind": "migration.record",
+        "payload": "{\"legacyEventType\":\"review.failed\",\"legacyPayload\":{\"runId\":\"run_2fec563a7d3f43c1\",\"sessionId\":\"session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b\",\"kind\":\"combined\",\"trigger\":\"cadence\",\"status\":\"timeout\",\"reportId\":\"review-run_2fec563a7d3f43c1\",\"resultRef\":\"artifact:review-run_2fec563a7d3f43c1\",\"summary\":\"\",\"requests\":0,\"toolCalls\":0,\"actions\":[],\"analyzerSummary\":{\"threatFindings\":0,\"feedbackWarned\":0,\"qualityWarned\":0,\"citationFindings\":0,\"healthUnreadable\":0,\"healthScan\":\"complete\",\"findings\":0},\"partialReason\":\"timeout\",\"error\":null,\"done\":false,\"runStatus\":\"failed\"}}"
+      },
+      {
+        "seq": 10,
+        "kind": "legacy.state.tx",
+        "payload": "{\"txId\":\"tx_b_my7j1x9g_3\",\"kind\":\"review.state\",\"actor\":{\"type\":\"system\"},\"at\":1798477475236,\"rev\":3,\"runId\":\"run_2fec563a7d3f43c1\",\"result\":{}}"
+      },
+      {
+        "seq": 11,
+        "kind": "run.finished",
+        "payload": "{\"runId\":\"run_2fec563a7d3f43c1\",\"kind\":\"review\",\"status\":\"failed\",\"reportId\":\"review-run_2fec563a7d3f43c1\"}"
+      }
+    ]
+  },
+  "after": {
+    "last": {
+      "runId": "run_2fec563a7d3f43c1",
+      "status": "timeout",
+      "success": false,
+      "kind": "combined",
+      "trigger": "cadence",
+      "at": 1798477475228,
+      "reportId": "review-run_2fec563a7d3f43c1",
+      "resultRef": "artifact:review-run_2fec563a7d3f43c1"
+    },
+    "state": {
+      "turnsSinceMemory": 0,
+      "turnsSinceSkill": 0,
+      "lastTurn": 1,
+      "pendingDebt": {
+        "memory": true,
+        "skill": true
+      },
+      "completionToolCalls": 1
+    },
+    "runs": [
+      {
+        "id": "run_2fec563a7d3f43c1",
+        "kind": "review",
+        "status": "failed",
+        "created_at": 1798477475036,
+        "finished_at": 1798477475236,
+        "result": "{\"reportId\":\"review-run_2fec563a7d3f43c1\",\"resultRef\":\"artifact:review-run_2fec563a7d3f43c1\",\"status\":\"timeout\",\"kind\":\"combined\",\"sessionId\":\"session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b\"}",
+        "error": null
+      }
+    ],
+    "eventsCount": 11,
+    "objects": [
+      {
+        "blob": "8e7c6b2f534bae53e57d6c520717f9433f1d1db7dc32ce13a4f3f0760c2b4a7a",
+        "size": 1538,
+        "kind": "artifact"
+      }
+    ],
+    "events": [
+      {
+        "seq": 1,
+        "kind": "meta.recorded",
+        "payload": "{\"key\":\"curator.state\",\"value\":\"{\\\"schemaVersion\\\":1,\\\"lastRunAt\\\":1798477468146,\\\"runCount\\\":0,\\\"lastSummary\\\":\\\"first-run-deferred\\\",\\\"paused\\\":false}\"}"
+      },
+      {
+        "seq": 2,
+        "kind": "legacy.state.tx",
+        "payload": "{\"txId\":\"tx_b_my7j1rsj_1\",\"kind\":\"curator.state\",\"actor\":{\"type\":\"system\"},\"at\":1798477468147,\"rev\":1,\"runId\":null,\"result\":{}}"
+      },
+      {
+        "seq": 3,
+        "kind": "meta.recorded",
+        "payload": "{\"key\":\"review.state:session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b\",\"value\":\"{\\\"turnsSinceMemory\\\":0,\\\"turnsSinceSkill\\\":0,\\\"lastTurn\\\":1,\\\"pendingDebt\\\":{\\\"memory\\\":true,\\\"skill\\\":true},\\\"completionToolCalls\\\":1}\"}"
+      },
+      {
+        "seq": 4,
+        "kind": "legacy.state.tx",
+        "payload": "{\"txId\":\"tx_b_my7j1x2f_2\",\"kind\":\"review.state\",\"actor\":{\"type\":\"system\"},\"at\":1798477474983,\"rev\":2,\"runId\":null,\"result\":{}}"
+      },
+      {
+        "seq": 5,
+        "kind": "run.started",
+        "payload": "{\"runId\":\"run_2fec563a7d3f43c1\",\"kind\":\"review\",\"key\":\"session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b:combined\"}"
+      },
+      {
+        "seq": 6,
+        "kind": "meta.recorded",
+        "payload": "{\"key\":\"review.state:session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b\",\"value\":\"{\\\"turnsSinceMemory\\\":0,\\\"turnsSinceSkill\\\":0,\\\"lastTurn\\\":1,\\\"pendingDebt\\\":{\\\"memory\\\":true,\\\"skill\\\":true},\\\"completionToolCalls\\\":1}\"}"
+      },
+      {
+        "seq": 7,
+        "kind": "meta.recorded",
+        "payload": "{\"key\":\"review.last\",\"value\":\"{\\\"runId\\\":\\\"run_2fec563a7d3f43c1\\\",\\\"status\\\":\\\"timeout\\\",\\\"success\\\":false,\\\"kind\\\":\\\"combined\\\",\\\"trigger\\\":\\\"cadence\\\",\\\"at\\\":1798477475228,\\\"reportId\\\":\\\"review-run_2fec563a7d3f43c1\\\",\\\"resultRef\\\":\\\"artifact:review-run_2fec563a7d3f43c1\\\"}\"}"
+      },
+      {
+        "seq": 8,
+        "kind": "artifact.recorded",
+        "payload": "{\"artifactId\":\"review-run_2fec563a7d3f43c1\",\"artifactKind\":\"review.report\",\"contentHash\":\"8e7c6b2f534bae53e57d6c520717f9433f1d1db7dc32ce13a4f3f0760c2b4a7a\",\"createdAt\":1798477475236,\"meta\":null}"
+      },
+      {
+        "seq": 9,
+        "kind": "migration.record",
+        "payload": "{\"legacyEventType\":\"review.failed\",\"legacyPayload\":{\"runId\":\"run_2fec563a7d3f43c1\",\"sessionId\":\"session-a3ca1ef7-0b83-4d29-962e-9dd50fb9be4b\",\"kind\":\"combined\",\"trigger\":\"cadence\",\"status\":\"timeout\",\"reportId\":\"review-run_2fec563a7d3f43c1\",\"resultRef\":\"artifact:review-run_2fec563a7d3f43c1\",\"summary\":\"\",\"requests\":0,\"toolCalls\":0,\"actions\":[],\"analyzerSummary\":{\"threatFindings\":0,\"feedbackWarned\":0,\"qualityWarned\":0,\"citationFindings\":0,\"healthUnreadable\":0,\"healthScan\":\"complete\",\"findings\":0},\"partialReason\":\"timeout\",\"error\":null,\"done\":false,\"runStatus\":\"failed\"}}"
+      },
+      {
+        "seq": 10,
+        "kind": "legacy.state.tx",
+        "payload": "{\"txId\":\"tx_b_my7j1x9g_3\",\"kind\":\"review.state\",\"actor\":{\"type\":\"system\"},\"at\":1798477475236,\"rev\":3,\"runId\":\"run_2fec563a7d3f43c1\",\"result\":{}}"
+      },
+      {
+        "seq": 11,
+        "kind": "run.finished",
+        "payload": "{\"runId\":\"run_2fec563a7d3f43c1\",\"kind\":\"review\",\"status\":\"failed\",\"reportId\":\"review-run_2fec563a7d3f43c1\"}"
+      }
+    ]
+  }
+}

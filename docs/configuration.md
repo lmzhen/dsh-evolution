@@ -96,7 +96,7 @@
 | `reviewTimeoutMs` | `review.reviewTimeoutMs` | E2 | none |
 | `sessionScoped` | `review.sessionScoped` | E2 | none |
 
-`review.reviewNotice` 为三态：`errors`（默认，仅注入未完成结果，不注入 `completed`）、`all`（全注入，包含 `completed`）、`off`（关闭结果通知）；设置页与 `reviewMode`（运行位置）在同一张「审查」卡。
+`review.reviewNotice` 为三态：`errors`（默认，仅注入未完成结果，不注入 `completed`）、`all`（全注入，包含 `completed`）、`off`（关闭结果通知）；失败通知带失败码/原因的简短摘要（去换行，详情最多 160 字符）。只由复核结果通知打开的回合（无真实用户输入；平台注入的 `skill-catalog`/`time-context`/`runtime-context` 等上下文 user 消息不算真实输入）不触发也不推进自动复核。设置页与 `reviewMode`（运行位置）在同一张「审查」卡。
 
 `review.sessionScoped`（非 E3 字段，默认 `false`；`all`/`host` 生成补丁设为 `true`）：仅当当前会话经平台公开 `tools.get(name, agent)` 能看到家族工具时才自动复核。DSH `0.4.0-rc.1` 的 `chat` 预设原生过滤家族工具后，该探针自然不通过，自动复核跳过并记 `review.scoped-probe-miss`；沿用旧的“预设名 deny-list”不属于 1.0。手动 `/evolution review` 与工作台不受此开关影响。`skills.usage.sessionScoped` 使用同一探针与同一规则（记 `usage.scoped-probe-miss`）。
 
@@ -268,7 +268,7 @@
 | 记忆 | `memory.addDatePrefix` | false | true 时新条目加 `## YYYY-MM-DD` 前缀并按去日期后的正文去重 |
 | 记忆 | `memory.maxConsolidationFailures` | 声明存在，未读取 | 旧“合并失败重试”语义在 1.0 没有消费者；设置值不改变行为；设置页明确只读“未接入” |
 | 复核 | `review.reviewEnabled` | true | 复核总开关；自动复核在 turnEnd 经 live agent 投递（inject 走 agent.inject，aux 走平台 model/tool 端口，缺端口 typed unavailable） |
-| 复核 | `review.reviewMode` | aux | `inject` 将复核提示注入 live 父会话并发 notice；`aux` 在 live 会话内用平台 model/tool 端口执行并按 review_done JSON 上报 |
+| 复核 | `review.reviewMode` | aux | `inject` 将复核提示注入 live 父会话并发 notice；`aux` 在 completed 回合边界同步冻结父请求前缀（请求头 config/tools、deriveMessages、toolHistory），用平台 llm.stream 原样重放父消息与父 assistant（含 reasoning、replayState）及采样参数，review_wait/done 经 developer tool-addition + 扩展 toolHistory 追加，按 review_done JSON 上报；父消息不重建、不追加父会话 |
 | 复核 | `review.reviewSkillInterval` / `reviewMemoryInterval` | 10 / 10 | 活动量间隔 |
 | 白名单 | `review.modelWhitelistMode` / `review.modelWhitelist` | false / [] | 模型白名单开关与名单；开启时自动 aux 复核/curator 模型提名/condense 只允许名单内路由，memory/skill_manage 写工具拒绝名单外/未知路由；关闭时旧行为 |
 | 复核 | `review.skillReviewTrigger` | cadence | `cadence|completion|both` |

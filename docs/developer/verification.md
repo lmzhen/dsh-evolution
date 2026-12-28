@@ -1,6 +1,14 @@
 # 当前验收台账
 
-本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-28（0.80.0 已发布到 npm `next`；发布后结果见 `audits/0.80.0/RELEASE-EVIDENCE.md`）。
+本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-29（0.81.0 候选完成本地/隔离真机验证，待发布；证据见 `audits/0.81.0/IMPLEMENTATION-EVIDENCE.md`）。
+
+## 0.81.0（DSH 0.4.0-rc.1；候选，待发布）
+
+- 范围：回退并重构 review aux 请求路径——completed 回合边界同步冻结父请求前缀（`requestHeader()` config/tools、`deriveMessages()`、`toolHistory()`），平台 `llm.stream` 原样重放父消息与父 assistant（reasoning/tool-call + `replayState`），`review_wait`/`review_done` 经 developer tool-addition + 扩展 `toolHistory` 追加，不设 review `system` 覆盖；模型看到完整父工具目录 + review 工具，执行时仍只允许 `memory`/`skill_manage`/`skill_search`；移除 `platform/llm-messages.ts` 文本重建。通知/存储：保留 report/run/event/state 持久化与 `reviewNotice` 三态/`reviewWakeInject`，错误通知简短带失败原因（详情 ≤160 字符，同词去重）；只由结果通知（可含平台注入上下文 user 消息，`source.form`/已知上下文 kind 不算真实输入）打开且无真实用户输入的回合不触发/不推进复核，打断失败→通知→再唤醒循环。保留 analyzers/view/设置/白名单（pinned 路由需等于冻结请求头路由，缺路由 `route-unavailable` skip）/deep review/agency/inject 回落。无 schema/配置 key 变更；版本 `0.81.0`（根/三包/FAMILY_VERSION/RELEASE_VERSION/expiry registry；migrator `migrate-v1-e2` 续至 `0.82.0`）；`RevisionWatcher` 从 platform 迁至 `domain/skills/`（内容零改动，腾出 platform 预算）；freeze ledger 0.81.0 重基线（rows/review、rows/skills、install-scope 哈希 + revision-watcher 路径）。
+- 自动验证：全量 **664 tests / 664 pass / 0 fail / 0 skip**（262,707 ms；`audits/0.81.0/evidence/full-tests.log`）；G01–G08 **8/8 PASS**（G05 live 12 checks、G06 259 implemented/95 deleted、G07 25/25 anchors killed、G08 3/3 tarballs files 350/13/13 all=12/host=8；`audits/0.81.0/evidence/gates-G01-G08.log`）；预算 `src.total=46,216/50,000`（domain 20,053、platform 3,911、rows 1,482、shared 2,709/2,712、maxFile 598/600、fn.ge80 30/30）；冻结 130/130、assets exit 0；overlay `tsc --noEmit` exit 0。打包：runtime `881,556 B`（sha256 `7fa90513…`）、all `5,582 B`、host `4,222 B`。
+- 隔离 0.4 真机（lab home-v081b，本地 0.81.0 tarball，真实 DeepSeek key 仅环境注入）：成功路径标准 preset 单回合工具调用触发 aux review `run_1c8b2fe54f5d4dce` completed，2 请求，trace cacheReadTokens **13,056 / 14,336**（合计 input 1,474 / output 337 / cacheRead 27,392），父会话 1 turn 无 review 追加、无 completed 通知（errors 默认），report artifact 2,302 B；失败路径（lab `reviewTimeoutMs=1`、`skillReviewTrigger=both`）review `run_2fec563a7d3f43c1` timeout，通知 1 次 `self-improvement review (combined): timeout.`，followup 唤醒 turn 2，通知回合不触发复审（`lastTurn=1`、`pendingDebt` 保留），20s 后仍只有 1 个 review run（`audits/0.81.0/evidence/lab/`）。
+- 独立审查（只关注 P0/P1）：上下文独立子智能体首次结论 FAIL，发现 P0——平台上下文 user 消息（`skill-catalog`/`time-context`/`runtime-context`）会使 notice 回合早退失效；已修复为平台上下文不算真实输入并补负例（result notice + skill-catalog → 0 次模型调用/无状态写入；纯通知回合 → noticeTurn true；真实用户 → false），复跑定向 68/68 + 全量 664/664 + G01–G08 8/8 + 最终包 lab 成功/失败两路径；**复审 PASS：上轮 P0 已关闭且未引入新 P0/P1**（记录见 `audits/0.81.0/INDEPENDENT-PRINCIPLES-REVIEW.md`）。P2（错误原文截断策略、`createReviewPorts` additions 默认值耦合、max-tokens 剪枝分支、aux-queue 既有覆盖语义）按“只关注 P0/P1、不过度修正”保留并如实记录。
+- 未验：npm 发布/tag/CI/registry fresh 安装与双端恢复 review 配置（生产两端 `review` 仍禁用，待恢复时按 0.80 验收 §8 还原桌面 interval 配置与残留 pendingDebt）；G09–G12 未签、G11 历史夹具 FAIL；真实模型预注册 A/B 未做。
 
 ## 0.80.0（DSH 0.4.0-rc.1；已发布 2026-12-28）
 

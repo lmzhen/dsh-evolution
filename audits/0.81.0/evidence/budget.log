@@ -1,0 +1,40 @@
+
+verify-budget root=D:\dsh\dsh-evolution-1.0 layout=flat scanner=typescript-ast
+  [PASS         ] src.kernel              641 /     4000 (remaining 3,359)
+  [PASS         ] src.shared             2709 /     2712 (remaining 3)
+  [PASS         ] src.domain            20053 /    30000 (remaining 9,947)
+  [PASS         ] src.platform           3911 /     4000 (remaining 89)
+  [PASS         ] src.rows               1482 /     1500 (remaining 18)
+  [PASS         ] src.client             8514 /    10000 (remaining 1,486)
+  [PASS         ] src.migrate            1665 /     2500 (remaining 835)
+  [PASS         ] src.vault              1999 /     2600 (remaining 601)
+  [PASS         ] src.change             2466 /     5000 (remaining 2,534)
+  [PASS         ] src.diagnosis          1496 /     2200 (remaining 704)
+  [PASS         ] src.agency             1258 /     1500 (remaining 242)
+  [INFO         ] src.root                 22 /        -
+  [PASS         ] src.other                 0 /        -
+  [PASS         ] src.runtime           36037 /    43000 (remaining 6,963)
+  [PASS         ] src.total             46216 /    50000 (remaining 3,784)
+  [PASS         ] src.files               296 /      380 (remaining 84)
+  [PASS         ] src.maxFile             598 /      600 (remaining 2)
+  [INFO         ] fn.total               4206 /        -
+  [PASS         ] fn.ge80                  30 /       30 (remaining 0)
+  [PASS         ] fn.over100                0 /        0 (remaining 0)
+  [PASS         ] fn.ge200                  0 /        0 (remaining 0)
+  [PASS         ] fn.applyRowMax          120 /      200 (remaining 80)
+  [PASS         ] tests.lines           24578 /    55000 (remaining 30,422)
+  [PASS         ] tests.specs             140 /      450 (remaining 310)
+  [PASS         ] tests.maxSpec           922 /     1000 (remaining 78)
+  [PASS         ] tests.meta                0 /        0 (remaining 0)
+  [INFO         ] tests.declared          664 /        - — runtime pass/fail count is reported by run-gates (node --test)
+  [PASS         ] generated.files          26 /       30 (remaining 4)
+  [PASS         ] generated.lines         291 /     3000 (remaining 2,709)
+  [PASS         ] generated.maxFile        82 /     1000 (remaining 918)
+  [PASS         ] scripts.files            29 /       30 (remaining 1)
+  [PASS         ] scripts.lines          7404 /     8000 (remaining 596)
+  [PASS         ] gates.rows               12 /       12 (remaining 0)
+  [PASS         ] docs.files               13 /       80 (remaining 67)
+  [PASS         ] docs.lines             1754 /    10000 (remaining 8,246)
+  [PASS         ] packages.count            3 /        3 (remaining 0) — found: evolution, evolution-all, evolution-host; expected 3
+
+PASS

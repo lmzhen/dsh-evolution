@@ -1,14 +1,25 @@
-/** Structural platform model/tool ports for the in-process aux review (no domain imports). */
+/** Structural platform model/tool ports for the in-process aux review (frozen parent prefix, no domain imports). */
 
 import { assertStreamSuccess, streamOf } from './llm-stream.ts'
-import { assistantRequestText, userRequestInput, type AssistantRequestMessage, type UserRequestInput } from './llm-messages.ts'
+import { AuxStreamAssembler, addAuxUsage, auxRouteOf, buildAuxRequest, type AuxFrozenPrefix, type AuxToolHistory, type AuxToolSpec, type AuxUsage } from './review-request.ts'
 
 interface AgentModelLike { current?(): { provider?: string; model?: string } | undefined }
 type ToolCatalogLike = ReadonlyArray<{ name: string; description: string; parameters: Record<string, unknown> }>
-export interface ReviewModelTurnLike { text?: string; toolCalls: ReadonlyArray<{ id: string; name: string; arguments: string }>; usage?: { inputTokens?: number; outputTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number } }
-export interface ReviewModelInputLike { boundary: { messages: readonly unknown[] }; conversation: { instruction: string; turns: ReadonlyArray<{ text: string; calls: ReadonlyArray<{ id: string; name: string; arguments: string }>; results: ReadonlyArray<{ callId: string; isError: boolean; text: string }> }> }; tools: ToolCatalogLike; signal: AbortSignal }
+export interface ReviewModelTurnLike { text?: string; toolCalls: ReadonlyArray<{ id: string; name: string; arguments: string }>; usage?: { inputTokens?: number; outputTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number }; assistant?: unknown }
+export interface ReviewModelInputLike {
+  boundary: { sessionId?: string; messages: readonly unknown[]; prefix?: unknown }
+  conversation: { instruction: string; turns: ReadonlyArray<{ text: string; assistant?: unknown; calls: ReadonlyArray<{ id: string; name: string; arguments: string }>; results: ReadonlyArray<{ callId: string; isError: boolean; text: string }> }> }
+  tools: ToolCatalogLike
+  signal: AbortSignal
+}
 export interface ReviewPortsLike { model: { next(input: ReviewModelInputLike): Promise<ReviewModelTurnLike> }; tools: { execute(input: { calls: ReadonlyArray<{ id: string; name: string; arguments: string }>; signal: AbortSignal; boundary: unknown }): Promise<{ results: Array<{ callId: string; isError: boolean; text: string; code?: string }> }> }; toolsCatalog: ToolCatalogLike }
 interface PlatformToolsLike { getAll(scope?: unknown): ToolCatalogLike; execute(input: Record<string, unknown>): Promise<{ results: ReadonlyArray<{ callId: string; result: { isError: boolean; content?: unknown; error?: { message?: string; code?: string; info?: { code?: string } } } }> }> }
+interface PrefixSessionLike {
+  readonly seq?: unknown
+  requestHeader?(): unknown
+  deriveMessages?(): unknown
+  toolHistory?(): unknown
+}
 function toolsOf(value: unknown): PlatformToolsLike | undefined { if (typeof value !== 'object' || value === null) return undefined; const service = value as Partial<PlatformToolsLike>; return typeof service.getAll === 'function' && typeof service.execute === 'function' ? service as PlatformToolsLike : undefined }
 
 function contentText(content: unknown): string {
@@ -23,26 +34,51 @@ function contentText(content: unknown): string {
   return parts.join('')
 }
 
-function parentText(message: unknown): string {
-  if (typeof message === 'string') return message
-  if (typeof message !== 'object' || message === null) return ''
-  const synthetic = message as { role?: unknown; name?: unknown; arguments?: unknown; data?: unknown }
-  if (synthetic.role === 'tool-call') return `[tool-call ${String(synthetic.name ?? 'tool')}] ${JSON.stringify(synthetic.arguments ?? null)}`
-  if (synthetic.role === 'tool-result') return `[tool-result] ${JSON.stringify(synthetic.data ?? null)}`
-  const record = message as { content?: unknown; message?: unknown }
-  if (record.message !== undefined) return parentText(record.message)
-  if (typeof record.content === 'string') return record.content
-  if (!Array.isArray(record.content)) return ''
-  const parts: string[] = []
-  for (const block of record.content) {
-    if (typeof block === 'string') parts.push(block)
-    else if (typeof block === 'object' && block !== null && (block as { type?: unknown }).type === 'text' && typeof (block as { text?: unknown }).text === 'string') parts.push((block as { text: string }).text)
-    else if (typeof block === 'object' && block !== null) parts.push(JSON.stringify(block))
-  }
-  return parts.join('')
+function toolHistorySnapshot(raw: unknown, headerTools: unknown): AuxToolHistory {
+  const history = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw as { tools?: unknown; updates?: unknown } : undefined
+  const tools = Array.isArray(history?.tools) ? history.tools as AuxToolSpec[] : Array.isArray(headerTools) ? headerTools as AuxToolSpec[] : []
+  const updates = Array.isArray(history?.updates) ? history.updates as AuxToolHistory['updates'][number][] : []
+  return { tools: [...tools], updates: [...updates] }
 }
 
-export function createReviewPorts(llm: unknown, agent: unknown, toolsService?: unknown, selection?: { readonly provider: string; readonly model: string }): ReviewPortsLike | undefined {
+/** Capture the parent request prefix synchronously at the completed-turn boundary (arrays are copied; messages stay frozen values). */
+export function captureReviewPrefix(session: unknown): AuxFrozenPrefix | undefined {
+  if (typeof session !== 'object' || session === null) return undefined
+  const source = session as PrefixSessionLike
+  if (typeof source.requestHeader !== 'function' || typeof source.deriveMessages !== 'function') return undefined
+  let header: unknown
+  try { header = source.requestHeader() } catch { return undefined }
+  if (typeof header !== 'object' || header === null) return undefined
+  const raw = header as { config?: unknown; tools?: unknown }
+  if (typeof raw.config !== 'object' || raw.config === null || Array.isArray(raw.config)) return undefined
+  let messages: unknown
+  try { messages = source.deriveMessages() } catch { return undefined }
+  if (!Array.isArray(messages)) return undefined
+  let history: unknown
+  if (typeof source.toolHistory === 'function') {
+    try { history = source.toolHistory() } catch { return undefined }
+  }
+  const tools = Array.isArray(raw.tools) ? raw.tools as AuxToolSpec[] : undefined
+  return {
+    ...(typeof source.seq === 'number' ? { seq: source.seq } : {}),
+    header: {
+      config: { ...(raw.config as Record<string, unknown>) },
+      ...(tools === undefined ? {} : { tools: [...tools] }),
+    },
+    messages: [...messages],
+    toolHistory: toolHistorySnapshot(history, raw.tools),
+  }
+}
+
+function prefixOf(value: unknown): AuxFrozenPrefix | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const prefix = value as Partial<AuxFrozenPrefix>
+  if (typeof prefix.header !== 'object' || prefix.header === null || typeof prefix.header.config !== 'object' || prefix.header.config === null) return undefined
+  if (!Array.isArray(prefix.messages) || typeof prefix.toolHistory !== 'object' || prefix.toolHistory === null) return undefined
+  return prefix as AuxFrozenPrefix
+}
+
+export function createReviewPorts(llm: unknown, agent: unknown, toolsService?: unknown, selection?: { readonly provider: string; readonly model: string }, additions: readonly AuxToolSpec[] = []): ReviewPortsLike | undefined {
   const service = streamOf(llm)
   if (service === undefined || typeof agent !== 'object' || agent === null) return undefined
   const modelSelection = selection ?? (agent as { model?: AgentModelLike }).model?.current?.()
@@ -56,52 +92,26 @@ export function createReviewPorts(llm: unknown, agent: unknown, toolsService?: u
   return {
     model: {
       async next(input: ReviewModelInputLike): Promise<ReviewModelTurnLike> {
-        const messages: Array<UserRequestInput | AssistantRequestMessage> = []
-        for (const raw of input.boundary.messages) {
-          const text = parentText(raw)
-          if (text === '') continue
-          const assistant = typeof raw === 'object' && raw !== null && ((raw as { role?: unknown }).role === 'assistant' || (raw as { message?: { role?: unknown } }).message?.role === 'assistant')
-          // Parent assistant turns are flattened to text: a syntactic model message with a fresh
-          // id/source and no replay state, never a copy of the parent route's replay envelope.
-          messages.push(assistant ? assistantRequestText(text, provider, model) : userRequestInput(text))
-        }
-        const history: string[] = []
-        for (const turn of input.conversation.turns) {
-          history.push(`assistant: ${turn.text}`)
-          for (const call of turn.calls) history.push(`tool-call ${call.name}: ${call.arguments}`)
-          for (const result of turn.results) history.push(`tool-result ${result.callId}${result.isError ? ' (error)' : ''}: ${result.text}`)
-        }
-        if (history.length > 0) messages.push(userRequestInput(history.join('\n')))
-        if (messages.length === 0) messages.push(userRequestInput('Review the current session evidence.'))
-        const calls = new Map<number, { id: string; name: string; arguments: string }>()
-        let text = ''
-        let usage: { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number } | undefined
-        for await (const chunk of service.stream({
-          provider,
-          model,
-          system: input.conversation.instruction,
-          messages,
-          tools: input.tools.map((tool) => ({ name: tool.name, description: tool.description, parameters: tool.parameters })),
+        const prefix = prefixOf(input.boundary.prefix)
+        if (prefix === undefined) throw new Error('aux review frozen parent prefix is unavailable')
+        const route = auxRouteOf(prefix)
+        if (route === undefined) throw new Error('aux review frozen parent prefix has no model route')
+        const assembler = new AuxStreamAssembler()
+        let usage: AuxUsage | undefined
+        for await (const chunk of service.stream(buildAuxRequest({
+          prefix,
+          instruction: input.conversation.instruction,
+          additions,
+          turns: input.conversation.turns,
+          ...(typeof input.boundary.sessionId === 'string' && input.boundary.sessionId !== '' ? { sessionId: input.boundary.sessionId } : {}),
           signal: input.signal,
-        })) {
-          if (chunk.type === 'text-delta' && typeof chunk.text === 'string') text += chunk.text
-          if (chunk.type === 'tool-call-delta' && typeof chunk.index === 'number') {
-            const current = calls.get(chunk.index) ?? { id: '', name: '', arguments: '' }
-            if (typeof chunk.id === 'string') current.id = chunk.id
-            if (typeof chunk.name === 'string') current.name = chunk.name
-            if (typeof chunk.argumentsDelta === 'string') current.arguments += chunk.argumentsDelta
-            calls.set(chunk.index, current)
-          }
-          if (chunk.type === 'usage' && typeof chunk.usage === 'object' && chunk.usage !== null) {
-            usage ??= { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
-            for (const key of ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const) {
-              const value = chunk.usage[key]
-              if (typeof value === 'number' && Number.isFinite(value)) usage[key] += value
-            }
-          }
+        }))) {
+          assembler.push(chunk)
+          if (chunk.type === 'usage') usage = addAuxUsage(usage ?? {}, chunk.usage)
           if (chunk.type === 'finish') assertStreamSuccess(chunk.reason, 'review model stream failed')
         }
-        return { text, toolCalls: [...calls.entries()].sort(([a], [b]) => a - b).map(([, call]) => ({ id: call.id, name: call.name, arguments: call.arguments })), ...(usage === undefined ? {} : { usage }) }
+        const turn = assembler.finalize(route.provider, route.model)
+        return { text: turn.text, toolCalls: turn.toolCalls, ...(usage === undefined ? {} : { usage }), assistant: turn.assistant }
       },
     },
     tools: {

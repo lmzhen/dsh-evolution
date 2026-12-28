@@ -2,13 +2,13 @@
 
 DeepSeek Harness 的 Evolution 1.0 **宿主自动化形态**：只装运行时与 7 个能力行（**8 装载行**，0 bare root），不加载客户端工作台，不提供设置面板/Web 面板。适合 headless / 仅需要后台能力与命令的 profile。
 
-> 当前版本：**0.80.0**（原生适配 DSH `0.4.0-rc.1`；npm `next` 发布通道）。DSH `0.3.0-rc.5` 线使用 0.79.0，DSH `0.3.0-rc.4` 线使用 `latest` 0.77.0。与 `@lmzhen/dsh-evolution-all` 互斥：先卸 `all` 再装 `host`。
+> 当前版本：**0.81.0**（原生适配 DSH `0.4.0-rc.1`；npm `next` 发布通道）。DSH `0.3.0-rc.5` 线使用 0.79.0，DSH `0.3.0-rc.4` 线使用 `latest` 0.77.0。与 `@lmzhen/dsh-evolution-all` 互斥：先卸 `all` 再装 `host`。
 
 ## 安装
 
 ```bash
-# DSH 0.4.0-rc.1（npm next 的 0.80.0）
-dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.80.0
+# DSH 0.4.0-rc.1（npm next 的 0.81.0）
+dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.81.0
 # 旧平台线：DSH 0.3.0-rc.5 用 0.79.0；DSH 0.3.0-rc.4 用 0.77.0
 dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.79.0
 ```
@@ -21,7 +21,7 @@ dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.79.0
 
 ## 边界
 
-- 与 `-all` 相同的服务边界：`/evolution learn|review` 注入、curator 自动 tick/平台 llm、memory 注入、handoff 注入、restage、offload/condense、`merge.author` Agency 子代理任务/决策与 AuxModel、review aux 父工具目录已接线；无平台 subagent/llm 或会话时返回 typed 错误/说明。
+- 与 `-all` 相同的服务边界：`/evolution learn|review` 注入、curator 自动 tick/平台 llm、memory 注入、handoff 注入、restage、offload/condense、`merge.author` Agency 子代理任务/决策与 AuxModel、review aux 冻结父请求前缀（父消息/工具/采样参数复用，错误通知简短且通知回合不触发复核）已接线；无平台 subagent/llm 或会话时返回 typed 错误/说明。
 - 不加载 client；页面无「能力进化」工作台（`hasEvolution=false`）。需要 UI/设置卡请用 `-all`。
 - 桌面端未做真机验收（DCR-G6-1 waived）；Web 端已通过 fresh registry 验收（8 行 / 0 bare、boot 仅 token 行、settings 6 ns/34 字段）。
 

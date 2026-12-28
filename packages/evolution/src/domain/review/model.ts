@@ -128,6 +128,22 @@ export function isReviewNotice(message: NoticeMessage): boolean {
   return source.summary === undefined || !source.summary.startsWith(REVIEW_RESULT_SUMMARY)
 }
 
+/** Whether a message is a review RESULT notice (advisory outcome report; never occupies the prompt window). */
+export function isReviewResultNotice(message: NoticeMessage): boolean {
+  const source = message.source
+  if (source?.form !== 'notice') return false
+  if (source.kind !== REVIEW_NOTICE_KIND && source.kind !== REVIEW_NOTICE_LEGACY_KIND) return false
+  return typeof source.summary === 'string' && source.summary.startsWith(REVIEW_RESULT_SUMMARY)
+}
+
+/** Short, direct review result notice text: outcome plus a clipped failure reason when present. */
+export function reviewNoticeText(kind: string, status: string, detail?: string | undefined): string {
+  const base = `self-improvement review (${kind}): ${status}`
+  const flat = typeof detail === 'string' ? detail.replace(/\s+/g, ' ').trim() : ''
+  if (flat === '' || flat.toLowerCase() === status.toLowerCase()) return `${base}.`
+  return `${base} — ${flat.length <= 160 ? flat : `${flat.slice(0, 157)}...`}`
+}
+
 /** Fold one inbox notification into the outstanding notice (old `noticeAfter` rules). */
 export function noticeAfter(
   current: ReviewNotice | undefined,

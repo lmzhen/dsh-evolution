@@ -1,0 +1,40 @@
+{
+  "version": "0.81.0",
+  "changed": [
+    {
+      "path": "packages/evolution/src/rows/review.ts",
+      "category": "rows",
+      "before": "920f845fe26c224cd2b851590302a1f3620b919365bdf5b52ccc6f217f78a4bb",
+      "after": "028849dc414c60acc8fb53abb74c285b603d46abe1455d2d71afcb96fa82a45f"
+    },
+    {
+      "path": "packages/evolution/src/rows/skills.ts",
+      "category": "rows",
+      "before": "13ad3bd9aa8fb5c354fcd38e24d89963e8727486bbc44d6755911f2d8f47f1d3",
+      "after": "52737872489262a9ec8f1debe51cc50c24b3a413fa8d064ee598b56a0ab46b6a"
+    },
+    {
+      "path": "packages/evolution/src/client/workbench/settings/install-scope.ts",
+      "category": "ui-i18n",
+      "before": "4d93ab443f019d8f251f91ab03ecca4be8140f9106c58f2e5cd2b5a38d3eddec",
+      "after": "2dc06f6ed270a39823c3d8f1d50846df6737d49f016aeb5d53c8936402d3be6e"
+    },
+    {
+      "path": "packages/evolution/src/platform/revision-watcher.ts",
+      "category": "platform",
+      "before": "b8c5fbf02688c888f5d32e4feb326d0a24304285519ce220cdcbdbec49688aae",
+      "after": null,
+      "movedTo": "packages/evolution/src/domain/skills/revision-watcher.ts",
+      "newSha256": "b8c5fbf02688c888f5d32e4feb326d0a24304285519ce220cdcbdbec49688aae"
+    }
+  ],
+  "moved": [
+    {
+      "from": "packages/evolution/src/platform/revision-watcher.ts",
+      "to": "packages/evolution/src/domain/skills/revision-watcher.ts",
+      "category": "domain",
+      "sha256": "b8c5fbf02688c888f5d32e4feb326d0a24304285519ce220cdcbdbec49688aae"
+    }
+  ],
+  "total": 130
+}

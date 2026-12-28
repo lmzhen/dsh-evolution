@@ -2,13 +2,13 @@
 
 DeepSeek Harness 的 Evolution 1.0 **完整安装 bundle**：`@lmzhen/dsh-evolution` 运行时 + 10 个能力行 + 客户端工作台（共 **12 装载行**，1 个 bare root）。默认安装选本包。
 
-> 当前版本：**0.80.0**（原生适配 DSH `0.4.0-rc.1`；npm `next` 发布通道）。DSH `0.3.0-rc.5` 线使用 0.79.0，DSH `0.3.0-rc.4` 线使用 `latest` 0.77.0。与 `@lmzhen/dsh-evolution-host` 互斥：先卸 `all` 再装 `host`。
+> 当前版本：**0.81.0**（原生适配 DSH `0.4.0-rc.1`；npm `next` 发布通道）。DSH `0.3.0-rc.5` 线使用 0.79.0，DSH `0.3.0-rc.4` 线使用 `latest` 0.77.0。与 `@lmzhen/dsh-evolution-host` 互斥：先卸 `all` 再装 `host`。
 
 ## 安装
 
 ```bash
-# DSH 0.4.0-rc.1（npm next 的 0.80.0）
-dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.80.0
+# DSH 0.4.0-rc.1（npm next 的 0.81.0）
+dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.81.0
 # 旧平台线：DSH 0.3.0-rc.5 用 0.79.0；DSH 0.3.0-rc.4 用 0.77.0
 dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.79.0
 # 重启宿主后，Web 端侧栏出现「能力进化」工作台；设置页出现 7 张家族卡片（44 字段 + 诊断）
@@ -35,7 +35,7 @@ dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.79.0
 
 ## 边界（诚实说明）
 
-- 已接线：`/evolution learn|review` live-agent 注入、curator 60s 自动 tick 与平台 llm 提名/restore/consolidate、记忆 systemPrompt 注入、maintenance handoff 注入、approval.restage（skill 写/历史计划）、offload/condense（平台 llm）、`merge.author` Agency 子代理任务/决策与 AuxModel、review aux 父工具目录（memory/skill_manage/skill_search）；深度复核/整理提名/合并作者经真实子代理调用内部 `evolution_job_submit` 交付结果。无平台 subagent/llm 或会话时返回明确 typed 错误/说明，不会伪造。
+- 已接线：`/evolution learn|review` live-agent 注入、curator 60s 自动 tick 与平台 llm 提名/restore/consolidate、记忆 systemPrompt 注入、maintenance handoff 注入、approval.restage（skill 写/历史计划）、offload/condense（平台 llm）、`merge.author` Agency 子代理任务/决策与 AuxModel、review aux 冻结父请求前缀（父消息/工具/采样参数复用，父 assistant reasoning+replayState 回放，review_wait/done 经 developer tool-addition + 扩展 toolHistory 追加；模型看到完整父工具目录，执行时只允许 memory/skill_manage/skill_search，错误通知简短且通知回合不触发复核）；深度复核/整理提名/合并作者经真实子代理调用内部 `evolution_job_submit` 交付结果。无平台 subagent/llm 或会话时返回明确 typed 错误/说明，不会伪造。
 - 桌面端未做真机验收（用户 2026-11-18 Web-only 口径 waived，DCR-G6-1）；Web 端已通过 fresh registry 真机验收（all 12 行 / host 8 行、10/10 视图、7 卡 44 字段、8 语、审批真写、迁移 dry-run/commit/rollback/re-commit）。
 - 详细边界与证据见仓库 `docs/features.md`、`docs/developer/verification.md`（§14）、`docs/developer/release-runbook.md`。
 

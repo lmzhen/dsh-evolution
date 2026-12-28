@@ -38,6 +38,21 @@ test('WP7 P2-10: aux queue caps global in-flight runs at 8 and drains queued ses
   assert.equal(active, 0)
 })
 
+test('aux queue forwards the frozen parent prefix to delivery', async () => {
+  const seen: Array<{ prefix?: unknown }> = []
+  const queue = createAuxQueue({
+    review: { isReviewRunActive: () => false } as never,
+    signal: new AbortController().signal,
+    get: () => undefined,
+    diagnostics: () => {},
+    deliver: (async (input: { prefix?: unknown }) => { seen.push(input) }) as never,
+  })
+  const prefix = { marker: 'frozen-prefix' }
+  await queue.push('s', {} as never, 1, [], undefined, prefix)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0]?.prefix, prefix)
+})
+
 test('WP7 P2-10: TurnAccumulatorStore prunes TTL-expired and oldest-over-cap sessions on set', () => {
   const originalNow = Date.now
   let now = 1_000

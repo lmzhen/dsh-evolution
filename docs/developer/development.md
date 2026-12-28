@@ -1,6 +1,6 @@
 # 开发
 
-当前工作树是 **0.80.0 候选**（原生适配 DSH `0.4.0-rc.1`；尚未发布；npm `next` 仍为 0.79.0 / DSH 0.3.0-rc.5，`latest` 为 0.77.0 / rc.4），已完成内部执行架构重设（`src/agency/` 取代旧 `src/jobs/`）与平台线/锚点/测试/文档更新。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。0.79.0/0.78.0 的发布结果与历史证据见 release-runbook 与 `audits/0.79.0/`、`audits/0.78.0/`。
+当前工作树是 **0.81.0 候选**（原生适配 DSH `0.4.0-rc.1`；待发布；`latest` 为 0.77.0 / rc.4，DSH 0.3.0-rc.5 用户用 0.79.0），修复 review aux 冻结父前缀回退与失败通知自激循环；0.80.0 已完成内部执行架构重设（`src/agency/` 取代旧 `src/jobs/`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。0.80.0/0.79.0/0.78.0 的发布结果与历史证据见 release-runbook 与 `audits/0.80.0/`、`audits/0.79.0/`、`audits/0.78.0/`。
 
 ## 环境与构建
 
@@ -21,7 +21,7 @@ node packages/evolution/scripts/build-lib.mjs --root <overlay>
 ## 测试与门禁
 
 ```powershell
-# 全量行为测试（当前以 run-gates tests 输出为准；0.80.0 候选含 agency/ 合同测试）
+# 全量行为测试（当前以 run-gates tests 输出为准；0.81.0 候选 664 tests）
 node --test "packages/evolution/tests/**/*.test.ts"
 # 预算 / 架构 / 生成物 / 过期 / 平台契约 / parity
 node packages/scripts/verify-budget.mjs --typescript node_modules/typescript
@@ -41,16 +41,16 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 ## 当前预算与债务基线
 
 - G01 预算：`src.total ≤ 50,000`；`shared ≤ 2,712`；`vault ≤ 2,600`、`change ≤ 5,000`、`diagnosis ≤ 2,200`、`agency ≤ 1,500`（取代原 `jobs ≤ 1,000`）、`migrate ≤ 2,500`、`kernel ≤ 4,000`、`platform ≤ 4,000`、`rows ≤ 1,500`、`client ≤ 10,000`；单文件 ≤ 600、函数 ≤ 100 行；`scripts.lines ≤ 8,000`。
-- 0.80.0 最终候选实测：源码 45,916 行（`agency=1,258`、`rows=1,498`、`platform=4,000`、`shared=2,709/2,712`、单文件最大 598）、测试 24,280 行 / 139 specs / 655 tests（全绿）、脚本 7,404/8,000；预算门 PASS；旧 `jobs/` 全部删除。余量提示：`platform` 4000/4000、`rows` 1498/1500、`fn.ge80` 30/30、`shared` 2709/2712、`maxFile` 598/600 均处于边界，下一批改动先腾预算或走显式 DCR。不再以继续删行为目标，新增代码/测试必须是关闭 P0/P1、适配平台线或补真实路径负例所必需，并在 43 文档记录。
+- 0.81.0 候选实测：源码 46,216 行（`domain=20,053`、`platform=3,911/4,000`、`rows=1,482/1,500`、`shared=2,709/2,712`、单文件最大 598）、测试 24,578 行 / 140 specs / 664 tests（全绿）、脚本 7,404/8,000；预算门 PASS。余量提示：`platform` 3911/4000、`rows` 1482/1500、`fn.ge80` 30/30、`shared` 2709/2712、`maxFile` 598/600 仍紧，下一批改动先腾预算或走显式 DCR；新增代码/测试只用于关闭 P0/P1、适配平台线或补真实路径负例。
 - 旧 0.69 迁移管线、旧 kernel 实现、旧 `WritePolicy` 注册处理器已删除；不要重新引入旧表/旧数据兼容分支或旧 `migrate home` 命令。
 
 ## 迁移 CLI 与发布准备
 
 - 源码入口：`packages/evolution/src/migrate.ts`（bin `lib/migrate.js`；shebang + realpath guard）和 `src/migrate/e2-cli.ts`；`./migrate` 与 `./migrate-e2` 导出均可用。
 - 迁移命令：`plan --source` → `stage --source --staging-root --backup-root` → `verify --root` → `switch --source --staging-root --backup-root --legacy-root --receipt` → `rollback --receipt`。安全校验（活跃锁/backup manifest/receipt/路径重叠/只读 verify）在 `src/migrate/v1-migration.ts`，改动必须同步负例测试。
-- 发布构建：`node packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.80.0 --root <overlay>`；版本常量当前统一为 `0.80.0`（根/三包 manifests、FAMILY_VERSION、RELEASE_VERSION、gen/expiry registry）；平台线 `0.4.0-rc.1`、npmTag `next`。不得复用已发布的 `v0.70.1`/`v0.77.0`/`v0.79.0`。
+- 发布构建：`node packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.81.0 --root <overlay>`；版本常量当前统一为 `0.81.0`（根/三包 manifests、FAMILY_VERSION、RELEASE_VERSION、gen/expiry registry）；平台线 `0.4.0-rc.1`、npmTag `next`。不得复用已发布的 `v0.70.1`/`v0.77.0`/`v0.79.0`/`v0.80.0`。
 - `release.yml` 在 upstream 依赖安装后运行 freeze/asset 检查，并传 `DSH_EVOLUTION_TYPESCRIPT`；发布前必须在干净 checkout 复核。
 
 ## 当前未完成工作
 
-见 [verification.md](verification.md)：0.80.0 候选已完成 0.4 overlay 构建/打包、全量测试、G01–G08 门禁、隔离 0.4 宿主安装与 API/命令冒烟、真实模型三任务（深度复核/整理提名/合并作者与待批 Proposal）。**尚未发布到 npm、未打 tag、未做独立发布复核与全量 10 页 UI/PTC/桌面验收**；desktop 仍按用户口径 waived。发布前需独立复核与真实模型 A/B/已知边界确认。
+见 [verification.md](verification.md)：0.81.0 候选已完成 overlay 构建/打包、全量 664 tests、G01–G08 门禁、冻结/资产重基线、隔离 0.4 宿主真实模型 aux 成功（cacheReadTokens 13,056/14,336）与失败通知不自激验证；独立审查（只关注 P0/P1）首次发现的平台上下文绕过 P0 已修复并**复审 PASS**（`audits/0.81.0/INDEPENDENT-PRINCIPLES-REVIEW.md`），按用户授权直接发布。**尚未发布到 npm/打 tag**（发布后回填 registry fresh 安装、双端恢复 review 配置与全量 10 页 UI/PTC/桌面复验记录）；desktop 仍按用户口径 waived；真实模型预注册 A/B 未做。

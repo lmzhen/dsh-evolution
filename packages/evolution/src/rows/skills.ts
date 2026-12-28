@@ -10,7 +10,7 @@
  */
 import { ProviderRowsReader } from '../domain/skills/provider-rows.ts'
 import { SkillService } from '../domain/skills/skill-service.ts'
-import { RevisionWatcher } from '../platform/revision-watcher.ts'
+import { RevisionWatcher } from '../domain/skills/revision-watcher.ts'
 import { SkillProviderAdapter } from '../platform/skill-provider.ts'
 import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
 

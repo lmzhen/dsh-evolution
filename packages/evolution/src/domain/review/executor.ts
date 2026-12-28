@@ -27,6 +27,8 @@ export interface ReviewBoundary {
   turn: number
   /** Frozen parent messages (the adapter's shape; the executor never re-reads the live session). */
   messages: readonly unknown[]
+  /** Opaque adapter-owned frozen parent prefix (header, messages, tool history) captured at this boundary. */
+  prefix?: unknown
   /** Parent tool allowlist; the executor refuses any other tool name before execution. */
   toolAllow: readonly string[]
 }
@@ -50,6 +52,8 @@ export interface ReviewModelTurn {
   toolCalls: readonly ReviewModelToolCall[]
   usage?: ReviewUsage
   stopReason?: string
+  /** Adapter-owned assistant message replayed verbatim in later rounds (reasoning + replay state). */
+  assistant?: unknown
 }
 
 /** Tool schema handed to the model (adapter-owned shape). */
@@ -64,6 +68,7 @@ export interface ReviewTurn {
   text: string
   calls: readonly ReviewModelToolCall[]
   results: ReadonlyArray<{ callId: string; isError: boolean; text: string }>
+  assistant?: unknown
 }
 
 export interface ReviewConversation {
@@ -157,7 +162,7 @@ export function isReviewUnavailable(value: ReviewExecutionOutcome): value is Rev
 export interface ReviewPorts {
   model: ReviewModelPort
   tools: ReviewToolPort
-  /** Optional parent tool catalog to offer the model (filtered to the boundary allowlist). */
+  /** Optional parent tool catalog to offer the model (full parent catalog; the allowlist is enforced at execution). */
   toolsCatalog?: readonly ReviewToolSpec[]
   /** Wait implementation for `review_wait` (default: abortable timer). */
   wait?: (ms: number, signal: AbortSignal) => Promise<void>
@@ -202,7 +207,8 @@ const REVIEW_WAIT_TOOL: ReviewToolSpec = {
   },
 }
 
-const REVIEW_ADDITION_TOOLS: readonly ReviewToolSpec[] = [REVIEW_WAIT_TOOL, REVIEW_DONE_TOOL]
+/** Tools appended to the parent catalog for the review loop (added through the tool-history developer event). */
+export const REVIEW_ADDITION_TOOLS: readonly ReviewToolSpec[] = [REVIEW_WAIT_TOOL, REVIEW_DONE_TOOL]
 
 /** Validate the structured `review_done` arguments (JSON only; no regex extraction). */
 export function parseReviewReport(raw: string): ReviewReport | undefined {
@@ -491,7 +497,7 @@ async function runRound(env: RoundEnv, state: LoopState, round: number): Promise
     const executed = await executeCalls(env, state, calls, results)
     toolWaitMs = executed.toolWaitMs
   }
-  state.turns.push({ text: turn.text ?? '', calls, results })
+  state.turns.push({ text: turn.text ?? '', calls, results, ...(turn.assistant === undefined ? {} : { assistant: turn.assistant }) })
   const roundAborted = env.controller.signal.aborted
   pushTrace(state, traceOf(round, env.now() - roundStart, toolWaitMs, roundAborted ? 'aborted' : 'ok', turn))
   if (state.done) return { kind: 'stop', status: 'completed' }
@@ -535,7 +541,7 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionO
   const env: RoundEnv = {
     boundary: input.boundary,
     ports: input.ports,
-    offered: [...(input.ports.toolsCatalog ?? []).filter((spec) => allow.has(spec.name)), ...REVIEW_ADDITION_TOOLS],
+    offered: [...(input.ports.toolsCatalog ?? []), ...REVIEW_ADDITION_TOOLS],
     allow,
     instruction: `${input.instruction}\n\n${AUX_COMPLETION_INSTRUCTION}`,
     deadlineAt,

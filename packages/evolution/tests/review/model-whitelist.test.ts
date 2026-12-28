@@ -142,6 +142,24 @@ test('turn pipeline: raw mapping/evidence/routeUnknown/signals/turn fallback/not
   p.feed('t', { kind: 'turn-start', data: { turn: 1 } })
   assert.equal(p.feed('t', { kind: 'user-message', data: notice }), undefined)
   assert.equal(p.peek('t')?.messages.length, 0); assert.equal(p.peek('t')?.signals.userChars, 0)
+  // A review RESULT notice is recorded as a notice-only user event (advisory, never real user input).
+  const resultNotice = { id: 'n2', content: [{ type: 'text', text: 'self-improvement review (memory): failed — boom' }], source: { kind: 'evolution-review', form: 'notice', summary: 'self-improvement review' } }
+  p.feed('r', { kind: 'turn-start', data: { turn: 1 } })
+  p.feed('r', { kind: 'user-message', data: resultNotice })
+  assert.equal(p.peek('r')?.messages.length, 0); assert.equal(p.peek('r')?.signals.userChars, 0)
+  assert.equal(p.peek('r')?.noticeObserved, true); assert.equal(p.peek('r')?.userObserved, false)
+  p.feed('r', { kind: 'user-message', data: { id: 'ctx-1', content: [{ type: 'text', text: 'catalog context' }], source: { kind: 'skill-catalog', form: 'catalog', summary: 'skill catalog' } } })
+  assert.equal(p.peek('r')?.messages.length, 1); assert.equal(p.peek('r')?.signals.userChars, 15)
+  assert.equal(p.peek('r')?.userObserved, false, 'platform context injection is not human input')
+  assert.equal(p.feed('r', { kind: 'turn-end', data: { turn: 1, reason: { kind: 'completed' } } })?.noticeTurn, true)
+  p.feed('g', { kind: 'turn-start', data: { turn: 1 } })
+  p.feed('g', { kind: 'user-message', data: { id: 'u-g', content: [{ type: 'text', text: 'real question' }], source: { kind: 'user' } } })
+  assert.equal(p.feed('g', { kind: 'turn-end', data: { turn: 1, reason: { kind: 'completed' } } })?.noticeTurn, false)
+  p.feed('m', { kind: 'turn-start', data: { turn: 1 } })
+  p.feed('m', { kind: 'user-message', data: resultNotice })
+  p.feed('m', { kind: 'user-message', data: { id: 'u-m', content: [{ type: 'text', text: 'hi' }], source: { kind: 'user' } } })
+  assert.equal(p.peek('m')?.noticeTurn, undefined); assert.equal(p.peek('m')?.signals.userChars, 2)
+  assert.equal(p.feed('m', { kind: 'turn-end', data: { turn: 1, reason: { kind: 'completed' } } })?.noticeTurn, false)
   // No-state turn-end synthesizes started:false.
   assert.equal(p.feed('gone', { kind: 'turn-end', data: { turn: 9, reason: { kind: 'aborted' } } })?.started, false)
   p.feed('ttl', { kind: 'turn-start', data: { turn: 2 } }); now += 31 * 60_000; p.sweep(); assert.equal(p.peek('ttl'), undefined)
@@ -177,10 +195,13 @@ test('deliverCompletedTurn: non-completed original turnEnd before whitelist read
   await deliverCompletedTurn(deps, { ...input, reasonKind: 'aborted' }); assert.deepEqual(calls, ['turnEnd']); assert.equal(readCount, 0)
   calls.length = 0
   // off legacy -> turnEnd + aux push with no pinned model.
-  snapshot = snap(undefined, []); await deliverCompletedTurn(deps, input); assert.deepEqual(calls, ['turnEnd', 'push']); assert.equal((plans[0] as unknown[]).length, 5); assert.equal((plans[0] as unknown[])[4], undefined)
+  const prefix = { marker: 'frozen-prefix' }
+  snapshot = snap(undefined, []); await deliverCompletedTurn(deps, { ...input, prefix }); assert.deepEqual(calls, ['turnEnd', 'push']); assert.equal((plans[0] as unknown[]).length, 6); assert.equal((plans[0] as unknown[])[4], undefined); assert.equal((plans[0] as unknown[])[5], prefix)
   calls.length = 0; plans.length = 0
   // on allow -> aux push carries pinned last route.
-  snapshot = snap(true, [A, B]); await deliverCompletedTurn(deps, { ...input, routes: [A, B], last: B }); assert.deepEqual(calls, ['turnEnd', 'push']); assert.deepEqual((plans[0] as unknown[])[4], B)
+  snapshot = snap(true, [A, B]); await deliverCompletedTurn(deps, { ...input, routes: [A, B], last: B }); assert.deepEqual(calls, ['turnEnd', 'push']); assert.deepEqual((plans[0] as unknown[])[4], B); assert.equal((plans[0] as unknown[])[5], undefined)
+  // A review-result-notice turn never plans another review or advances the accounting.
+  calls.length = 0; await deliverCompletedTurn(deps, { ...input, noticeTurn: true }); assert.deepEqual(calls, [])
   // on but non-allowed -> skip diag only, no turnEnd.
   calls.length = 0; snapshot = snap(true, [A]); await deliverCompletedTurn(deps, { ...input, routes: [B], last: B }); assert.deepEqual(calls, ['diag:review.model-whitelist-skip'])
   // readError -> skip diag, no turnEnd/settings.

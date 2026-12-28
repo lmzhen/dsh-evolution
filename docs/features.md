@@ -47,7 +47,7 @@ DSH `0.4.0-rc.1` 删除了子代理结构化输出协议（`outputSchema` / `res
 **配置**：设置页「能力进化」→「会话回顾」卡底部的「白名单模式」子节：打开选择模型（来自当前 provider 的模型目录，可多选）、保存选择、切换开关、恢复默认。底层两个字段是 `review.modelWhitelistMode`（默认 `false`）和 `review.modelWhitelist`（`{provider, model}` 数组，默认 `[]`，按 provider/model 归一、去重）；两个字段经同一 configForms 表单写入并实时生效（`applies: live`），不需要重启宿主。`/evolution params` 的 C2 参数目录仍为 99 项，白名单两字段是 1.0 新增的 V1 设置，不在旧 C2 目录内。
 
 **白名单开启时**：
-- **复核**：只有本次回合实际使用且全部在白名单内的模型（`assistant-message` 路由证据；未知路由不猜）才能触发 aux 自动复核；allow 时固定使用该回合最后路由执行。名单外、空名单、配置无效、白名单读取失败都跳过并记诊断，不调用模型。`reviewMode=inject` 时不自动触发（aux 专属）；关闭白名单或 `reviewEnabled=false` 走旧行为。foreground 判定仍先于白名单；非 completed 回合仍原样 `turnEnd`。
+- **复核**：只有本次回合实际使用且全部在白名单内的模型（`assistant-message` 路由证据；未知路由不猜）才能触发 aux 自动复核；allow 时固定使用该回合最后路由执行，冻结父请求前缀的请求头模型路由必须与该固定路由一致（不一致跳过并记 `route-mismatch` 诊断）。名单外、空名单、配置无效、白名单读取失败都跳过并记诊断，不调用模型。`reviewMode=inject` 时不自动触发（aux 专属）；关闭白名单或 `reviewEnabled=false` 走旧行为。foreground 判定仍先于白名单；非 completed 回合仍原样 `turnEnd`。
 - **写入门**：`tools/pre-execute` 前置拦截 `memory` 工具与 `skill_manage` 的写 action（只读 `inspect`/`review` 与 `skill_search` 等放行）；路由证据优先取工具调用所绑定的模型，其次平台 projection 的 `lastUsed`、`EpochHeader.config`。路由未知、名单外、空名单、配置无效或读取失败一律 fail-closed 返回 `[PROTECTED] … (reason:"model-whitelist")`，并记 `model-whitelist.tool-denied` 诊断；白名单关闭时不拦截。门挂载失败时运行时行抛错并记 `model-whitelist.attach-failed`，不会静默放行。
 - **整理与技能改写**：`curator.run` 的模型提名（`llmReview`）与 `condense` 走同一治理 gate：allow 用指定路由、名单外/未知/读取失败跳过模型步骤并给出白话原因（确定性整理、归档、合并计划照常执行）；`off`/legacy 模式仍走原路径。
 - **可观测与降级**：`review.view` 附带 `whitelist` 快照（含模型目录）与 `lastRunDegraded`/`degraded`；`curator.view` 附带 `llm` 报告与 `reportDegraded`。读取失败时 UI 显式报错/提示上次结果不可用，不显示成“没有记录”。`/evolution curator run|report` 在 skipped 时打印跳过原因 + 确定性计数。
@@ -164,7 +164,7 @@ DSH `0.4.0-rc.1` 删除了子代理结构化输出协议（`outputSchema` / `res
 
 **何时用**：需要汇总技能质量、负反馈、威胁命中、引用/健康/学习图/回放发现时，读 `review.view`、健康结果和反馈聚合；要调整自动复核间隔时改 `review.*` 设置。
 
-**当前接线**：`ReviewService` 的 cadence/completion 计划由 `rows/review.ts` 消费平台 `session/event` 的 `turn/end` 驱动；`reviewMode=inject` 经 live agent 注入旧提示并走 notice inserted/claimed 窗口，`reviewMode=aux` 经 `platform/review-aux` 的平台模型与工具端口执行受控复核，缺少端口时记录 `aux-review-unavailable` 诊断。`/evolution review` 与 `/evolution learn` 继续走 live-agent 注入；`/evolution review --deep --skills=<id,id>` 启动 `review.deep` live-session Agency 子代理任务（要求会话 id，最多 4 个技能），输出经完整校验的 findings 与运行记录。已可用的是只读分析与反馈写入：
+**当前接线**：`ReviewService` 的 cadence/completion 计划由 `rows/review.ts` 消费平台 `session/event` 的 `turn/end` 驱动；`reviewMode=inject` 经 live agent 注入旧提示并走 notice inserted/claimed 窗口，`reviewMode=aux` 在 completed 回合边界同步冻结父请求前缀（请求头 config/tools、`deriveMessages()`、`toolHistory()`），由 `platform/review-aux` 用平台 `llm.stream` 原样重放父消息：父 system/用户/assistant/tool 消息不重建，父 assistant 的 reasoning 与 `replayState` 原样回放，父采样参数（provider/model/reasoningEffort/temperature/maxTokens/stop）沿用请求头；复核指令作为追加 user 消息，`review_wait`/`review_done` 以 developer `tool-addition` 消息 + 扩展 `toolHistory` 追加，不设 review `system` 覆盖。工具目录向模型提供完整父工具目录 + 两个 review 工具，实际执行仍只允许 `memory`/`skill_manage`/`skill_search`（执行前拦截）。缺模型/工具端口或冻结前缀时记录 `aux-review-unavailable` 诊断。`/evolution review` 与 `/evolution learn` 继续走 live-agent 注入；`/evolution review --deep --skills=<id,id>` 启动 `review.deep` live-session Agency 子代理任务（要求会话 id，最多 4 个技能），输出经完整校验的 findings 与运行记录。已可用的是只读分析与反馈写入：
 
 - `review.view` 返回 `{feedback, view}`：`feedback` 是按技能聚合的正/负计数、score、warn、lastNote；`view` 含 enabled/mode/settings/state/lastRun/findings/quality/warnings/generatedAt。
 - `review.analyze()`（经 `evolutionReview.analyze`，服务层）汇总 threat、feedback、quality、citations、health、learningGraph、replay、activity 分析器报告；分析器开关来自 `review.analyzers.*.enabled` 与 `review.activity.enabled`（默认全开）。
@@ -180,14 +180,14 @@ DSH `0.4.0-rc.1` 删除了子代理结构化输出协议（`outputSchema` / `res
 | 记忆/技能间隔 | 10 / 10（`reviewMemoryInterval`/`reviewSkillInterval`） | 回合带对应领域信号时该领域 +1；无信号时加 `max(1, 工具调用数)`；达到间隔记待复核债务，在完成边界投递 |
 | 完成通道 | `skillReviewTrigger=completion` 或 `both`；阈值 20 次累计原生工具调用（`skillReviewCompletionMinToolCalls`） | 累计所有完成回合的工具调用；同一完成边界不重复投递；`cadence` 默认不启用完成通道 |
 | 并发与债务 | 最多 8 个复盘在飞；超出保留债务到下一个完成边界 | 债务/计数持久化在 `review.state:<sessionId>` meta；重启可续 |
-| 执行预算 | 超时 300s、最多 12 轮、50 次工具调用（`review.reviewTimeoutMs`/`reviewMaxRounds`/`reviewMaxToolCalls`） | `aux` 执行器 in-process、冻结父前缀、不追加父会话；失败/超时回滚 completion one-shot，下一边界重试 |
-| 通知窗口 | 自动 review 的 notice 投递 | 经 live agent.inject/followup 投递 notice 并记录 inserted/claimed；无会话/无端口时不伪造投递。`reviewNotice` 控制 aux 结果通知：默认 `errors` 只注入未完成结果（partial/failed/aborted/timeout），`completed` 默认不注入；`all`（全注入）才注入 completed；`off` 完全关闭。`reviewWakeInject` 控制延后通知的投递方式 |
+| 执行预算 | 超时 300s、最多 12 轮、50 次工具调用（`review.reviewTimeoutMs`/`reviewMaxRounds`/`reviewMaxToolCalls`） | `aux` 执行器 in-process、冻结父前缀严格复用（消息/工具/采样参数）、不追加父会话；失败/超时回滚 completion one-shot，下一边界重试 |
+| 通知窗口 | 自动 review 的 notice 投递 | 经 live agent.inject/followup 投递 notice 并记录 inserted/claimed；无会话/无端口时不伪造投递。`reviewNotice` 控制 aux 结果通知：默认 `errors` 只注入未完成结果（partial/failed/aborted/timeout），`completed` 默认不注入；`all`（全注入）才注入 completed；`off` 完全关闭。`reviewWakeInject` 控制延后通知的投递方式。结果通知文本简短直接：失败时附失败码/原因（去换行，详情最多 160 字符）。只由结果通知打开的回合（无真实用户输入；平台注入的 `skill-catalog`/`time-context`/`runtime-context` 等上下文 user 消息不算真实输入）不触发也不推进自动复核，避免失败→通知→再复核循环 |
 
 **分析器（只读）**：threat（写入与内容扫描）、feedback（负反馈聚合与质量阈值）、quality（六因子）、citations（引用解析）、health（结构健康）、learningGraph（`/graph` 数据源）、replay（计划比较）、activity（`review.activity.enabled`，记录/回填）。`review.view` 聚合 findings/quality/warnings；`review.analyze()` 返回完整报告。
 
 **入口**：`/evolution replay`（见下）、`/evolution skills health`、`/evolution curator status|report`（质量写回）、`review.view`、`curator.view`、`skill_manage feedback`。
 
-**限制**：自动 `review` 的 delivery 已接 live-session 端口：inject 经 `agent.inject`，aux 经 `platform/review-aux` 的平台 model/tool 端口（受三工具 allowlist 约束）；无 live agent/model 端口时返回/记录 typed 不可用，不伪造投递；`reviewNotice`/`reviewWakeInject` 等既有 notice/wake 配置仍由 `ReviewService` 与 `auto-delivery` 读取。
+**限制**：自动 `review` 的 delivery 已接 live-session 端口：inject 经 `agent.inject`，aux 经 `platform/review-aux` 的冻结父请求前缀 + 平台 model/tool 端口（模型看到完整父工具目录与 review 工具，执行时只允许 memory/skill_manage/skill_search）；无 live agent/model 端口或未捕获到冻结前缀时返回/记录 typed 不可用，不伪造投递；`reviewNotice`/`reviewWakeInject` 等既有 notice/wake 配置仍由 `ReviewService` 与 `auto-delivery` 读取。失败没有独立熔断配置：失败只保留债务，在下一个真实 completed 回合重试并最多产生一条简短通知；只由结果通知（可带平台注入上下文）打开且无真实用户输入的回合不触发复核，因此不会自激成环。
 
 ## 合并
 
@@ -382,7 +382,7 @@ DSH `0.4.0-rc.1` 删除了子代理结构化输出协议（`outputSchema` / `res
 | `/evolution propose`、`/evolution restore` | 命令已按 DCR-12 退役（不再声明；调用返回 BAD_REQUEST/unknown-subcommand） | 已被逐事务 undo/restore 取代，不恢复旧机制 |
 | `/evolution migrate state` | 命令已按 DCR-12 退役（不再声明）；使用独立 `evolve-migrate` CLI | 已由独立 CLI 取代 |
 | `/evolution release`、`approval.restage` | `/evolution release`/`approval.release` 已按 DCR-12 退役；`approval.restage` 已重做为可执行 op（stale skill 写与 history.undo/restore 计划重新提案；旧 lease 状态机已删除） | 其他 plan kind 返回 `PLAN_NOT_APPLICABLE` |
-| 自动复盘（turnEnd 投递、inject 写入父会话、reviewWakeInject/notice） | inject 模式已接 turnEnd→agent.inject 与 notice/ack；aux 模式已接平台 llm（agent.model 选择）与回合消息快照，按 review_done 上报 JSON；无 llm/模型端口时仍 `NEEDS_LIVE_SESSION` | review aux 父工具目录已接平台 tools.getAll/execute（按 memory/skill_manage/skill_search 过滤；review_wait/done 由执行器内置） |
+| 自动复盘（turnEnd 投递、inject 写入父会话、reviewWakeInject/notice） | inject 模式已接 turnEnd→agent.inject 与 notice/ack；aux 模式在 completed 边界同步冻结父请求前缀（请求头 config/tools、deriveMessages、toolHistory），用平台 llm 原样重放父消息（父 assistant 含 reasoning+replayState），review_wait/done 以 developer tool-addition + 扩展 toolHistory 追加，按 review_done 上报 JSON；结果通知仅错误默认、文本简短带失败原因，通知回合不触发复核；无 llm/端口/冻结前缀时 typed unavailable 或诊断 | review aux 模型侧看到完整父工具目录 + 两个 review 工具（平台 tools.getAll/execute）；执行时仍只允许 memory/skill_manage/skill_search（执行前拦截） |
 | curator 自动定时器与 LLM 提名 | 60s 自动 tick（受 enabled/autoStart/间隔/暂停门控）；确定性运行的 LLM 提名经 platform/curator-model 接平台 llm，无端口时 `NEEDS_LIVE_SESSION`；`curator nominate` 另走 `curator.nominate` live-session Agency 子代理任务 | 平台 llm provider/model 路由配置 |
 | merge 作者 | `merge pair --target <name> --mode ...` 在平台 subagent 可用时经 live-session `merge.author` Agency 子代理任务生成候选并暂存待批 Proposal；AuxModel 二次复核 | 无平台 subagent 或会话时 `NEEDS_LIVE_SESSION`；无同步 llm 回退作者 |
 | `maintenance_probe` / handoff | `maintenance_probe` 已退役（读能力由 `skill_manage inspect`/Diagnosis 承接）；handoff 在 run 结束时经 systemPrompt section 注入 | 旧内核 GC/备份/重建接口已删除；E2 Vault retention/backup 待切 runtime；无自动 GC |

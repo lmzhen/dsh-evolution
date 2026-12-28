@@ -1,6 +1,6 @@
 # 架构
 
-Evolution 2.0 当前版本 **0.80.0**（平台线 DSH `0.4.0-rc.1`；npm `next`；DSH 0.3.0-rc.5 线使用 0.79.0，`latest` 为 0.77.0 / rc.4），以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
+Evolution 2.0 当前版本 **0.81.0**（平台线 DSH `0.4.0-rc.1`；npm `next`；DSH 0.3.0-rc.5 线使用 0.79.0，`latest` 为 0.77.0 / rc.4；0.81.0 相对 0.80.0 只回退/重构 review aux 请求与通知路径，未改平台线/schema/配置 key），以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
 
 ## 三个包与目录
 
@@ -80,10 +80,10 @@ packages/
 
 ## 门禁、预算与测试
 
-- G01 预算（0.80.0 适配后代更新）：`src.total<=50,000`；`shared<=2,712`；`vault<=2,600`、`change<=5,000`、`diagnosis<=2,200`、`agency<=1,500`（取代旧 `jobs<=1,000`，包含新 Runtime 与提交工具注入/校验）、`migrate<=2,500`、`kernel<=4,000`、`platform<=4,000`、`rows<=1,500`、`client<=10,000`、文件<=380、单文件<=600、函数<=100 行。0.80.0 最终候选实测：`src.total=45,916`（`agency=1,258`、`rows=1,498`、`platform=4,000`、`shared=2,709`、`maxFile=598`）；`tests.lines=24,280` / 139 specs / 655 tests；详见 [verification.md](verification.md)。
+- G01 预算（0.80.0 适配后代更新）：`src.total<=50,000`；`shared<=2,712`；`vault<=2,600`、`change<=5,000`、`diagnosis<=2,200`、`agency<=1,500`（取代旧 `jobs<=1,000`，包含新 Runtime 与提交工具注入/校验）、`migrate<=2,500`、`kernel<=4,000`、`platform<=4,000`、`rows<=1,500`、`client<=10,000`、文件<=380、单文件<=600、函数<=100 行。0.81.0 候选实测：`src.total=46,216`（`domain=20,053`、`rows=1,482`、`platform=3,911`、`shared=2,709`、`maxFile=598`）；`tests.lines=24,578` / 140 specs / 664 tests；详见 [verification.md](verification.md)。
 - G02 结构：层依赖 `shared` 为叶子；`vault` 只 shared/platform/agency；`change` 只 shared/vault；`agency` 只 agency/shared/change（后者仅为 VaultHome 打开端口）；`domain` 只 shared/kernel 公共类型/自身/诊断；`platform` 允许 shared/kernel 锁端口与 @deepseek-ai；`migrate` 允许 migrate/shared/kernel/platform/domain/vault；`rows` 允许 rows/kernel/domain/platform/agency/shared。
-- G03 生成物：`shared/capabilities.ts` → 3×8 locale + 2 patch + `gen-registry.json`；G04 过期登记（0.80.0：migrator 续期至 0.81.0 的显式债务，零 waiver）；G05 平台契约（0.4.0-rc.1 冻结契约 + 12 个源码锚点，live 12 checks，`startActivation` 仅允许 `agency/executor.ts`/platform）；G06 parity 显式 DCR-21 白名单；G07 mutation anchors；G08 release artifacts。
-- 全量测试当前 **655 tests / 139 specs，655 pass / 0 fail / 0 skip**（0.80.0 候选新增 `agency/` 与 `platform/task-executor` 合同测试；见 [verification.md](verification.md)）；测试预算 `tests.lines<=55,000`、spec<=450。
+- G03 生成物：`shared/capabilities.ts` → 3×8 locale + 2 patch + `gen-registry.json`；G04 过期登记（0.81.0：migrator `migrate-v1-e2` 续期至 0.82.0 的显式债务，零 waiver）；G05 平台契约（0.4.0-rc.1 冻结契约 + 12 个源码锚点，live 12 checks，`startActivation` 仅允许 `agency/executor.ts`/platform）；G06 parity 显式 DCR-21 白名单；G07 mutation anchors；G08 release artifacts。
+- 全量测试当前 **664 tests / 140 specs，664 pass / 0 fail / 0 skip**（0.81.0 候选新增/更新 aux 前缀与通知负例；见 [verification.md](verification.md)）；测试预算 `tests.lines<=55,000`、spec<=450。
 
 ## 读路径与客户端
 

@@ -307,7 +307,8 @@ test('rows/review: aux result notices suppress completed by default and inject a
     h.provided.set('agents', { get: (id: string) => id === 'sess-auto' ? agent : undefined })
     h.provided.set('llm', llm)
     h.provided.set('tools', { getAll: () => [], execute: async () => ({ results: [] }) })
-    const emit = (event: unknown): void => { for (const listener of [...h.listeners]) listener({ id: 'sess-auto' }, event) }
+    const session = { id: 'sess-auto', seq: 1, requestHeader: () => ({ config: { provider: 'mock', model: 'mock' }, tools: [] }), deriveMessages: () => [{ id: 'u-1', role: 'user', content: [{ type: 'text', text: 'seed' }] }], toolHistory: () => ({ tools: [], updates: [] }) }
+    const emit = (event: unknown): void => { for (const listener of [...h.listeners]) listener(session, event) }
     const waitFor = async (predicate: () => boolean): Promise<void> => { const deadline = Date.now() + 15000; while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20)) }
     emit({ type: 'turn/start', data: { turn: 1 } })
     emit({ type: 'tool/call', data: { name: 'memory' } })
@@ -326,7 +327,7 @@ test('rows/review: aux result notices suppress completed by default and inject a
     emit({ type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } })
     await waitFor(() => injected.length === 1)
     assert.equal(injected.length, 1)
-    assert.match(injected[0]?.content?.[0]?.text ?? '', /self-improvement review finished \(memory\): completed\./)
+    assert.match(injected[0]?.content?.[0]?.text ?? '', /self-improvement review \(memory\): completed\./)
     const beforeOff = f.home.read((reader) => reader.getMeta('review.last'))
     f.config.review = { ...(f.config.review as Record<string, unknown>), reviewNotice: 'off' }
     emit({ type: 'turn/start', data: { turn: 3 } })
@@ -344,7 +345,8 @@ test('WP7 rows/review aux completion retries after missing ports and sends trigg
   try {
     const h = harnessOf(runtimeHostOf(f))
     applyReview(h.ctx)
-    const emit = (event: unknown): void => { for (const listener of [...h.listeners]) listener({ id: 'sess-complete' }, event) }
+    const session = { id: 'sess-complete', seq: 1, requestHeader: () => ({ config: { provider: 'mock', model: 'mock' }, tools: [] }), deriveMessages: () => [{ id: 'u-1', role: 'user', content: [{ type: 'text', text: 'seed' }] }], toolHistory: () => ({ tools: [], updates: [] }) }
+    const emit = (event: unknown): void => { for (const listener of [...h.listeners]) listener(session, event) }
     const waitFor = async (predicate: () => boolean): Promise<void> => { const deadline = Date.now() + 15000; while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20)) }
     // No agents/llm/tools mounted: completion plan must roll back its one-shot.
     emit({ type: 'turn/start', data: { turn: 1 } })
@@ -368,6 +370,29 @@ test('WP7 rows/review aux completion retries after missing ports and sends trigg
     assert.equal(last.kind, 'skill')
     assert.equal(last.status, 'failed')
     assert.equal(last.success, false)
+  } finally { await f.close() }
+})
+
+test('rows/review: a completed turn opened only by a review result notice does not trigger or advance auto review', async () => {
+  const f = await makeFixture({ config: { review: { reviewEnabled: true, reviewMode: 'aux', reviewMemoryInterval: 1, reviewSkillInterval: 1, substantiveMinToolCalls: 1, substantiveMinUserChars: 1, substantiveMinAgentChars: 1, skillReviewTrigger: 'both', skillReviewCompletionMinToolCalls: 1, reviewNotice: 'errors', reviewWakeInject: true } } })
+  try {
+    const h = harnessOf(runtimeHostOf(f))
+    applyReview(h.ctx)
+    let streamed = 0
+    h.provided.set('agents', { get: (id: string) => id === 'sess-notice' ? { model: { current: () => ({ provider: 'mock', model: 'mock' }) }, inject: () => {}, followup: () => {} } : undefined })
+    h.provided.set('llm', { async *stream() { streamed += 1; yield { type: 'finish', reason: { kind: 'error', failure: { message: 'boom', code: 'INVALID_REQUEST' } } } } })
+    h.provided.set('tools', { getAll: () => [], execute: async () => ({ results: [] }) })
+    const session = { id: 'sess-notice', seq: 1, requestHeader: () => ({ config: { provider: 'mock', model: 'mock' }, tools: [] }), deriveMessages: () => [{ id: 'u', role: 'user', content: [{ type: 'text', text: 'seed' }] }], toolHistory: () => ({ tools: [], updates: [] }) }
+    const emit = (event: unknown): void => { for (const listener of [...h.listeners]) listener(session, event) }
+    emit({ type: 'turn/start', data: { turn: 1 } })
+    emit({ type: 'user/message', data: { id: 'notice-1', role: 'user', content: [{ type: 'text', text: 'self-improvement review (memory): failed — boom' }], source: { kind: 'evolution-review', form: 'notice', summary: 'self-improvement review' } } })
+    emit({ type: 'user/message', data: { id: 'ctx-1', role: 'user', content: [{ type: 'text', text: '<skill-catalog>changed after review edits</skill-catalog>' }], source: { kind: 'skill-catalog', form: 'catalog', summary: 'skill catalog' } } })
+    emit({ type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'ack' }], source: { kind: 'model', provider: 'mock', model: 'mock' } } } })
+    emit({ type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } })
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    assert.equal(streamed, 0)
+    assert.equal(f.home.read((reader) => reader.getMeta('review.last')), null)
+    assert.equal(f.home.read((reader) => reader.getMeta('review.state:sess-notice')), null)
   } finally { await f.close() }
 })
 

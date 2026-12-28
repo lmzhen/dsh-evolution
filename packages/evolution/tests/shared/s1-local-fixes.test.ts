@@ -4,7 +4,7 @@ import { applyChanges, manifestFromEntries } from '../../src/shared/codec.ts'
 import { EvolutionError } from '../../src/shared/error.ts'
 import { emptyRecord } from '../../src/domain/skills/usage-model.ts'
 import { qualityScoresOf } from '../../src/domain/review/analyzers.ts'
-import { RevisionWatcher } from '../../src/platform/revision-watcher.ts'
+import { RevisionWatcher } from '../../src/domain/skills/revision-watcher.ts'
 
 test('S1 codec: unknown change op and malformed setAttrs are rejected explicitly', () => {
   const manifest = manifestFromEntries([{ path: 'memory/MEMORY.md', kind: 'memory', blob: 'a'.repeat(64), mode: 0o644 } as never])
