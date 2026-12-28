@@ -8,7 +8,7 @@
 ## Builds
 # A (02:19 local, 876,965 B, sha e977…): best-effort shell deny, child inherited parent preset.
 #   Verified: review.deep run_eb92 (02:21), curator.nominate run_f0b7 (02:21) — both success.
-# B (02:44 local, 876,896 B): fail-closed shell deny + npm-ready README, child still inherited parent preset.
+# B (08:44 local, 876,896 B): fail-closed shell deny + npm-ready README, child still inherited parent preset.
 #   Verified: review.deep run_af30, curator.nominate run_747e, merge.author run_e8b3 + approve prop_374d… (08:48–08:50 local) — success.
 #   PTC parent run_2add (08:52 local): child 6ae588d8 called run_code → tools.skill({name:"delta"}); host event loop stalled;
 #   HTTP unresponsive; host killed; run marked failed after 825,123 ms. This is the PTC-parent P1 found in release review.
@@ -23,6 +23,7 @@
 # [C] 01:07:05Z run_1063 chat  review.deep       completed  9,367 ms  child 4c1c9f46  skill(epsilon) -> evolution_job_submit accepted
 # [C] 01:07:21Z run_e2d9 chat  curator.nominate  completed  7,678 ms  child 8afa3bce  skill(epsilon) -> skill_search -> skill_manage(blocked) -> evolution_job_submit accepted
 # [C] 01:10:14Z run_98fc standard review.deep    completed 95,521 ms  child a9338bdf  skill(zeta) -> evolution_job_submit accepted
+#     (probe process output was lost when the tool call timed out; Vault run row + child session trace confirm completed)
 # [C] 03:16:25Z run_04e7 standard merge.author   completed  4,133 ms  child 674df55f  skill(zeta) -> skill(eta) -> evolution_job_submit accepted
 #     proposal prop_56fbf32d728c42b7 approved: tx_afec00bc460735db04325836f670d282549ae4bae236fff30dde8dc9678ed21b (11:16 local)
 # [C] 03:21:29Z run_6f8e standard review.deep    completed 12,955 ms  child 275b1a9f  skill(epsilon) -> skill_manage(blocked)x2 -> evolution_job_submit accepted

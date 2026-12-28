@@ -139,6 +139,8 @@
 
 ## 0. 发布前必须关闭
 
+> 以下为 0.71.0/0.71.1 时代的通用清单与教材；1.0（0.72+）workflow 只跑 G01–G08 + 全量测试，不签 G09–G12/七轴 receipt；0.80.0 的发布前门槛见文首 0.80.0 节与 `audits/0.80.0/RELEASE-EVIDENCE.md`，旧迁移演练不适用于 0.80.0。
+
 - P0/P1 独立复核问题清零（保护矩阵/迁移安全/入口/release workflow/门禁不再放宽/文档与 freeze ledger 同步）；
 - G01–G08 全绿（含当前 `scripts.lines=8,000` 预算边界与 clean checkout 演练）；G09–G12 需要真实发布输入；
 - 全量测试通过（0.80.0：655 tests；设置 `DSH_EVOLUTION_PLATFORM_SOURCE=<0.4 source>/packages` 后 WP0 source anchor 执行；见 `audits/0.80.0/evidence/full-tests.log`），源码/测试不得因修复再明显膨胀，必要新增在 43 文档记录；
