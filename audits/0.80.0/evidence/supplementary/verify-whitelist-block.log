@@ -1,0 +1,7 @@
+create 200 {"type":"server-response","rpcId":"c1","result":{"ok":true,"value":{"sessionId":"session-69c9a9c2-4c5b-461c-b517-28b2babe9871","agentPreset":"standard"}}}
+SESSION session-69c9a9c2-4c5b-461c-b517-28b2babe9871 PRESET standard
+PROMPT 200 21 {"type":"server-response","rpcId":"p1","result":{"ok":true,"value":{"accepted":true}}}
+t=2s health=http200 ended=false last=""
+t=4s health=http200 ended=true last="Rejected — the memory write was blocked because this model is not in the Evolution whitelist."
+REVIEW_STATE_PARENT (absent)
+REVIEW_STATE_KEYS 0f99985d-6ce1-4538-adf4-bb7ccb8ce8d3,4b8a5cbe-10fb-463e-b58d-9a6eb6afd7d4,a6c6f971-2ccf-46a6-81dc-930d121ef0c6,b2430e33-e206-47f3-aa54-912d1b1b563c,session-9a53e2b0-2747-4783-8bac-07bf922d7c08,session-d7d592b2-b6f9-4709-a7a1-886500e13afd,session-db82d349-ae8e-4eea-907b-7ede5172d2aa

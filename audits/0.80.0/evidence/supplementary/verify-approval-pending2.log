@@ -1,0 +1,2 @@
+create 200 {"type":"server-response","rpcId":"c1","result":{"ok":true,"value":{"sessionId":"session-59cccb4a-cda7-4ea1-b427-be9d4195af06","agentPreset":"standard"}}}
+execute 200 7 {"type":"server-response","rpcId":"r1","result":{"ok":true,"value":{"commandId":"cmd-5b5dadd9-4","result":{"kind":"success","text":"当前没有待批准的提案。"}}}}

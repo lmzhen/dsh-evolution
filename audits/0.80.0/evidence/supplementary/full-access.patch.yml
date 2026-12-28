@@ -1,0 +1,3 @@
+- id: permission
+  config:
+    defaultPreset: danger-full-access

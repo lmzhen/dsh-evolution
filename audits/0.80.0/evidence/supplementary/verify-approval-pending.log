@@ -1,0 +1,2 @@
+create 200 {"type":"server-response","rpcId":"c1","result":{"ok":true,"value":{"sessionId":"session-bfffc2e9-6b4c-4d8d-8e5e-f5638dbe25a5","agentPreset":"standard"}}}
+execute 200 10 {"type":"server-response","rpcId":"r1","result":{"ok":true,"value":{"commandId":"cmd-5b5dadd9-2","result":{"kind":"success","text":"待批准的提案（共 1 条）：\nprop_f6d0bc08afa94a98\tmemory.write\tpending\tops=1\tmemory memory: 1 operation(s)\ttitle=memory memory: 1 operation(s)\tapplicable=true\tactions=approve|reject|cancel"}}}}

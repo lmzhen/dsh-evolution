@@ -1,0 +1,20 @@
+create 200 {"type":"server-response","rpcId":"c1","result":{"ok":true,"value":{"sessionId":"session-a2a1d49b-cd6c-44de-8888-fc2a5c3fd889","agentPreset":"ptc"}}}
+SESSION session-a2a1d49b-cd6c-44de-8888-fc2a5c3fd889 PRESET ptc
+PROMPT 200 26 {"type":"server-response","rpcId":"p1","result":{"ok":true,"value":{"accepted":true}}}
+t=2s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=8s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=14s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=20s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=26s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=32s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=38s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=44s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=50s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=56s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=62s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=68s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=74s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=80s health=STALL:TypeError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+t=86s health=STALL:TypeError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files in workspace\\\", command: \\\"Get-ChildItem -Force | Select-Object Mode, Length, Name | "
+REVIEW_STATE_PARENT (absent)
+REVIEW_STATE_KEYS 0f99985d-6ce1-4538-adf4-bb7ccb8ce8d3,4b8a5cbe-10fb-463e-b58d-9a6eb6afd7d4,a6c6f971-2ccf-46a6-81dc-930d121ef0c6,b2430e33-e206-47f3-aa54-912d1b1b563c

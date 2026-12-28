@@ -1,0 +1,14 @@
+RUNS
+run_run_f72f9a3b44f34ee3 review.deep completed a6c6f971-2ccf-46a6-81dc-930d121ef0c6
+run_run_cbccc18ade614e35 curator.nominate completed 4b8a5cbe-10fb-463e-b58d-9a6eb6afd7d4
+run_run_f8cf673631bb4a16 review.deep completed 0f99985d-6ce1-4538-adf4-bb7ccb8ce8d3
+run_run_ca757bc4534f42dc curator.nominate completed b2430e33-e206-47f3-aa54-912d1b1b563c
+REVIEW_STATES
+a6c6f971-2ccf-46a6-81dc-930d121ef0c6 {"turnsSinceMemory":2,"turnsSinceSkill":1,"lastTurn":1,"completionToolCalls":2}
+4b8a5cbe-10fb-463e-b58d-9a6eb6afd7d4 {"turnsSinceMemory":2,"turnsSinceSkill":1,"lastTurn":1,"completionToolCalls":2}
+0f99985d-6ce1-4538-adf4-bb7ccb8ce8d3 {"turnsSinceMemory":2,"turnsSinceSkill":1,"lastTurn":1,"completionToolCalls":2}
+b2430e33-e206-47f3-aa54-912d1b1b563c {"turnsSinceMemory":8,"turnsSinceSkill":1,"lastTurn":1,"completionToolCalls":8}
+session-d7d592b2-b6f9-4709-a7a1-886500e13afd {"turnsSinceMemory":1,"turnsSinceSkill":1,"lastTurn":1,"completionToolCalls":0}
+session-db82d349-ae8e-4eea-907b-7ede5172d2aa {"turnsSinceMemory":1,"turnsSinceSkill":1,"lastTurn":1,"completionToolCalls":1}
+session-9a53e2b0-2747-4783-8bac-07bf922d7c08 {"turnsSinceMemory":1,"turnsSinceSkill":1,"lastTurn":1,"completionToolCalls":1}
+session-67bbaab1-07a4-435f-a253-450f09a27d11 {"turnsSinceMemory":1,"turnsSinceSkill":1,"lastTurn":1,"completionToolCalls":1}

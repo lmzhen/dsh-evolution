@@ -1,0 +1,7 @@
+create 200 {"type":"server-response","rpcId":"c1","result":{"ok":true,"value":{"sessionId":"session-1bac7c09-f80f-4be9-93c9-8b2e84f60433","agentPreset":"ptc"}}}
+SESSION session-1bac7c09-f80f-4be9-93c9-8b2e84f60433 PRESET ptc
+PROMPT 200 21 {"type":"server-response","rpcId":"p1","result":{"ok":true,"value":{"accepted":true}}}
+t=2s health=http200 ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files\\\", command: \\\"Get-ChildItem -Force | Select-Object -First 5 Name\\\", workdir: \\\"D:\\\\\\\\"
+t=6s health=http200 ended=true last="Listed the first 5 top-level items in D:\\dsh\\_lab\\evolution-1.0: chrome-ui080, frozen-0.70.1, home-080-host, home-080-real, home-public-077-all."
+REVIEW_STATE_PARENT (absent)
+REVIEW_STATE_KEYS 0f99985d-6ce1-4538-adf4-bb7ccb8ce8d3,4b8a5cbe-10fb-463e-b58d-9a6eb6afd7d4,a6c6f971-2ccf-46a6-81dc-930d121ef0c6,b2430e33-e206-47f3-aa54-912d1b1b563c

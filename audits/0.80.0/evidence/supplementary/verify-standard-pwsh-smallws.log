@@ -1,0 +1,7 @@
+create 200 {"type":"server-response","rpcId":"c1","result":{"ok":true,"value":{"sessionId":"session-67bbaab1-07a4-435f-a253-450f09a27d11","agentPreset":"standard"}}}
+SESSION session-67bbaab1-07a4-435f-a253-450f09a27d11 PRESET standard
+PROMPT 200 25 {"type":"server-response","rpcId":"p1","result":{"ok":true,"value":{"accepted":true}}}
+t=2s health=http200 ended=false last=""
+t=8s health=http200 ended=true last="Listed D:\\dsh\\_lab\\evolution-1.0\\release-080\\verify-small-ws: it contains two files, alpha.txt (7 bytes) and beta.txt (6 bytes)."
+REVIEW_STATE_PARENT {"turnsSinceMemory":1,"turnsSinceSkill":1,"lastTurn":1,"completionToolCalls":1}
+REVIEW_STATE_KEYS 0f99985d-6ce1-4538-adf4-bb7ccb8ce8d3,4b8a5cbe-10fb-463e-b58d-9a6eb6afd7d4,a6c6f971-2ccf-46a6-81dc-930d121ef0c6,b2430e33-e206-47f3-aa54-912d1b1b563c,session-67bbaab1-07a4-435f-a253-450f09a27d11,session-9a53e2b0-2747-4783-8bac-07bf922d7c08,session-d7d592b2-b6f9-4709-a7a1-886500e13afd,session-db82d349-ae8e-4eea-907b-7ede5172d2aa

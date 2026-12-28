@@ -1,6 +1,6 @@
 # 0.80.0 发布与发布后验收证据（DSH 0.4.0-rc.1）
 
-- 状态：**已发布并完成发布后 registry fresh 验收**（2026-12-28）。本文件为 post-tag 回填记录；tag `v0.80.0` 指向发布提交 `db164f7b9a52d4138b2b17fd77a478df912f469d`，发布后未移动。
+- 状态：**已发布并完成发布后 registry fresh 验收与补充真机测试**（2026-12-28；补充测试见 `POSTPUBLISH-SUPPLEMENTARY.md`）。本文件为 post-tag 回填记录；tag `v0.80.0` 指向发布提交 `db164f7b9a52d4138b2b17fd77a478df912f469d`，发布后未移动。
 - 用户授权：用户明确“允许发布”；`npm-publish` environment 审批按该授权执行。
 - 设计/候选证据：`IMPLEMENTATION-EVIDENCE.md`、`evidence/`（本文件新增 `evidence/registry-fresh/` 与 CI 工件）。tag 树里的 `IMPLEMENTATION-EVIDENCE.md` 记录的是 tag 前候选；本文件与之后文档提交为 post-tag。
 
@@ -26,7 +26,8 @@
   - `/evolution review --deep --skills pub-a`：**成功** 26.6s，`深度复核完成（run_run_f600363456bc466c）` + findings（child `13be939b…`：`skill(pub-a)` → `send_message` → `evolution_job_submit` accepted；`pub-deep.log`）。
   - `/evolution curator nominate pub-a`：**成功** 21.6s，`整理提名完成（run_run_087b4707f0bb48d4）`（`pub-nominate.log`）。
   - `/evolution merge pair pub-a pub-b --target pub-c --mode create-umbrella`：**成功** 10.8s → `prop_accc0c43debf4377`；`/evolution merge approve prop_accc0c43debf4377` → `合并计划已应用（tx tx_1e340a7c9ede20871cfceed95d963f55eaa68ad419ba57f41daf39d9ad3f0c95）`（`pub-merge-pair.log`、`pub-merge-approve.log`）。
-- **发布后观察（平台层，非 Issue 38）**：第一次 registry fresh deep 运行中，子代理调用 `send_message` 唤醒主 Agent；主 Agent（父会话）随后调用平台 `pwsh`（`Get-ChildItem -Force ...`），0.4 宿主事件循环卡死、HTTP 超时（进程 CPU 持续上升）；停止宿主并重启后（新 PID）恢复，后续 nominate/merge/UI 全部通过。child 本身只用了 `skill`/`send_message`/`evolution_job_submit`，没有 pwsh；这是与候选阶段相同的 0.4 `pwsh` 平台风险，这次出现在被唤醒的**主 Agent**（任务子代理的 `pwsh/bash/terminal` deny 不覆盖父会话）。已记录为平台已知限制：不要在 0.4 下让主 Agent/任务触发 `pwsh` 探索工作区；后续需平台侧定位或产品侧规避。`pub-all-host-3197.err.log` 与 `pub-deep.log` 保留。
+- **发布后观察（平台层，非 Issue 38；根因已在补充测试定位）**：第一次 registry fresh deep 运行中，子代理调用 `send_message` 唤醒主 Agent；主 Agent（父会话）随后调用平台 `pwsh`（`Get-ChildItem -Force ...`），0.4 宿主事件循环卡死、HTTP 超时（进程 CPU 持续上升）；停止宿主并重启后（新 PID）恢复，后续 nominate/merge/UI 全部通过。child 本身只用了 `skill`/`send_message`/`evolution_job_submit`，没有 pwsh。**补充真机测试（registry 发布版 0.80.0）进一步定位**：PTC 主 Agent 在默认 `workspace-write` + 大工作区 `D:\dsh\_lab\evolution-1.0` 下调用 `run_code`（`tools.pwsh` 或 `tools.skill` 均一样）也会卡死，且 session log 只有 `tool/call run_code`、无 `tool/ptc-dispatch-start`；同一环境把会话 cwd 换到只有 2 个文件的小工作区后，PTC `run_code→tools.pwsh` 12s 成功、standard 直接 `pwsh` 8s 成功；大工作区改用 `danger-full-access` 后 PTC `run_code→tools.skill` 6s、`run_code→tools.pwsh` 6s 都成功。平台源码 `sandbox-local` 的 `materializeAclGrant` → `windows-acl` `grant.add(workspaceRoot)` 使用 `SetNamedSecurityInfoW` 触发整树 eager ACL 传播（平台注释写明 “minutes on large workspaces”），且 PTC worker 启动前同样走 `sandbox.confine`；即根因是 **Windows workspace-write 沙箱 ACL 在大工作区上的同步传播阻塞宿主**，不是 PTC 程序/嵌套工具或插件 bug（PTC worker 与直接 pwsh 共用这条 confine 路径）。任务子代理已固定 standard + 作用域 deny `pwsh/bash/terminal`，所以三个任务子代理不触发；父会话（standard/PTC）调用 confined 工具仍会触发。详见 `POSTPUBLISH-SUPPLEMENTARY.md` §2（小工作区/全访问/源码证据与日志 `evidence/supplementary/`）。
+- **补充真机测试（registry 0.80.0，`POSTPUBLISH-SUPPLEMENTARY.md`）**：chat 父会话 deep 10.1s / nominate 7.6s 成功、普通 prompt 正常，且 **chat 父会话无 `review.state`**（符合不自动审查预期；其 standard 任务子代理被审计，`lastTurn:1`、计数增长，Issue 38 修复在发布版生效）；PTC 父会话 deep 4.4s / nominate 18.7s 成功、普通 prompt 正常，PTC 父会话也无 `review.state`（仅暴露 `run_code`，探针不命中）；standard 父会话有 `review.state` 且推进。memory 工具写入成功；开启 `evolution-approval.enabled` 后 memory 写入落 pending（`prop_f6d0bc08afa94a98`），`/evolution approve` 后应用；白名单 `modelWhitelistMode=true` + `[deepseek-v4-pro]` 后实际路由 deepseek-flash 的 memory 写入被拒；迁移 CLI 可运行且错误为 typed（完整旧 home fixture 未重跑）；设置已还原。
 
 ## 3. registry fresh — host 形态
 
@@ -35,9 +36,9 @@
 
 ## 4. 发布后仍未验/已知边界
 
-- 旧功能 0.4 全链路（aux 自动复核写/inject/notice/wake、审批/TTL、白名单开启写入、迁移器、desktop）未跑；真实模型预注册 A/B 未做；整套降级回退未实测。
+- 旧功能 0.4 全链路未全跑：aux 自动复核实际运行/notice/wake、TTL 过期、更多审批/白名单组合、完整旧 1.0 `home.db` 迁移 plan/stage/switch/rollback（本机无 fixture）、desktop 未跑；真实模型预注册 A/B 未做；整套降级回退未实测。补充测试已覆盖 memory 写入、审批 staging+approve、白名单拦截、chat/PTC 任务、迁移 CLI 错误路径（见 `POSTPUBLISH-SUPPLEMENTARY.md`）。
 - host-only 深度任务因 `skills.catalog.enabled=false` 无技能目录，未宣称可用；`terminal_*`/第三方 `cua` 未在任务子代理 deny；standard roster 缺失时任务失败；任务子代理仍可 glob/read 重工作区。
-- 平台 0.4 `pwsh` 卡死风险仍在**主 Agent/父会话**路径（见 §2 观察）；任务子代理已固定 standard + 作用域 shell deny fail-closed。
+- 平台 0.4 Windows `workspace-write` 沙箱 ACL 在大工作区上的同步传播会阻塞宿主（PTC `run_code` 与直接 `pwsh` 都受影响；见 §2 与补充测试）；任务子代理已固定 standard + 作用域 shell deny fail-closed，但父会话 confined 工具仍触发；需平台侧修复/缩小 workspace/或 `danger-full-access`（降低隔离强度）规避。
 - 1.0 workflow 只跑 G01–G08，不签 G09–G12；G11 历史 `evidence/release-evidence.json`（0.71.1）仍 FAIL（既有夹具）；G10/G12 无 receipt。不得把这些写成已签/全绿。
 - 候选阶段 655/655 tests（本机设平台 node_modules/source env）；CI 只设 `DSH_EVOLUTION_PLATFORM_SOURCE`，JSON 平台 anchor 可能 skip 1 项（非红）。
 

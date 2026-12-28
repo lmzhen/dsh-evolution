@@ -1,0 +1,7 @@
+create 200 {"type":"server-response","rpcId":"c1","result":{"ok":true,"value":{"sessionId":"session-2e23744d-ce3f-486f-b71f-256602e61ef6","agentPreset":"ptc"}}}
+SESSION session-2e23744d-ce3f-486f-b71f-256602e61ef6 PRESET ptc
+PROMPT 200 36 {"type":"server-response","rpcId":"p1","result":{"ok":true,"value":{"accepted":true}}}
+t=2s health=http200 ended=false last=""
+t=6s health=http200 ended=true last="OK"
+REVIEW_STATE_PARENT (absent)
+REVIEW_STATE_KEYS 0f99985d-6ce1-4538-adf4-bb7ccb8ce8d3,4b8a5cbe-10fb-463e-b58d-9a6eb6afd7d4,a6c6f971-2ccf-46a6-81dc-930d121ef0c6,b2430e33-e206-47f3-aa54-912d1b1b563c
