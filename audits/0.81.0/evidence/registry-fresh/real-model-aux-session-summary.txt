@@ -1,0 +1,13 @@
+TOTAL_LINES 31 rawBytes 71508 maxSeq 29
+TYPES [["session",1],["permission/preset",1],["sandbox/mode",1],["approval/policy",1],["agent/inbox/spliced",2],["turn/start",1],["step/start",2],["system/message",1],["user/message",4],["request/header",1],["request/context",1],["session/title",2],["session/title-llm-request",1],["session-log-deepseek/delivery-accepted",5],["assistant/message",2],["tool/call",1],["tool/result",1],["step/end",2],["turn/end",1]]
+EVENT {"seq":3,"type":"agent/inbox/spliced","text":"","keys":["target","start","inserted"]}
+EVENT {"seq":4,"type":"turn/start","text":"","keys":["turn"]}
+EVENT {"seq":5,"type":"agent/inbox/spliced","text":"","keys":["target","start","removedCount","inserted"]}
+EVENT {"seq":7,"type":"system/message","role":"system","sourceKind":"system-prompt","text":"You are an AI agent powered by DeepSeek Harness.You are a coding agent powered by the deepseek-flash model.Send the user a 1–2 sentence update before starting and at natural checkp","keys":["turn","step","message"]}
+EVENT {"seq":8,"type":"user/message","role":"user","sourceKind":"user","text":"请用 read 工具读取 D:\\dsh\\_lab\\aux-probe\\work-081\\hello.txt，然后只回复文件内容。不要调用其他工具。","keys":["content","source","role","id"]}
+EVENT {"seq":9,"type":"user/message","role":"user","sourceKind":"runtime-context","form":"snapshot","text":"<system-reminder>\nThe following information describes your current session:\n\nCurrent working directory: \"D:\\\\dsh\\\\_lab\\\\aux-probe\\\\work-081\".\n\nCurrent DSH file policy: danger-full-","keys":["content","source","role","id"]}
+EVENT {"seq":10,"type":"user/message","role":"user","sourceKind":"skill-catalog","form":"catalog","text":"<system-reminder>\nA skill is a reusable set of task-specific instructions. The following skills are available in this session:\n\n<available_skills>\n- `computer-use`: MUST read and f","keys":["content","source","role","id"]}
+EVENT {"seq":11,"type":"user/message","role":"user","sourceKind":"time-context","form":"snapshot","text":"<system-reminder>\nTime sampled while preparing turn 1, step 1: 2026-12-29T01:32:14+08:00[Asia/Shanghai]\nBrowser time zone for this request: unavailable. Ask the user to clarify oth","keys":["content","source","role","id"]}
+EVENT {"seq":18,"type":"assistant/message","role":"assistant","sourceKind":"model","text":"","keys":["turn","step","message","usage","stream"]}
+EVENT {"seq":25,"type":"assistant/message","role":"assistant","sourceKind":"model","text":"LAB_HELLO_081","keys":["turn","step","message","usage","stream"]}
+EVENT {"seq":27,"type":"turn/end","text":"","keys":["turn","reason"]}

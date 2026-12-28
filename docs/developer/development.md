@@ -1,6 +1,6 @@
 # 开发
 
-当前工作树是 **0.81.0 候选**（原生适配 DSH `0.4.0-rc.1`；待发布；`latest` 为 0.77.0 / rc.4，DSH 0.3.0-rc.5 用户用 0.79.0），修复 review aux 冻结父前缀回退与失败通知自激循环；0.80.0 已完成内部执行架构重设（`src/agency/` 取代旧 `src/jobs/`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。0.80.0/0.79.0/0.78.0 的发布结果与历史证据见 release-runbook 与 `audits/0.80.0/`、`audits/0.79.0/`、`audits/0.78.0/`。
+当前工作树是 **0.81.0 已发布版本**（原生适配 DSH `0.4.0-rc.1`；npm `next`；2026-12-29 发布；`latest` 为 0.77.0 / rc.4，DSH 0.3.0-rc.5 用户用 0.79.0），修复 review aux 冻结父前缀回退与失败通知自激循环；0.80.0 已完成内部执行架构重设（`src/agency/` 取代旧 `src/jobs/`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。0.81.0/0.80.0/0.79.0/0.78.0 的发布结果与历史证据见 release-runbook 与 `audits/0.81.0/`、`audits/0.80.0/`、`audits/0.79.0/`、`audits/0.78.0/`。
 
 ## 环境与构建
 
@@ -53,4 +53,4 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 
 ## 当前未完成工作
 
-见 [verification.md](verification.md)：0.81.0 候选已完成 overlay 构建/打包、全量 664 tests、G01–G08 门禁、冻结/资产重基线、隔离 0.4 宿主真实模型 aux 成功（cacheReadTokens 13,056/14,336）与失败通知不自激验证；独立审查（只关注 P0/P1）首次发现的平台上下文绕过 P0 已修复并**复审 PASS**（`audits/0.81.0/INDEPENDENT-PRINCIPLES-REVIEW.md`），按用户授权直接发布。**尚未发布到 npm/打 tag**（发布后回填 registry fresh 安装、双端恢复 review 配置与全量 10 页 UI/PTC/桌面复验记录）；desktop 仍按用户口径 waived；真实模型预注册 A/B 未做。
+见 [verification.md](verification.md)：0.81.0 已发布（tag `v0.81.0`、CI run 52346029493 success、CI/registry 3/3 字节一致、registry fresh all 安装 + 真实模型 aux 成功 cacheReadTokens 13,056/14,464）；独立审查（只关注 P0/P1）首次发现的平台上下文绕过 P0 已修复并**复审 PASS**（`audits/0.81.0/INDEPENDENT-PRINCIPLES-REVIEW.md`）。发布后未在 registry fresh 重跑 host-only/10 页 UI/失败路径/桌面端，双端 review 配置仍禁用待恢复；G09–G12 未签/历史 G11 FAIL；desktop 仍按用户口径 waived；真实模型预注册 A/B 未做。

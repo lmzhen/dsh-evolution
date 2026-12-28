@@ -1,0 +1,16 @@
+{
+  "name": "dsh-profile-labweb",
+  "private": true,
+  "dependencies": {
+    "@lmzhen/dsh-evolution-all": "0.81.0"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app",
+        "@lmzhen/dsh-evolution-all"
+      ]
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # 0.81.0 候选：review aux 冻结前缀回退/重构实现与验证证据（DSH 0.4.0-rc.1）
 
-- 日期：2026-12-29；状态：**本地候选验证通过，尚未 tag/npm 发布**（用户已授权通过独立审查后直接发布）。平台线保持 `0.4.0-rc.1`（`npmTag: next`），三包/根/`FAMILY_VERSION`/`RELEASE_VERSION`/expiry registry 升至 `0.81.0`。
+- 日期：2026-12-29；状态：**已发布 0.81.0**（tag `v0.81.0` → 发布提交 `ada35329c72959ffde7f8eed45e4adf905aea24a`，CI run 52346029493 success，npm `next=0.81.0`；post-tag 回填见 `RELEASE-EVIDENCE.md`）。本文件记录 tag 树中的候选实现/验证。平台线保持 `0.4.0-rc.1`（`npmTag: next`），三包/根/`FAMILY_VERSION`/`RELEASE_VERSION`/expiry registry 升至 `0.81.0`。
 - 背景：lab 探针报告 `D:\dsh\_upgrade-0.4.0-rc1\AUX-PREFIX-PROBE-REPORT.md` 证明 v0.69.1 式冻结父前缀在 0.4.0-rc.1 直接跑通且 `cacheReadTokens` 命中 10,752–10,880；v0.71.0 起将父历史文本重建导致缓存丢失（v0.72/v0.76 局部修补又引入 thinking/replayState 回归）。当前 v0.80.0 仍为全量文本重建 + `system` 覆盖 + 工具顶部追加；且失败结果通知经 `followup` 唤醒后再次触发复核，web 端曾产生 133 次失败/通知/回合循环。
 
 ## 1. 三性质取舍（用户要求）

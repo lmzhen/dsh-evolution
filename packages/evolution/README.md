@@ -42,7 +42,7 @@ dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.79.0
 ## 边界（诚实说明）
 
 - 已接线：`/evolution learn|review` live-agent 注入、review aux（平台 llm + completed 边界冻结的父请求前缀：父消息/工具/采样参数原样复用，父 assistant reasoning+replayState 回放，review_wait/done 经 developer tool-addition + 扩展 toolHistory 追加；结果通知仅错误默认且通知回合不触发复核）、curator 自动 tick 与平台 llm 提名/restore/consolidate、merge pair 的 `merge.author` 子代理任务 + AuxModel 二次复核 + 待批 Proposal、记忆自动注入、maintenance handoff 注入、approval.restage、offload/condense。0.80.0 的深度复核/整理提名/合并作者结果由任务子代理调用内部 `evolution_job_submit` 提交（真实子代理，保留父预设/工具/目录），详见仓库 `docs/features.md#agency-任务交付0800dsh-04`。
-- 0.81.0 修复 review aux 自 v0.71.0 起丢失父请求前缀缓存的设计回归：completed 边界冻结父请求前缀（消息/工具/采样参数）原样复用，父 assistant 的 reasoning 与 replayState 原样回放，review_wait/review_done 经 developer tool-addition + 扩展 toolHistory 追加；结果通知默认仅错误、文本简短带失败原因，通知回合不触发复审。候选验证见仓库 `audits/0.81.0/`，0.80.0 历史验收与未验边界见 `docs/developer/verification.md` 与 `audits/0.80.0/`。桌面端仍按用户 2026-11-18 Web-only 口径 waived（DCR-G6-1）。
+- 0.81.0 修复 review aux 自 v0.71.0 起丢失父请求前缀缓存的设计回归：completed 边界冻结父请求前缀（消息/工具/采样参数）原样复用，父 assistant 的 reasoning 与 replayState 原样回放，review_wait/review_done 经 developer tool-addition + 扩展 toolHistory 追加；结果通知默认仅错误、文本简短带失败原因，通知回合不触发复审。发布与验证证据见仓库 `audits/0.81.0/`，0.80.0 历史验收与未验边界见 `docs/developer/verification.md` 与 `audits/0.80.0/`。桌面端仍按用户 2026-11-18 Web-only 口径 waived（DCR-G6-1）。
 - 发布记录与门禁证据：仓库 `docs/developer/verification.md`、`docs/developer/release-runbook.md`；本轮发布证据在仓库审计台账（`full-code-audit-2026-12-15/40-round12-release-record.md`）。
 
 ## 仓库与问题

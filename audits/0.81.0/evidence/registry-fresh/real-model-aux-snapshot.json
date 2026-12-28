@@ -1,0 +1,191 @@
+{
+  "sid": "session-37ccc312-28c3-4a9e-88eb-f7691224e486",
+  "before": {
+    "runs": []
+  },
+  "after": {
+    "last": {
+      "runId": "run_72969d5153814d2a",
+      "status": "completed",
+      "success": true,
+      "kind": "combined",
+      "trigger": "cadence",
+      "at": 1798479142590,
+      "reportId": "review-run_72969d5153814d2a",
+      "resultRef": "artifact:review-run_72969d5153814d2a"
+    },
+    "state": {
+      "turnsSinceMemory": 0,
+      "turnsSinceSkill": 0,
+      "lastTurn": 1,
+      "completionToolCalls": 1
+    },
+    "runs": [
+      {
+        "id": "run_72969d5153814d2a",
+        "kind": "review",
+        "status": "succeeded",
+        "error": null
+      }
+    ],
+    "objects": [
+      {
+        "blob": "721c58ef598d086a3559253ad00496f078b4e68e6b744ea49fa4dd823997d5a3",
+        "size": 2258,
+        "kind": "artifact"
+      }
+    ],
+    "artifact": [
+      {
+        "schemaVersion": 1,
+        "runId": "run_72969d5153814d2a",
+        "sessionId": "session-37ccc312-28c3-4a9e-88eb-f7691224e486",
+        "kind": "combined",
+        "trigger": "cadence",
+        "startedAt": 1798479140232,
+        "finishedAt": 1798479142590,
+        "status": "completed",
+        "reportId": "review-run_72969d5153814d2a",
+        "resultRef": "artifact:review-run_72969d5153814d2a",
+        "execution": {
+          "status": "completed",
+          "finalText": "Nothing to save (memory).\n\nNothing to save (skills).",
+          "actions": [
+            {
+              "type": "tool",
+              "action": "review_done",
+              "target": "review_done",
+              "status": "error",
+              "errorKind": "not-allowed"
+            }
+          ],
+          "usage": {
+            "inputTokens": 1444,
+            "outputTokens": 431,
+            "cacheReadTokens": 27520,
+            "cacheWriteTokens": 0
+          },
+          "requests": 2,
+          "toolCalls": 2,
+          "waitCount": 0,
+          "done": true,
+          "hitRoundLimit": false,
+          "report": {
+            "summary": "One-off file-read instruction with no durable user preference, work convention, or reusable lesson; no memory or skill changes.",
+            "memoryChanged": false,
+            "skillsChanged": [],
+            "unresolved": []
+          },
+          "trace": [
+            {
+              "round": 1,
+              "durationMs": 1335,
+              "toolWaitMs": 0,
+              "inputTokens": 1262,
+              "outputTokens": 298,
+              "cacheReadTokens": 13056,
+              "cacheWriteTokens": 0,
+              "outcome": "ok"
+            },
+            {
+              "round": 2,
+              "durationMs": 1023,
+              "toolWaitMs": 0,
+              "inputTokens": 182,
+              "outputTokens": 133,
+              "cacheReadTokens": 14464,
+              "cacheWriteTokens": 0,
+              "outcome": "ok"
+            }
+          ],
+          "cacheMiss": false
+        },
+        "analyzers": {
+          "generatedAt": 1798479142592,
+          "rev": 1,
+          "switches": {
+            "threat": true,
+            "feedback": true,
+            "quality": true,
+            "citations": true,
+            "health": true,
+            "learningGraph": true,
+            "replay": true,
+            "activity": true
+          },
+          "threat": {
+            "enabled": true,
+            "findings": [],
+            "scanned": 0,
+            "unreadable": []
+          },
+          "feedback": {
+            "enabled": true,
+            "rows": [],
+            "warned": []
+          },
+          "quality": {
+            "enabled": true,
+            "scores": [],
+            "warned": [],
+            "unreadable": [],
+            "usageObserved": false
+          },
+          "citations": {
+            "enabled": true,
+            "findings": [],
+            "incomplete": []
+          },
+          "health": {
+            "enabled": true,
+            "scan": {
+              "status": "complete",
+              "unreadable": [],
+              "supportUnknown": [],
+              "supportIncomplete": [],
+              "truncated": false,
+              "reasons": []
+            },
+            "verdicts": {},
+            "unreadable": [],
+            "warned": [],
+            "warnUnknown": [],
+            "library": [
+              {
+                "id": "dedup_group",
+                "verdict": "pass",
+                "value": "none"
+              },
+              {
+                "id": "prefix_cluster",
+                "verdict": "pass",
+                "value": "none"
+              },
+              {
+                "id": "usage_observed",
+                "verdict": "unknown",
+                "value": "not-observed"
+              }
+            ],
+            "signals": []
+          },
+          "learningGraph": {
+            "enabled": true,
+            "nodes": 0,
+            "edges": 0,
+            "unreadable": []
+          },
+          "replay": {
+            "enabled": true,
+            "activityEnabled": true
+          },
+          "activity": {
+            "enabled": true
+          }
+        },
+        "findings": [],
+        "warnings": []
+      }
+    ]
+  }
+}
