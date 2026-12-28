@@ -47,3 +47,4 @@
 - `evidence/registry-fresh/`：install/list/dump/doctor/params/settings/UI/真实模型/merge approve/host 日志与截图、CI run/gates/dist manifest、`ci-vs-registry-sha256.txt`。
 - `evidence/full-tests.log`、`gates-G01-G08.log`、`gates-all-pre-release.log`、`freeze-check.json`、`assets-check.json`、`freeze-rebaseline.json`、`real-model-traces.txt`、`real-model-runs.txt`。
 - `IMPLEMENTATION-EVIDENCE.md`（候选实现/偏差/未验）；`docs/developer/verification.md` 与 `docs/developer/release-runbook.md`（发布后状态回填）。
+- `UPSTREAM-0.4-TREND-ALIGNMENT.md`（2026-12-28 对照上游 0.4 方向：移除 Workflow/Ralph、去子代理结构化输出、辅助模型/Auto Review 等；记录 0.80 的顺应项与局部逆流/未跟进项）。
