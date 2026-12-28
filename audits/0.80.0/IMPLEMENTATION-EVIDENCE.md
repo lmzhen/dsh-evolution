@@ -1,7 +1,7 @@
 # 0.80.0 候选实现与验证证据（DSH 0.4.0-rc.1）
 
 - 日期：2026-12-28（发布前最终候选修订；发布后结果见同目录 `RELEASE-EVIDENCE.md`）。
-- 状态：**实现与候选验证完成；等待 tag/CI 发布。** 本文件在 tag 提交内；npm 发布后的 registry fresh 安装、UI 与真实模型验收记录在 post-tag 的 `RELEASE-EVIDENCE.md`，不回移 tag。
+- 状态：**0.80.0 已发布到 npm `next`（tag `v0.80.0`，CI run 52218946436 success）。** 本文件在 tag 提交内记录候选实现/验证；post-tag 的 registry fresh 安装、UI、真实模型与平台观察记录在 `RELEASE-EVIDENCE.md`，tag 未移动。
 - 设计依据：[EVOLUTION-3.0-NATIVE-DESIGN.md](../evolution-native-0.4/EVOLUTION-3.0-NATIVE-DESIGN.md)（v7 + §11 实现回填）。构建 overlay：`D:\dsh\_lab\evolution-1.0\overlay-040`。
 
 ## 1. 改动摘要（代码与债务）

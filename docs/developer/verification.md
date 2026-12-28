@@ -1,8 +1,12 @@
 # 当前验收台账
 
-本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-28（0.80.0 最终候选；发布后结果见 `audits/0.80.0/RELEASE-EVIDENCE.md`）。
+本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-28（0.80.0 已发布到 npm `next`；发布后结果见 `audits/0.80.0/RELEASE-EVIDENCE.md`）。
 
-## 0.80.0 候选（发布前最终候选；DSH 0.4.0-rc.1）
+## 0.80.0（DSH 0.4.0-rc.1；已发布 2026-12-28）
+
+- **发布结果**：tag `v0.80.0`（annotated tag object `2f9998b12c33949474d58edbaba4d1bf47d1ebcc`）→ 发布提交 `db164f7b9a52d4138b2b17fd77a478df912f469d`；GitHub Actions run **52218946436** 整体 `success`（build job `161480069030`、publish job `161481253219`；`npm-publish` environment `20016144300` 按用户“允许发布”批准）。三包 `next=0.80.0`、`latest=0.77.0`；registry `npm pack` 与 CI artifact **3/3 字节一致**（runtime 877,124 B sha `6c468bfc…`；all 5,395 B sha `02c2b984…`；host 4,142 B sha `f358b035…`；SLSA provenance v1）。本地 Windows runtime 877,119 B 与 Linux CI 差 5 字节，发布哈希以 CI/registry 为准。详见 `audits/0.80.0/RELEASE-EVIDENCE.md`。
+- **registry fresh 验收**：全新 `home-pub-080-all` + fresh pnpm store 直连 registry 安装 all@0.80.0 exit 0（profile 仅 all、installed runtime 0.80.0、dump 12 行/1 bare root、doctor 12 rows、params/refresh 正常、settings/describe 7 张家族卡存在）；Web 10 页逐项点击（9 页全量加载 + 合并建议聚焦 4s 加载，0 console error、无读取失败）；真实模型 deep（26.6s）/nominate（21.6s）/merge pair pub-a+pub-b→pub-c + approve（tx `1e340a7c…`）全部成功。全新 `home-pub-080-host` 安装 host@0.80.0 exit 0、dump 8 行/0 bare root、3198 boot、认证页无工作台；未宣称 host-only 深度任务可用。
+- **发布后平台观察**：registry fresh 首次 deep 中，子代理 `send_message` 唤醒主 Agent 后，**父会话主 Agent** 调用 0.4 `pwsh` 导致宿主事件循环卡死/HTTP 超时（重启后恢复，后续 nominate/merge/UI 通过）。这是候选阶段同一平台 `pwsh` 风险在主 Agent 路径的复现；任务子代理的 `pwsh/bash/terminal` deny 不覆盖父会话。详见 RELEASE-EVIDENCE §2；旧功能 0.4 全链路、A-B、降级仍未验。
 
 - 范围：DSH 平台线 `0.3.0-rc.5` → `0.4.0-rc.1`；三包版本 `0.80.0`（根/三包/`RELEASE_VERSION`/`FAMILY_VERSION`/expiry registry 同步）；内部执行层 `src/agency/` 取代旧 `src/jobs/`（旧文件/旧 `VaultRunStore`/旧测试全删；生命周期/账本算法为旧 JobManager/VaultRunStore 的行为保持等价搬迁，含两处旧缺陷修复）；无产品命令/配置/页面/工具动作的主动增删；三包 README 改为发布口径。证据总览：`audits/0.80.0/IMPLEMENTATION-EVIDENCE.md` 与 `audits/0.80.0/evidence/`。
 - 完整测试：**655 tests / 655 pass / 0 fail / 0 skip**（247.8s；本机设 `DSH_EVOLUTION_PLATFORM_SOURCE` + `_NODE_MODULES`；`audits/0.80.0/evidence/full-tests.log`）；基线 0.79 在 0.4 依赖下 637/636 pass/1 skip（skip 为未设 env 的 anchor）。CI 只设 `DSH_EVOLUTION_PLATFORM_SOURCE`，没有 `dsh-jobs-local` 时平台 anchor 可能 skip 1 项（预期，不是 fake pass）。

@@ -1,0 +1,8 @@
+Legend: production dependency, optional only, dev only
+
+dsh-profile-web D:\dsh\_lab\evolution-1.0\release-080\home-pub-080-all\profiles\web (PRIVATE)
+│
+│   dependencies:
+└── @lmzhen/dsh-evolution-all@0.80.0
+
+1 package

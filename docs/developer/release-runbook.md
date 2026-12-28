@@ -1,8 +1,12 @@
 # 发布 Runbook
 
-## 0.80.0（DSH 0.4.0-rc.1；用户已批准发布，tag/CI 执行中）
+## 0.80.0 正式发布结果（DSH 0.4.0-rc.1）
 
-**状态：发布准备完成，等待 tag CI 发布；发布后结果与证据回填到本节及 `audits/0.80.0/RELEASE-EVIDENCE.md`（post-tag 提交，不回移 tag）。** npm `next` 在发布前仍为 0.79.0（DSH 0.3.0-rc.5），`latest` 为 0.77.0（DSH 0.3.0-rc.4）；本地候选在 `overlay-040\packages\evolution\dist\`。用户已明确批准发布；独立发布复核 P1 问题已修复/重验（见 verification 与 IMPLEMENTATION-EVIDENCE）。G09–G12 在 1.0 workflow 中不执行（仅 G01–G08），不冒充签发；G11 历史夹具 FAIL 不冒充 0.80 证据。
+**0.80.0 已发布并完成发布后 registry fresh 验收（2026-12-28）。** GitHub Actions run **52218946436** 整体 `success`：build job `161480069030`（freeze/assets、upstream `dsh-v0.4.0-rc.1`、overlay、build-lib、prepare-release、655 tests、G01–G08）；publish job `161481253219`（`npm-publish` environment `20016144300` 按用户“允许发布”授权批准，OIDC trusted publishing）。发布提交 `db164f7b9a52d4138b2b17fd77a478df912f469d`；annotated tag `v0.80.0`（tag object `2f9998b12c33949474d58edbaba4d1bf47d1ebcc`），发布后未移动；以下为 post-tag 回填，tag 未变。
+
+- **发布产物/registry**：三包 `next=0.80.0`、`latest=0.77.0`；CI artifact 与 registry `npm pack` **3/3 字节一致**：runtime **877,124 B**（sha256 `6c468bfc…`，Linux CI）、all **5,395 B**（`02c2b984…`）、host **4,142 B**（`f358b035…`）；三包均带 SLSA provenance v1。本地 Windows 候选 runtime 为 877,119 B（差 5 字节），不作为发布哈希。详见 `audits/0.80.0/RELEASE-EVIDENCE.md` 与 `audits/0.80.0/evidence/registry-fresh/ci-vs-registry-sha256.txt`。
+- **发布后 registry fresh 验收**：全新 `home-pub-080-all` + fresh pnpm store 直连 registry 安装 all@0.80.0 exit 0（profile 仅 all、installed runtime 0.80.0、dump 12 行/1 bare root、doctor 12 rows declared、params/refresh 正常、settings/describe 7 张家族 configForms 行存在）；Web headless Chrome 1440×1100 打开工作台并逐项点击 10 页（9 页全量加载；`合并建议` 单独聚焦复测 4s 加载完成；无读取失败、0 console error；截图 `ui-pub-overview.png`、`ui-pub-last.png`）；registry 包上真实模型 deep pub-a 26.6s / nominate pub-a 21.6s / merge pair pub-a+pub-b→pub-c 10.8s + approve tx `1e340a7c…` 成功。全新 `home-pub-080-host` 安装 host@0.80.0 exit 0、dump 8 行/0 bare root、3198 boot、认证页无「能力进化」/工作台。
+- **发布后平台观察**：registry fresh 首次 deep 中，子代理 `send_message` 唤醒主 Agent，**父会话主 Agent** 调用 0.4 `pwsh` 导致宿主事件循环卡死/HTTP 超时；重启恢复后 nominate/merge/UI 均通过。这是候选阶段同一平台 `pwsh` 风险在主 Agent 路径的复现（任务子代理的 shell deny 不覆盖父会话）；已写入 RELEASE-EVIDENCE §2，未修。旧功能 0.4 全链路、真实模型 A/B、整套降级回退仍未验；host-only 深度任务限制见 verification；G09–G12 未签（1.0 workflow 只跑 G01–G08），G11 历史夹具仍 FAIL。
 
 - 范围：平台线 `0.3.0-rc.5` → `0.4.0-rc.1`；三包 `0.80.0`；`src/agency/` 取代旧 `src/jobs/`（真实子代理 + 子作用域 `evolution_job_submit` 提交工具；旧结构化输出协议不再使用）；保留全部用户可感命令/配置/页面/工具动作/审批/白名单/上下文/迁移器；修复 `FAMILY_VERSION` 历史漂移为 `0.80.0`。
 - 变更文档：`audits/evolution-native-0.4/EVOLUTION-3.0-NATIVE-DESIGN.md`（v7）与 `audits/0.80.0/IMPLEMENTATION-EVIDENCE.md`。

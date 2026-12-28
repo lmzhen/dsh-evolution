@@ -1,0 +1,2 @@
+create 200 {"type":"server-response","rpcId":"c1","result":{"ok":true,"value":{"sessionId":"session-9c86e5a9-d728-4527-a89e-cc88ae02fb2a","agentPreset":"standard"}}}
+execute 200 307 {"type":"server-response","rpcId":"r1","result":{"ok":true,"value":{"commandId":"cmd-16446b8d-1","result":{"kind":"success","text":"已刷新：imported=2 deleted=0 issues=0 rev=2"}}}}

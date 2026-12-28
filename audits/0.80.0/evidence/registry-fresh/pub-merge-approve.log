@@ -1,0 +1,2 @@
+create 200 {"type":"server-response","rpcId":"c1","result":{"ok":true,"value":{"sessionId":"session-1841eacd-2d53-4cf5-b557-8fa78d3574d2","agentPreset":"standard"}}}
+execute 200 470 {"type":"server-response","rpcId":"r1","result":{"ok":true,"value":{"commandId":"cmd-45af8102-3","result":{"kind":"success","text":"merge approve：合并计划已应用（tx tx_1e340a7c9ede20871cfceed95d963f55eaa68ad419ba57f41daf39d9ad3f0c95）"}}}}
