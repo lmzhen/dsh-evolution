@@ -38,7 +38,13 @@
   - PTC `run_code → tools.pwsh(Get-ChildItem ...)`：**6s 完成**，列出文件，host 健康（`verify-ptc-pwsh-fullaccess.log`）。
 - 结论：PTC 的 TypeScript 程序、`tools.skill`、`tools.pwsh` 嵌套绑定本身都正常；卡死只在 **Windows `workspace-write` 沙箱限制 + 大工作区树** 组合下出现。
 
-### 2.3 平台源码依据（0.4.0-rc.1）
+### 2.3 无插件洁净环境复现（平台功能域归属验证）
+
+- 2026-12-28 16:3x 另起全新 `DSH_HOME=...\home-no-plugin`（profile `dependencies: {}`，`bundles` 只有 `@deepseek-ai/dsh-base`、`@deepseek-ai/dsh-web-app`，未安装 `@lmzhen/*` 任何包），用同一 DSH 0.4.0-rc.1 CLI 启动 Web 宿主（3201），默认权限 `workspace-write`。
+- 新建 **PTC** 会话，cwd 为大工作区 `D:\dsh\_lab\evolution-1.0`，发送要求 `run_code → tools.pwsh(Get-ChildItem ...)` 的 prompt：`tool/call run_code` 后立即卡死，2s 内 HTTP `TimeoutError`，进程 CPU 上升（`no-plugin-ptc-pwsh.log`、`no-plugin-host-3201.err.log`）。
+- 结论：**不安装本插件、全新 profile 下同样复现**；触发链只用平台 PTC preset、平台 PTC worker 与平台 Windows 沙箱 ACL，不需要任何 `@lmzhen/dsh-evolution` 代码/配置/数据。该卡死属于上游平台功能域；插件只是可能在其上叠加 `run_code` 子代理/唤醒父会话等触发方式（已由 standard 子代理与 deny 隔离）。
+
+### 2.4 平台源码依据（0.4.0-rc.1）
 
 - `packages/sandbox/sandbox-local/src/index.ts`：`windowsAclRunnerArgv()` 在 workspace-write 且带 sessionId 时调用 `materializeAclGrant(sessionId, workspaceRoot)`；其内 `grant.add(workspaceRoot, true)`。
 - `packages/sandbox/sandbox-windows-acl/src/acl.ts`（约 L341 注释）明确写到：`SetNamedSecurityInfoW apply ... would otherwise re-propagate the identical descriptor across the whole tree (eager inheritance; minutes on large workspaces)`。
@@ -72,3 +78,11 @@
 ## 6. 证据索引
 
 `evidence/supplementary/`：`verify-chat-*.log`、`verify-ptc-*.log`（含 `verify-ptc-prompt.log` 卡死、`verify-ptc-skill-nested.log` 卡死、`verify-ptc-skill-fullaccess.log`、`verify-ptc-pwsh-fullaccess.log`、`verify-ptc-pwsh-smallws.log`）、`verify-standard-*.log`（plain/memory/approval/whitelist/pwsh 卡死与 smallws 成功）、`verify-approval-*`、`verify-whitelist-block.log`、`verify-migrate-*`、`verify-host*.log`、`verify-fullaccess-dump.log`、`full-access.patch.yml`、`verify-review-runs.txt`。
+
+## 7. 上游反馈渠道核实（2026-12-28，未发帖）
+
+- 上游仓库：`https://github.com/deepseek-ai/deepseek-harness`（npm `@deepseek-ai/dsh` 的 `repository.url` 指向它；`bugs.url` 虽写 `.../issues`，但实测 GitHub `hasIssuesEnabled=false`，不能直接开 Issue）。
+- 开启的是 **GitHub Discussions**：`hasDiscussionsEnabled=true`，`totalCount=16518`，分类为 Announcements、General、Ideas、Polls、Q&A、Show Your Plugins!（无专用 Bug 分类）。
+- `CONTRIBUTING.md` / `README.md` 的官方口径：通过 GitHub Discussions 提交问题/bug 反馈，或加入 Discord 社区；目前不接受外部 PR，小团队可能无法逐条回复。
+- 仓库仍保留 `.github/ISSUE_TEMPLATE/bug.md` 等模板（`blank_issues_enabled: false`），但属内部/历史模板，外部无法通过 Issues 提交。
+- 用户要求先不发 issue；本轮未在上游发帖或提交任何内容。

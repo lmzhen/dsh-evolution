@@ -1,0 +1,14 @@
+create 200 {"type":"server-response","rpcId":"c1","result":{"ok":true,"value":{"sessionId":"session-c707ccc9-71d6-4e63-82e1-e6ee0f94ea68","agentPreset":"ptc"}}}
+SESSION session-c707ccc9-71d6-4e63-82e1-e6ee0f94ea68 PRESET ptc
+PROMPT 200 65 {"type":"server-response","rpcId":"p1","result":{"ok":true,"value":{"accepted":true}}}
+t=2s health=http200 ended=false last=""
+t=8s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files\\\", command: \\\"Get-ChildItem -Force | Select-Object -First 5 Name\\\", workdir: \\\"D:\\\\\\\\"
+t=14s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files\\\", command: \\\"Get-ChildItem -Force | Select-Object -First 5 Name\\\", workdir: \\\"D:\\\\\\\\"
+t=20s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files\\\", command: \\\"Get-ChildItem -Force | Select-Object -First 5 Name\\\", workdir: \\\"D:\\\\\\\\"
+t=26s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files\\\", command: \\\"Get-ChildItem -Force | Select-Object -First 5 Name\\\", workdir: \\\"D:\\\\\\\\"
+t=32s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files\\\", command: \\\"Get-ChildItem -Force | Select-Object -First 5 Name\\\", workdir: \\\"D:\\\\\\\\"
+t=38s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files\\\", command: \\\"Get-ChildItem -Force | Select-Object -First 5 Name\\\", workdir: \\\"D:\\\\\\\\"
+t=44s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files\\\", command: \\\"Get-ChildItem -Force | Select-Object -First 5 Name\\\", workdir: \\\"D:\\\\\\\\"
+t=50s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files\\\", command: \\\"Get-ChildItem -Force | Select-Object -First 5 Name\\\", workdir: \\\"D:\\\\\\\\"
+t=56s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files\\\", command: \\\"Get-ChildItem -Force | Select-Object -First 5 Name\\\", workdir: \\\"D:\\\\\\\\"
+t=62s health=STALL:TimeoutError ended=false last="CALL run_code {\"code\": \"const r = await tools.pwsh({ description: \\\"List top-level files\\\", command: \\\"Get-ChildItem -Force | Select-Object -First 5 Name\\\", workdir: \\\"D:\\\\\\\\"
