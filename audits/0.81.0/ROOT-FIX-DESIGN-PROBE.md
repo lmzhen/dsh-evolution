@@ -1,6 +1,6 @@
 # 0.81.0 长会话缺口根治设计与最小探针结果
 
-- 日期：2026-12-29；状态：**根治设计已通过最小探针的前缀缓存测试（含图片与历史压缩场景）**；生产插件/平台修复尚未实施，仅完成设计与隔离 lab 探针验证。tag `v0.81.0` 未移动；生产 3080 Web 宿主未触碰（PID 18312）。
+- 日期：2026-12-29；状态：**根治设计已通过最小探针的前缀缓存测试（含图片、历史压缩、主会话切换模型场景）**；生产插件/平台修复尚未实施，仅完成设计与隔离 lab 探针验证。tag `v0.81.0` 未移动；生产 3080 Web 宿主未触碰（PID 18312）。
 - 关联：缺口根因见 [LONG-SESSION-ROOT-CAUSE.md](LONG-SESSION-ROOT-CAUSE.md)；探针证据目录 `evidence/web-long/rootcause/probe/`。
 
 ## 1. 缺口 A（v4-pro 长会话 aux 首轮缓存失效）根治设计
@@ -49,7 +49,12 @@
 - **图片 + 历史压缩（真实 `deepseek-flash`，唯一支持图片输入的账户路由）**：turn 1 长上下文完成后 idle 执行 `/compact`（`Compacted 7 history items (~25,402 tokens)`，`compaction/summary shadowedRange 8-22`，`user/message surfaceOp replace` seq 29；下一父请求 `request/header seq40 reason:'series'`、model `deepseek-flash`、tools 33）。压缩后再发带 1 个真实图片附件 + 标记的第二回合（`user/message seq37 append imageBlocks=1`）。父最后请求 `inputTokens=194/cacheReadTokens=53,632`；候选 aux `inputTokens=232/cacheReadTokens=53,632`（tools 33→33），**完整复用压缩后且含图片的父前缀，PASS**。
 - **历史压缩（真实 `deepseek-v4-pro`，leading-only）**：同样 turn 1 后 `/compact`（`Compacted 7 history items (~25,391 tokens)`，shadowedRange 8-22，`request/header seq40 reason:'series'` model `deepseek-v4-pro` tools 33），压缩后纯文本第二回合并发候选 aux：父 `inputTokens=107/cacheReadTokens=53,632`；候选 `inputTokens=145/cacheReadTokens=53,632`（tools 33→33），**PASS**。
 - 代码层解释：压缩后 `session.deriveMessages()` 返回折叠后的 checkpoint + 未 shadow 消息；`session.requestHeader()` 是 `reason:'series'` 的新 header；`session.toolHistory()` 是新 series。候选 aux 原样复用这三个快照，不再做 tools/developer 追加，因此压缩不会引入额外差异。图片方面，候选复用同一批图片块与附件引用；`prepareImages` 对同一附件做确定性准备（同 Files id 或同内联字节），探针证实带图片前缀同样命中；前提是附件对象已被正确复制（见 §2.1）。
-- 模态边界：`deepseek-v4-pro` 的 `/models` 声明 `input_modalities:["text"]`，若历史包含图片，发往 v4-pro 本身就会被模态校验拒绝（与 review 方案无关）；含图片会话必须使用声明 image 输入的模型（如 `deepseek-flash`）。历史压缩本身对 leading-only 路由已验证成立；idle `/compact` 发生在回合结束后不改已冻结前缀，历史压缩发生在本回合之前时由本实验直接覆盖。
+- 模态边界：`deepseek-v4-pro` 的 `/models` 声明 `input_modalities:["text"]`。新提交图片 prompt 会被 session-controller 的模态校验拒绝（`commands.ts:382-391`）；历史中的图片在 text-only 模型的请求里由 `LlmRuntime` 的 `projectImagesForTextModel` 投影为文本（`llm/src/index.ts:1110-1114`），因此带历史图片切到 v4-pro 仍可运行但不具备视觉输入。历史压缩本身对 leading-only 路由已验证成立；idle `/compact` 发生在回合结束后不改已冻结前缀，历史压缩发生在本回合之前时由本实验直接覆盖。
+- **主会话切换模型场景（真实 lab，同一会话多次 selectModel）**：默认 `deepseek-flash` 会话完成长历史 `/compact`（`Compacted 7 history items (~25,633 tokens)`，shadowedRange 8-22、surface replace seq29）后：
+  1. `session/selectModel` 切到 `deepseek-v4-pro`，发标记回合（`request/header seq42 reason:'change'`、model v4-pro、tools 33）。父 `inputTokens=160/cacheReadTokens=53,632`；候选 aux `inputTokens=70/cacheReadTokens=53,760`（tools 33→33）→ **PASS**。
+  2. 再 `selectModel` 切回 `deepseek-flash`，发带 1 图片的标记回合（`request/header seq63 reason:'change'`、model flash、tools 33；`user/message seq61 imageBlocks=1`）。父 `inputTokens=240/cacheReadTokens=69,120`；候选 aux `inputTokens=150/cacheReadTokens=69,248`（tools 33→33）→ **PASS**；其中包含前一个 v4-pro 回合的 assistant 历史。
+  3. 再切到 `deepseek-v4-pro`，发文本标记回合（历史里保留着上一步图片，text-only 模型由平台投影图片为文本）。父 `inputTokens=100/cacheReadTokens=78,848`；候选 aux `inputTokens=138/cacheReadTokens=78,848`（tools 33→33）→ **PASS**。
+- 代码链：`session/selectModel`（`session-controller/src/commands.ts:178-206`）仅切换 Session 选择；下一 step 的 `compaction-basic` `switchedHeader`（`compaction-basic/src/index.ts:64-72,192-216`）检测 provider/model 变化后，仅当新路由压力超过阈值才触发模型切换压缩（`compactPressure`），否则直接使用新路由；上下文压力失败会以 `MODEL_SWITCH_COMPACTION_FAILED` 保留旧路由。新路由请求写入 `request/header reason:'change'`（`agent.ts:687-692`），旧模型的缓存不再服务新路由，但**父回合已经用新路由暖化了当前前缀**；候选 aux 取同一 `requestHeader()`/`deriveMessages()`/`toolHistory()`，不追加任何工具更新，因此与当前路由/模型切换次数无关。旧模型产生的 assistant replayState 在不匹配当前模型时由 `readReplay` 一致降级（`replay.ts:48-63`），父与 aux 的序列化结果相同；探针 2/3 已验证。
 
 ## 2. 缺口 B（缺附件导致 TRANSPORT）根治设计
 
@@ -85,6 +90,7 @@ Lab 验证（`evidence/web-long/rootcause/probe/transfer-attachments.mjs`、`att
 - `evidence/web-long/rootcause/probe/drive-probe.mjs`：lab 驱动；
 - `evidence/web-long/rootcause/probe/v4pro-summary.json`、`flash-summary.json`、`flash-results.jsonl`、`flash-probe.log`：两组真实模型纯文本对照结果（v4pro 驱动摘要保存了父/旧/候选 usage；flash 另有逐条结果日志）；
 - `evidence/web-long/rootcause/probe/flash-image-compaction-summary.json`、`v4pro-compaction-summary.json`、`drive-media-compaction.mjs`、`v4pro-compaction-results.jsonl`、`v4pro-compaction-probe.log`：图片+历史压缩（flash）与历史压缩（v4-pro）补充探针结果；
+- `evidence/web-long/rootcause/probe/model-switch-summary.json`、`model-switch-image-to-pro-summary.json`、`drive-model-switch.mjs`、`drive-switch-image-to-pro.mjs`、`model-switch-results.jsonl`、`model-switch-probe.log`：主会话 flash→v4-pro→flash（带图片）→v4-pro（带图片历史投影）切换探针结果；
 - `evidence/web-long/rootcause/probe/labprofile-cordis.patch.yml`：lab 配置（v4pro 运行时仅将 default model 改为 deepseek-v4-pro，之后切回 flash 跑第二组）；
 - `evidence/web-long/rootcause/probe/production-parent-tools.txt`：生产 3f47 父工具包含 allowlist 三工具；
 - `evidence/web-long/rootcause/probe/transfer-attachments.mjs`、`attachment-transfer-manifest.json`：附件传输与哈希校验结果。
