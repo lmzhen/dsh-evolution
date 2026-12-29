@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { makeFixture, skillMd, rawWrite, type Fixture } from '../domain/write-fixture.ts'
 import { ReviewService } from '../../src/domain/review/service.ts'
-import { REVIEW_DONE_TOOL_NAME, type ReviewBoundary, type ReviewModelPort, type ReviewPorts } from '../../src/domain/review/executor.ts'
+import type { ReviewBoundary, ReviewModelPort, ReviewPorts } from '../../src/domain/review/executor.ts'
 import { reviewNoticeAllowed } from '../../src/domain/review/model.ts'
 import { FeedbackService } from '../../src/domain/skills/feedback-service.ts'
 import { sha256Hex } from '../../src/shared/content.ts'
@@ -38,7 +38,7 @@ function completingPorts(summary = 'nothing durable', skillsChanged: string[] = 
   const model: ReviewModelPort = {
     async next() {
       round += 1
-      if (round === 1) return { text: 'ok', toolCalls: [{ id: 'd1', name: REVIEW_DONE_TOOL_NAME, arguments: JSON.stringify({ summary, memoryChanged: false, skillsChanged, unresolved: [] }) }] }
+      if (round === 1) return { text: JSON.stringify({ summary, memoryChanged: false, skillsChanged, unresolved: [] }), toolCalls: [] }
       return { toolCalls: [] }
     },
   }
@@ -102,6 +102,34 @@ test('aux cadence: a fired threshold latches debt at the completed boundary, per
     assert.equal(events[0]?.payload.resultRef, run.resultRef)
     assert.equal(events[0]?.payload.sessionId, SESSION)
     assert.equal(f.home.read((reader) => reader.getMeta('review.last'))?.includes(run.runId), true)
+  } finally {
+    await f.close()
+  }
+})
+
+test('review report stores cacheMiss and cacheReuseRatio from the first round against the parent baseline', async () => {
+  const f = await makeFixture()
+  try {
+    const ports = (usage: { inputTokens: number; cacheReadTokens: number }): ReviewPorts => ({
+      model: { async next() { return { text: JSON.stringify({ summary: 'ok', memoryChanged: false, skillsChanged: [], unresolved: [] }), toolCalls: [], usage } } },
+      tools: { async execute() { return { results: [] } } },
+      toolsCatalog: [],
+    })
+    const hit = await reviewOf(f, { ports: ports({ inputTokens: 106, cacheReadTokens: 42_496 }) }).run({ sessionId: SESSION, trigger: 'manual', kind: 'memory', boundary: { ...BOUNDARY, parentCacheReadTokens: 42_496 } })
+    assert.equal(hit.ok, true)
+    if (hit.status === 'unavailable' || hit.status === 'skipped') return assert.fail(`unexpected ${hit.status}`)
+    assert.equal(hit.report.execution.cacheMiss, false)
+    assert.equal(hit.report.execution.cacheReuseRatio, 0.9975)
+    const artifact = f.home.read((reader) => reader.getArtifact(hit.reportId))
+    const content = f.home.read((reader) => reader.getContent(artifact?.contentHash ?? ''))
+    const stored = JSON.parse(content?.text ?? '{}') as { execution: { cacheMiss: boolean; cacheReuseRatio: number } }
+    assert.equal(stored.execution.cacheMiss, false)
+    assert.equal(stored.execution.cacheReuseRatio, 0.9975)
+    const miss = await reviewOf(f, { ports: ports({ inputTokens: 8_338, cacheReadTokens: 18_688 }) }).run({ sessionId: SESSION, trigger: 'manual', kind: 'memory', boundary: { ...BOUNDARY, parentCacheReadTokens: 26_624 } })
+    assert.equal(miss.ok, true)
+    if (miss.status === 'unavailable' || miss.status === 'skipped') return assert.fail(`unexpected ${miss.status}`)
+    assert.equal(miss.report.execution.cacheMiss, true)
+    assert.equal(miss.report.execution.cacheReuseRatio, 0.6915)
   } finally {
     await f.close()
   }
@@ -476,7 +504,7 @@ test('aux review run binds the edit-round ALS to the claimed runId only inside t
         async next() {
           round += 1
           if (round === 1) return { text: 'checking', toolCalls: [{ id: 's1', name: 'skill_manage', arguments: JSON.stringify({ action: 'patch', name: 'alpha', old_string: 'a', new_string: 'b', summary: 'x' }) }] }
-          return { toolCalls: [{ id: 'd1', name: REVIEW_DONE_TOOL_NAME, arguments: JSON.stringify({ summary: 'done', memoryChanged: false, skillsChanged: [], unresolved: [] }) }] }
+          return { text: JSON.stringify({ summary: 'done', memoryChanged: false, skillsChanged: [], unresolved: [] }), toolCalls: [] }
         },
       },
       tools: {

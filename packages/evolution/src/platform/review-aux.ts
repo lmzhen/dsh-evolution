@@ -8,7 +8,7 @@ type ToolCatalogLike = ReadonlyArray<{ name: string; description: string; parame
 export interface ReviewModelTurnLike { text?: string; toolCalls: ReadonlyArray<{ id: string; name: string; arguments: string }>; usage?: { inputTokens?: number; outputTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number }; assistant?: unknown }
 export interface ReviewModelInputLike {
   boundary: { sessionId?: string; messages: readonly unknown[]; prefix?: unknown }
-  conversation: { instruction: string; turns: ReadonlyArray<{ text: string; assistant?: unknown; calls: ReadonlyArray<{ id: string; name: string; arguments: string }>; results: ReadonlyArray<{ callId: string; isError: boolean; text: string }> }> }
+  conversation: { instruction: string; turns: ReadonlyArray<{ text: string; assistant?: unknown; calls: ReadonlyArray<{ id: string; name: string; arguments: string }>; results: ReadonlyArray<{ callId: string; isError: boolean; text: string }>; correction?: string }> }
   tools: ToolCatalogLike
   signal: AbortSignal
 }
@@ -78,7 +78,7 @@ function prefixOf(value: unknown): AuxFrozenPrefix | undefined {
   return prefix as AuxFrozenPrefix
 }
 
-export function createReviewPorts(llm: unknown, agent: unknown, toolsService?: unknown, selection?: { readonly provider: string; readonly model: string }, additions: readonly AuxToolSpec[] = []): ReviewPortsLike | undefined {
+export function createReviewPorts(llm: unknown, agent: unknown, toolsService?: unknown, selection?: { readonly provider: string; readonly model: string }): ReviewPortsLike | undefined {
   const service = streamOf(llm)
   if (service === undefined || typeof agent !== 'object' || agent === null) return undefined
   const modelSelection = selection ?? (agent as { model?: AgentModelLike }).model?.current?.()
@@ -101,7 +101,6 @@ export function createReviewPorts(llm: unknown, agent: unknown, toolsService?: u
         for await (const chunk of service.stream(buildAuxRequest({
           prefix,
           instruction: input.conversation.instruction,
-          additions,
           turns: input.conversation.turns,
           ...(typeof input.boundary.sessionId === 'string' && input.boundary.sessionId !== '' ? { sessionId: input.boundary.sessionId } : {}),
           signal: input.signal,

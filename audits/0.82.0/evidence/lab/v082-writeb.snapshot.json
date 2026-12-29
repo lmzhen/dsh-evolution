@@ -1,0 +1,597 @@
+{
+  "sid": "session-b4e551a0-cf9a-46b8-acce-6b23ccab6ec2",
+  "before": {
+    "last": {
+      "runId": "run_df4ab5fa6bac4e41",
+      "status": "completed",
+      "success": true,
+      "kind": "combined",
+      "trigger": "cadence",
+      "at": 1798517263701,
+      "reportId": "review-run_df4ab5fa6bac4e41",
+      "resultRef": "artifact:review-run_df4ab5fa6bac4e41"
+    },
+    "state": null,
+    "runs": [
+      {
+        "id": "run_e651759f2aba4fa3",
+        "kind": "review",
+        "status": "succeeded",
+        "error": null,
+        "result": "{\"reportId\":\"review-run_e651759f2aba4fa3\",\"resultRef\":\"artifact:review-run_e651759f2aba4fa3\",\"status\":\"completed\",\"kind\":\"combined\",\"sessionId\":\"session-4959b4e1-00b0-4ac4-bd29-2e8ca20a3485\"}"
+      },
+      {
+        "id": "run_df4ab5fa6bac4e41",
+        "kind": "review",
+        "status": "succeeded",
+        "error": null,
+        "result": "{\"reportId\":\"review-run_df4ab5fa6bac4e41\",\"resultRef\":\"artifact:review-run_df4ab5fa6bac4e41\",\"status\":\"completed\",\"kind\":\"combined\",\"sessionId\":\"session-bbe3087c-e011-44e5-b155-061a29dc0c7c\"}"
+      }
+    ],
+    "objects": [
+      {
+        "blob": "63a4d7a8f903f388397bbf1c5d34245c09c5006835404e5f7812cdce1f546b4f",
+        "size": 2252,
+        "kind": "artifact"
+      },
+      {
+        "blob": "2119c74070b89d799c2594acab878e9c83c90b5f92852e098abba32bc3c2629d",
+        "size": 1338,
+        "kind": "blob"
+      },
+      {
+        "blob": "3fb6d5a39ef0c8b020a5cdc387c43b5387f81f54cbd988c7cacd4e62a0bddc62",
+        "size": 4674,
+        "kind": "artifact"
+      }
+    ],
+    "report": null,
+    "commits": [
+      {
+        "seq": 1,
+        "summary": "created dsh-plugin-budget-check",
+        "created_at": 1798517255744
+      }
+    ]
+  },
+  "after": {
+    "last": {
+      "runId": "run_8e22496e4d234728",
+      "status": "completed",
+      "success": true,
+      "kind": "combined",
+      "trigger": "cadence",
+      "at": 1798517305480,
+      "reportId": "review-run_8e22496e4d234728",
+      "resultRef": "artifact:review-run_8e22496e4d234728"
+    },
+    "state": {
+      "turnsSinceMemory": 0,
+      "turnsSinceSkill": 0,
+      "lastTurn": 1,
+      "completionToolCalls": 1
+    },
+    "runs": [
+      {
+        "id": "run_e651759f2aba4fa3",
+        "kind": "review",
+        "status": "succeeded",
+        "error": null,
+        "result": "{\"reportId\":\"review-run_e651759f2aba4fa3\",\"resultRef\":\"artifact:review-run_e651759f2aba4fa3\",\"status\":\"completed\",\"kind\":\"combined\",\"sessionId\":\"session-4959b4e1-00b0-4ac4-bd29-2e8ca20a3485\"}"
+      },
+      {
+        "id": "run_df4ab5fa6bac4e41",
+        "kind": "review",
+        "status": "succeeded",
+        "error": null,
+        "result": "{\"reportId\":\"review-run_df4ab5fa6bac4e41\",\"resultRef\":\"artifact:review-run_df4ab5fa6bac4e41\",\"status\":\"completed\",\"kind\":\"combined\",\"sessionId\":\"session-bbe3087c-e011-44e5-b155-061a29dc0c7c\"}"
+      },
+      {
+        "id": "run_8e22496e4d234728",
+        "kind": "review",
+        "status": "succeeded",
+        "error": null,
+        "result": "{\"reportId\":\"review-run_8e22496e4d234728\",\"resultRef\":\"artifact:review-run_8e22496e4d234728\",\"status\":\"completed\",\"kind\":\"combined\",\"sessionId\":\"session-b4e551a0-cf9a-46b8-acce-6b23ccab6ec2\"}"
+      }
+    ],
+    "objects": [
+      {
+        "blob": "63a4d7a8f903f388397bbf1c5d34245c09c5006835404e5f7812cdce1f546b4f",
+        "size": 2252,
+        "kind": "artifact"
+      },
+      {
+        "blob": "2119c74070b89d799c2594acab878e9c83c90b5f92852e098abba32bc3c2629d",
+        "size": 1338,
+        "kind": "blob"
+      },
+      {
+        "blob": "3fb6d5a39ef0c8b020a5cdc387c43b5387f81f54cbd988c7cacd4e62a0bddc62",
+        "size": 4674,
+        "kind": "artifact"
+      },
+      {
+        "blob": "90cc64229842f3a067fd7659d3b063e0e8ef9ea57a25cbb07b72340e1b080d5a",
+        "size": 1318,
+        "kind": "blob"
+      },
+      {
+        "blob": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "size": 0,
+        "kind": "blob"
+      },
+      {
+        "blob": "bc586b5e130552187d0cc6c2b78662dedb0e200e9c7275440cd51873e7a2aee6",
+        "size": 7142,
+        "kind": "artifact"
+      }
+    ],
+    "report": {
+      "schemaVersion": 1,
+      "runId": "run_8e22496e4d234728",
+      "sessionId": "session-b4e551a0-cf9a-46b8-acce-6b23ccab6ec2",
+      "kind": "combined",
+      "trigger": "cadence",
+      "startedAt": 1798517289752,
+      "finishedAt": 1798517305480,
+      "status": "completed",
+      "reportId": "review-run_8e22496e4d234728",
+      "resultRef": "artifact:review-run_8e22496e4d234728",
+      "execution": {
+        "status": "completed",
+        "finalText": "{\"summary\":\"新增类级技能 dsh-plugin-review-verification，固化 DSH 插件 review 代码改动后必须运行定向测试并核对 freeze ledger 哈希是否需重基线；无其他持久记忆变更。\",\"memoryChanged\":false,\"skillsChanged\":[\"dsh-plugin-review-verification\"],\"unresolved\":[]}",
+        "actions": [
+          {
+            "type": "tool",
+            "action": "skill_search",
+            "target": "skill_search",
+            "status": "ok"
+          },
+          {
+            "type": "skill",
+            "action": "inspect",
+            "target": "dsh-plugin-budget-check",
+            "status": "ok"
+          },
+          {
+            "type": "skill",
+            "action": "list",
+            "target": "skill_manage",
+            "status": "ok"
+          },
+          {
+            "type": "tool",
+            "action": "pwsh",
+            "target": "pwsh",
+            "status": "error",
+            "errorKind": "not-allowed"
+          },
+          {
+            "type": "tool",
+            "action": "glob",
+            "target": "glob",
+            "status": "error",
+            "errorKind": "not-allowed"
+          },
+          {
+            "type": "tool",
+            "action": "glob",
+            "target": "glob",
+            "status": "error",
+            "errorKind": "not-allowed"
+          },
+          {
+            "type": "skill",
+            "action": "create",
+            "target": "dsh-plugin-review-verification",
+            "status": "ok"
+          }
+        ],
+        "usage": {
+          "inputTokens": 2187,
+          "outputTokens": 4101,
+          "cacheReadTokens": 81536,
+          "cacheWriteTokens": 0
+        },
+        "requests": 5,
+        "toolCalls": 4,
+        "done": true,
+        "hitRoundLimit": false,
+        "report": {
+          "summary": "新增类级技能 dsh-plugin-review-verification，固化 DSH 插件 review 代码改动后必须运行定向测试并核对 freeze ledger 哈希是否需重基线；无其他持久记忆变更。",
+          "memoryChanged": false,
+          "skillsChanged": [
+            "dsh-plugin-review-verification"
+          ],
+          "unresolved": []
+        },
+        "trace": [
+          {
+            "round": 1,
+            "durationMs": 2872,
+            "inputTokens": 1037,
+            "outputTokens": 780,
+            "cacheReadTokens": 13568,
+            "cacheWriteTokens": 0,
+            "outcome": "ok"
+          },
+          {
+            "round": 2,
+            "durationMs": 3352,
+            "inputTokens": 556,
+            "outputTokens": 909,
+            "cacheReadTokens": 15360,
+            "cacheWriteTokens": 0,
+            "outcome": "ok"
+          },
+          {
+            "round": 3,
+            "durationMs": 990,
+            "inputTokens": 208,
+            "outputTokens": 238,
+            "cacheReadTokens": 16640,
+            "cacheWriteTokens": 0,
+            "outcome": "ok"
+          },
+          {
+            "round": 4,
+            "durationMs": 7643,
+            "inputTokens": 230,
+            "outputTokens": 2075,
+            "cacheReadTokens": 16896,
+            "cacheWriteTokens": 0,
+            "outcome": "ok"
+          },
+          {
+            "round": 5,
+            "durationMs": 870,
+            "inputTokens": 156,
+            "outputTokens": 99,
+            "cacheReadTokens": 19072,
+            "cacheWriteTokens": 0,
+            "outcome": "ok"
+          }
+        ],
+        "cacheMiss": false,
+        "cacheReuseRatio": 0.929
+      },
+      "analyzers": {
+        "generatedAt": 1798517305481,
+        "rev": 10,
+        "switches": {
+          "threat": true,
+          "feedback": true,
+          "quality": true,
+          "citations": true,
+          "health": true,
+          "learningGraph": true,
+          "replay": true,
+          "activity": true
+        },
+        "threat": {
+          "enabled": true,
+          "findings": [],
+          "scanned": 2,
+          "unreadable": []
+        },
+        "feedback": {
+          "enabled": true,
+          "rows": [],
+          "warned": []
+        },
+        "quality": {
+          "enabled": true,
+          "scores": [
+            {
+              "skillId": "dsh-plugin-budget-check",
+              "score": 0.46,
+              "warn": false,
+              "factors": {
+                "usageFrequency": 0,
+                "stability": 1,
+                "recency": 1,
+                "references": 0,
+                "mutationMaturity": 0.3,
+                "richness": 0
+              }
+            },
+            {
+              "skillId": "dsh-plugin-review-verification",
+              "score": 0.46,
+              "warn": false,
+              "factors": {
+                "usageFrequency": 0,
+                "stability": 1,
+                "recency": 1,
+                "references": 0,
+                "mutationMaturity": 0.3,
+                "richness": 0
+              }
+            }
+          ],
+          "warned": [],
+          "unreadable": [],
+          "usageObserved": false
+        },
+        "citations": {
+          "enabled": true,
+          "findings": [],
+          "incomplete": []
+        },
+        "health": {
+          "enabled": true,
+          "scan": {
+            "status": "complete",
+            "unreadable": [],
+            "supportUnknown": [],
+            "supportIncomplete": [],
+            "truncated": false,
+            "reasons": []
+          },
+          "verdicts": {
+            "dsh-plugin-budget-check": "warn",
+            "dsh-plugin-review-verification": "warn"
+          },
+          "unreadable": [],
+          "warned": [],
+          "warnUnknown": [],
+          "library": [
+            {
+              "id": "dedup_group",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "id": "prefix_cluster",
+              "verdict": "over",
+              "value": "dsh-plugin-budget-check, dsh-plugin-review-verification"
+            },
+            {
+              "id": "usage_observed",
+              "verdict": "pass",
+              "value": "unobserved"
+            },
+            {
+              "id": "stamp_density",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "body_size",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "dup_heading",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "overlong_line",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "pointer_missing",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "citation_resolution",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "demand",
+              "verdict": "unknown",
+              "value": "0"
+            },
+            {
+              "id": "narrow_name",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "description_chars",
+              "verdict": "over",
+              "value": "2"
+            },
+            {
+              "id": "quality_low",
+              "verdict": "unknown",
+              "value": "0"
+            }
+          ],
+          "signals": [
+            {
+              "skillId": "dsh-plugin-budget-check",
+              "id": "stamp_density",
+              "verdict": "pass",
+              "value": "below-min-body"
+            },
+            {
+              "skillId": "dsh-plugin-budget-check",
+              "id": "body_size",
+              "verdict": "pass",
+              "value": "446 tokens / 584 chars"
+            },
+            {
+              "skillId": "dsh-plugin-budget-check",
+              "id": "dup_heading",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "skillId": "dsh-plugin-budget-check",
+              "id": "overlong_line",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "skillId": "dsh-plugin-budget-check",
+              "id": "pointer_missing",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "skillId": "dsh-plugin-budget-check",
+              "id": "citation_resolution",
+              "verdict": "pass",
+              "value": "citations=0 foreign=2"
+            },
+            {
+              "skillId": "dsh-plugin-budget-check",
+              "id": "demand",
+              "verdict": "unknown",
+              "value": "not-enumerated"
+            },
+            {
+              "skillId": "dsh-plugin-budget-check",
+              "id": "narrow_name",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "skillId": "dsh-plugin-budget-check",
+              "id": "description_chars",
+              "verdict": "over",
+              "value": "90"
+            },
+            {
+              "skillId": "dsh-plugin-budget-check",
+              "id": "quality_low",
+              "verdict": "unknown",
+              "value": "not-assessed"
+            },
+            {
+              "skillId": "dsh-plugin-review-verification",
+              "id": "stamp_density",
+              "verdict": "pass",
+              "value": "below-min-body"
+            },
+            {
+              "skillId": "dsh-plugin-review-verification",
+              "id": "body_size",
+              "verdict": "pass",
+              "value": "440 tokens / 712 chars"
+            },
+            {
+              "skillId": "dsh-plugin-review-verification",
+              "id": "dup_heading",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "skillId": "dsh-plugin-review-verification",
+              "id": "overlong_line",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "skillId": "dsh-plugin-review-verification",
+              "id": "pointer_missing",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "skillId": "dsh-plugin-review-verification",
+              "id": "citation_resolution",
+              "verdict": "pass",
+              "value": "citations=0 foreign=1"
+            },
+            {
+              "skillId": "dsh-plugin-review-verification",
+              "id": "demand",
+              "verdict": "unknown",
+              "value": "not-enumerated"
+            },
+            {
+              "skillId": "dsh-plugin-review-verification",
+              "id": "narrow_name",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "skillId": "dsh-plugin-review-verification",
+              "id": "description_chars",
+              "verdict": "over",
+              "value": "80"
+            },
+            {
+              "skillId": "dsh-plugin-review-verification",
+              "id": "quality_low",
+              "verdict": "unknown",
+              "value": "not-assessed"
+            }
+          ]
+        },
+        "learningGraph": {
+          "enabled": true,
+          "nodes": 2,
+          "edges": 0,
+          "unreadable": []
+        },
+        "replay": {
+          "enabled": true,
+          "activityEnabled": true
+        },
+        "activity": {
+          "enabled": true
+        }
+      },
+      "findings": [
+        {
+          "area": "health",
+          "level": "warn",
+          "code": "health.warn",
+          "skillId": "dsh-plugin-budget-check"
+        },
+        {
+          "area": "health",
+          "level": "warn",
+          "code": "health.warn",
+          "skillId": "dsh-plugin-review-verification"
+        },
+        {
+          "area": "health",
+          "level": "warn",
+          "code": "health.library.prefix_cluster",
+          "detail": "dsh-plugin-budget-check, dsh-plugin-review-verification"
+        },
+        {
+          "area": "health",
+          "level": "warn",
+          "code": "health.library.description_chars",
+          "detail": "2"
+        },
+        {
+          "area": "health",
+          "level": "warn",
+          "code": "health.signal.description_chars",
+          "skillId": "dsh-plugin-budget-check",
+          "detail": "90"
+        },
+        {
+          "area": "health",
+          "level": "warn",
+          "code": "health.signal.description_chars",
+          "skillId": "dsh-plugin-review-verification",
+          "detail": "80"
+        }
+      ],
+      "warnings": []
+    },
+    "commits": [
+      {
+        "seq": 1,
+        "summary": "created dsh-plugin-budget-check",
+        "created_at": 1798517255744
+      },
+      {
+        "seq": 2,
+        "summary": "新增 DSH 插件 review 代码改动的定向测试与 freeze ledger 校验技能",
+        "created_at": 1798517304523
+      }
+    ]
+  }
+}

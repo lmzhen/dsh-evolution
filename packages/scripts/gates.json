@@ -59,8 +59,8 @@
         "ci-release"
       ],
       "status": "implemented",
-      "maturity": "implemented (G4): scripts/expiry-registry.json at target 0.81.0 (zero waivers; one migrator migrate-v1-e2 expires 0.82.0; no PTC platform exception) + verify-expiry.mjs single evaluator",
-      "purpose": "single expiry registry: waivers=0 at 0.81.0, migrator expires 0.82.0 (sunset 0.72.0), legacy-data-window, compat-package evidence, platform-exception; no second expiry registry",
+      "maturity": "implemented (G4): scripts/expiry-registry.json at target 0.82.0 (zero waivers; one migrator migrate-v1-e2 expires 0.83.0; no PTC platform exception) + verify-expiry.mjs single evaluator",
+      "purpose": "single expiry registry: waivers=0 at 0.82.0, migrator expires 0.83.0 (sunset 0.72.0), legacy-data-window, compat-package evidence, platform-exception; no second expiry registry",
       "pendingReason": null
     },
     {

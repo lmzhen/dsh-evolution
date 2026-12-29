@@ -38,6 +38,7 @@ export async function deliverAuxReview(input: {
   readonly signal?: AbortSignal
   readonly model?: ModelRoute | undefined
   readonly prefix?: unknown
+  readonly parentCacheReadTokens?: number
   readonly readWhitelist?: () => WhitelistSnapshot
 }): Promise<void> {
   const { review, plan, sessionId, turn } = input
@@ -98,6 +99,7 @@ export async function deliverAuxReview(input: {
     boundary: {
       sessionId, boundarySeq: prefix.seq ?? 0, turn, messages: prefix.messages, prefix: input.prefix,
       toolAllow: (ports.toolsCatalog ?? []).map((tool) => tool.name).filter((name) => allow.has(name)),
+      ...(input.parentCacheReadTokens === undefined ? {} : { parentCacheReadTokens: input.parentCacheReadTokens }),
     },
     ports,
     modelRoute: input.model,

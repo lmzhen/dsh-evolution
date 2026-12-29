@@ -12,6 +12,7 @@ interface PendingAux {
   messages: unknown[]
   model?: ModelRoute | undefined
   prefix?: unknown
+  parentCacheReadTokens?: number
 }
 
 export function createAuxQueue(deps: {
@@ -22,7 +23,7 @@ export function createAuxQueue(deps: {
   readonly createPorts?: (llm: unknown, agent: unknown, tools?: unknown, selection?: { readonly provider: string; readonly model: string }) => ReviewPorts | undefined
   readonly deliver?: typeof deliverAuxReview
   readonly readWhitelist?: () => WhitelistSnapshot
-}): { push(sessionId: string, plan: DeliveryPlan, turn: number, messages: unknown[], model?: ModelRoute, prefix?: unknown): Promise<void> } {
+}): { push(sessionId: string, plan: DeliveryPlan, turn: number, messages: unknown[], model?: ModelRoute, prefix?: unknown, parentCacheReadTokens?: number): Promise<void> } {
   const pending = new Map<string, PendingAux>()
   const flushing = new Set<string>()
   const deliver = deps.deliver ?? deliverAuxReview
@@ -52,7 +53,7 @@ export function createAuxQueue(deps: {
         try {
           if (deps.signal.aborted) { pending.clear(); break }
           try {
-            await deliver({ review: deps.review, plan: item.plan, sessionId, turn: item.turn, messages: item.messages, get: deps.get, diagnostics: deps.diagnostics, signal: deps.signal, ...(item.model === undefined ? {} : { model: item.model }), ...(item.prefix === undefined ? {} : { prefix: item.prefix }), ...(deps.readWhitelist === undefined ? {} : { readWhitelist: deps.readWhitelist }), ...(deps.createPorts === undefined ? {} : { createPorts: deps.createPorts }) })
+            await deliver({ review: deps.review, plan: item.plan, sessionId, turn: item.turn, messages: item.messages, get: deps.get, diagnostics: deps.diagnostics, signal: deps.signal, ...(item.model === undefined ? {} : { model: item.model }), ...(item.prefix === undefined ? {} : { prefix: item.prefix }), ...(item.parentCacheReadTokens === undefined ? {} : { parentCacheReadTokens: item.parentCacheReadTokens }), ...(deps.readWhitelist === undefined ? {} : { readWhitelist: deps.readWhitelist }), ...(deps.createPorts === undefined ? {} : { createPorts: deps.createPorts }) })
             if (deps.signal.aborted) { pending.clear(); break }
           } catch { /* advisory: a failed trailing review does not break the boundary loop */ }
         } finally { release() }
@@ -60,8 +61,8 @@ export function createAuxQueue(deps: {
     } finally { flushing.delete(sessionId) }
   }
   return {
-    async push(sessionId, plan, turn, messages, model, prefix) {
-      pending.set(sessionId, { plan, turn, messages: [...messages], ...(model === undefined ? {} : { model }), ...(prefix === undefined ? {} : { prefix }) })
+    async push(sessionId, plan, turn, messages, model, prefix, parentCacheReadTokens) {
+      pending.set(sessionId, { plan, turn, messages: [...messages], ...(model === undefined ? {} : { model }), ...(prefix === undefined ? {} : { prefix }), ...(parentCacheReadTokens === undefined ? {} : { parentCacheReadTokens }) })
       await flush(sessionId)
     },
   }

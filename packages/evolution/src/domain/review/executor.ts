@@ -6,18 +6,16 @@
  * is transport-agnostic — the platform adapter supplies the frozen boundary, a model port (native
  * stream or the sanctioned PTC review view) and a tool port (the parent's tool catalog); this file
  * owns the protocol: round/tool-call budgets, per-round deadline, the allowlist enforced at
- * EXECUTION time (never only by the channel, RT-13), `review_done` as the only completion signal
- * (`review_done` must be the ONLY call in its batch, so a later failure can never leave a
- * "completed" review — RT-09), and structured report validation (no output-text regex, RT-21).
+ * EXECUTION time (never only by the channel, RT-13), completion by a final JSON-only assistant
+ * reply (so the aux request keeps the parent tool catalog unchanged — RT-09), and structured
+ * report validation (no output-text regex, RT-21).
  *
  * No model/tool port means the platform cannot run an aux review here: the caller gets the typed
  * `unavailable`/`NEEDS_LIVE_SESSION` result instead of a fabricated completion.
  */
-import { AUX_COMPLETION_INSTRUCTION } from '../../shared/review-prompts.ts'
+import { AUX_COMPLETION_INSTRUCTION, AUX_REPORT_CORRECTION } from '../../shared/review-prompts.ts'
 import { currentEditRound } from '../skills/edit-round.ts'
 
-export const REVIEW_DONE_TOOL_NAME = 'review_done'
-export const REVIEW_WAIT_TOOL_NAME = 'review_wait'
 export const REVIEW_TRACE_LIMIT = 64
 
 /** The parent prefix frozen at one completed-turn boundary (messages are adapter-owned and opaque here). */
@@ -31,6 +29,8 @@ export interface ReviewBoundary {
   prefix?: unknown
   /** Parent tool allowlist; the executor refuses any other tool name before execution. */
   toolAllow: readonly string[]
+  /** Cache-read tokens of the parent's last request; used to tell whether the aux first round reused the prefix. */
+  parentCacheReadTokens?: number
 }
 
 export interface ReviewUsage {
@@ -69,6 +69,8 @@ export interface ReviewTurn {
   calls: readonly ReviewModelToolCall[]
   results: ReadonlyArray<{ callId: string; isError: boolean; text: string }>
   assistant?: unknown
+  /** A user follow-up appended after this turn, used when the final model text was not a valid report. */
+  correction?: string
 }
 
 export interface ReviewConversation {
@@ -121,7 +123,6 @@ export type ReviewOutcomeStatus = 'completed' | 'partial' | 'timeout' | 'aborted
 export interface ReviewRoundTrace {
   round: number
   durationMs: number
-  toolWaitMs: number
   inputTokens: number
   outputTokens: number
   cacheReadTokens: number
@@ -137,13 +138,14 @@ export interface ReviewExecutionResult {
   usage?: ReviewUsage
   requests: number
   toolCalls: number
-  waitCount: number
   done: boolean
   hitRoundLimit: boolean
   report?: ReviewReport
   partialReason?: string
   error?: string
   trace: readonly ReviewRoundTrace[]
+  /** First aux round did not reuse the parent's warmed prefix (or the parent baseline was cold). */
+  cacheMiss: boolean
 }
 
 /** Typed unavailable: no model/tool port in this deployment → the platform must run it via a live session. */
@@ -164,8 +166,6 @@ export interface ReviewPorts {
   tools: ReviewToolPort
   /** Optional parent tool catalog to offer the model (full parent catalog; the allowlist is enforced at execution). */
   toolsCatalog?: readonly ReviewToolSpec[]
-  /** Wait implementation for `review_wait` (default: abortable timer). */
-  wait?: (ms: number, signal: AbortSignal) => Promise<void>
 }
 
 export interface RunReviewInput {
@@ -182,39 +182,11 @@ export interface RunReviewInput {
   now?: () => number
 }
 
-const REVIEW_DONE_TOOL: ReviewToolSpec = {
-  name: REVIEW_DONE_TOOL_NAME,
-  description: 'Signal that this review is complete. Call it alone, only after all memory/skill edits for this review are finished.',
-  parameters: {
-    type: 'object',
-    properties: {
-      summary: { type: 'string' },
-      memoryChanged: { type: 'boolean' },
-      skillsChanged: { type: 'array', items: { type: 'string' } },
-      unresolved: { type: 'array', items: { type: 'string' } },
-    },
-    required: ['summary', 'memoryChanged', 'skillsChanged', 'unresolved'],
-  },
-}
-
-const REVIEW_WAIT_TOOL: ReviewToolSpec = {
-  name: REVIEW_WAIT_TOOL_NAME,
-  description: 'Wait for a resource lock to clear. Call only after a write reports a lock/resource conflict; re-read after it returns.',
-  parameters: {
-    type: 'object',
-    properties: { resource: { type: 'string' }, timeoutMs: { type: 'number' } },
-    required: ['resource', 'timeoutMs'],
-  },
-}
-
-/** Tools appended to the parent catalog for the review loop (added through the tool-history developer event). */
-export const REVIEW_ADDITION_TOOLS: readonly ReviewToolSpec[] = [REVIEW_WAIT_TOOL, REVIEW_DONE_TOOL]
-
-/** Validate the structured `review_done` arguments (JSON only; no regex extraction). */
+/** Validate the structured final review report (JSON only; no regex extraction). */
 export function parseReviewReport(raw: string): ReviewReport | undefined {
   let parsed: unknown
   try {
-    parsed = JSON.parse(raw)
+    parsed = JSON.parse(raw.trim())
   } catch {
     return undefined
   }
@@ -284,22 +256,6 @@ function addUsage(total: ReviewUsage, next: ReviewUsage | undefined): ReviewUsag
   }
 }
 
-function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted || ms <= 0) {
-      resolve()
-      return
-    }
-    const timer = setTimeout(done, ms)
-    function done(): void {
-      clearTimeout(timer)
-      signal.removeEventListener('abort', done)
-      resolve()
-    }
-    signal.addEventListener('abort', done, { once: true })
-  })
-}
-
 interface LoopState {
   turns: ReviewTurn[]
   actions: ReviewAction[]
@@ -307,7 +263,7 @@ interface LoopState {
   usage: ReviewUsage | undefined
   requests: number
   toolCalls: number
-  waitCount: number
+  corrections: number
   finalText: string
   report: ReviewReport | undefined
   done: boolean
@@ -354,11 +310,10 @@ function pushTrace(state: LoopState, trace: ReviewRoundTrace): void {
   if (state.trace.length > REVIEW_TRACE_LIMIT) state.trace.splice(0, state.trace.length - REVIEW_TRACE_LIMIT)
 }
 
-function traceOf(round: number, durationMs: number, toolWaitMs: number, outcome: ReviewRoundTrace['outcome'], turn: ReviewModelTurn, error?: string): ReviewRoundTrace {
+function traceOf(round: number, durationMs: number, outcome: ReviewRoundTrace['outcome'], turn: ReviewModelTurn, error?: string): ReviewRoundTrace {
   return {
     round,
     durationMs,
-    toolWaitMs,
     inputTokens: turn.usage?.inputTokens ?? 0,
     outputTokens: turn.usage?.outputTokens ?? 0,
     cacheReadTokens: turn.usage?.cacheReadTokens ?? 0,
@@ -378,34 +333,10 @@ function callsOf(turn: ReviewModelTurn): ReviewModelToolCall[] {
   return out
 }
 
-/** Run the allowed tool calls of one batch; returns the tool-wait time and whether review_done was accepted. */
-async function executeCalls(env: RoundEnv, state: LoopState, calls: readonly ReviewModelToolCall[], results: ReviewToolResult[]): Promise<{ toolWaitMs: number; accepted: boolean }> {
-  let toolWaitMs = 0
+/** Run the allowed tool calls of one batch (the full parent tool catalog is offered; execution stays allowlisted). */
+async function executeCalls(env: RoundEnv, state: LoopState, calls: readonly ReviewModelToolCall[], results: ReviewToolResult[]): Promise<void> {
   const allowed: ReviewModelToolCall[] = []
   for (const call of calls) {
-    if (call.name === REVIEW_DONE_TOOL_NAME) {
-      results.push({ callId: call.id, isError: true, text: 'review_done must be the only tool call in its batch', code: 'PLAN_INVALID' })
-      state.actions.push({ type: 'tool', action: REVIEW_DONE_TOOL_NAME, target: REVIEW_DONE_TOOL_NAME, status: 'error', errorKind: 'not-allowed' })
-      continue
-    }
-    if (call.name === REVIEW_WAIT_TOOL_NAME) {
-      state.waitCount += 1
-      let ms = 1_000
-      try {
-        const parsed: unknown = JSON.parse(call.arguments)
-        if (typeof parsed === 'object' && parsed !== null) {
-          const raw = (parsed as { timeoutMs?: unknown }).timeoutMs
-          if (typeof raw === 'number' && Number.isFinite(raw)) ms = Math.max(0, Math.min(raw, Math.max(0, env.deadlineAt - env.now())))
-        }
-      } catch {
-        // wait args are advisory; fall back to the default slice
-      }
-      const waitStart = env.now()
-      await (env.ports.wait ?? abortableSleep)(ms, env.controller.signal)
-      toolWaitMs += env.now() - waitStart
-      results.push({ callId: call.id, isError: false, text: 'waited' })
-      continue
-    }
     if (!env.allow.has(call.name)) {
       // Execution-time allowlist (RT-13): a name outside the parent tool face never runs.
       results.push({ callId: call.id, isError: true, text: `tool "${call.name}" is not allowed in this review`, code: 'UNKNOWN_ACTION' })
@@ -414,14 +345,14 @@ async function executeCalls(env: RoundEnv, state: LoopState, calls: readonly Rev
     }
     allowed.push(call)
   }
-  if (allowed.length === 0) return { toolWaitMs, accepted: false }
+  if (allowed.length === 0) return
   const remainingCalls = Math.max(0, env.maxToolCalls - state.toolCalls)
   const batch = allowed.slice(0, remainingCalls)
   for (const call of allowed.slice(remainingCalls)) {
     results.push({ callId: call.id, isError: true, text: 'review tool-call budget exhausted', code: 'BUDGET_EXCEEDED' })
     state.actions.push(actionOf(call, { callId: call.id, isError: true, text: 'budget', code: 'BUDGET_EXCEEDED' }))
   }
-  if (batch.length === 0) return { toolWaitMs, accepted: false }
+  if (batch.length === 0) return
   state.toolCalls += batch.length
   try {
     const executed = await withAbort(Promise.resolve(env.ports.tools.execute({ calls: batch, signal: env.controller.signal, boundary: env.boundary })), env.controller.signal)
@@ -439,7 +370,6 @@ async function executeCalls(env: RoundEnv, state: LoopState, calls: readonly Rev
       state.actions.push(actionOf(call, item))
     }
   }
-  return { toolWaitMs, accepted: false }
 }
 
 /** One model round: budget checks, model call, tool batch; mutates `state`. */
@@ -462,45 +392,46 @@ async function runRound(env: RoundEnv, state: LoopState, round: number): Promise
   } catch (caught) {
     const error = caught instanceof Error ? caught.message : String(caught)
     const aborted = env.controller.signal.aborted
-    pushTrace(state, traceOf(round, env.now() - roundStart, 0, aborted ? 'aborted' : 'error', { toolCalls: [] }, error))
+    pushTrace(state, traceOf(round, env.now() - roundStart, aborted ? 'aborted' : 'error', { toolCalls: [] }, error))
     return { kind: 'stop', status: aborted ? (env.timedOut() ? 'timeout' : 'aborted') : 'failed', error, ...(aborted && env.timedOut() ? { partialReason: 'timeout' } : {}) }
   }
   if (env.controller.signal.aborted) {
-    pushTrace(state, traceOf(round, env.now() - roundStart, 0, 'aborted', turn))
+    pushTrace(state, traceOf(round, env.now() - roundStart, 'aborted', turn))
     return { kind: 'stop', status: env.timedOut() ? 'timeout' : 'aborted', ...(env.timedOut() ? { partialReason: 'timeout' } : {}) }
   }
   state.usage = addUsage(state.usage ?? {}, turn.usage)
   if (typeof turn.text === 'string' && turn.text !== '') state.finalText = turn.text
   const calls = callsOf(turn)
   if (calls.length === 0) {
-    pushTrace(state, traceOf(round, env.now() - roundStart, 0, 'ok', turn))
-    return { kind: 'stop', partialReason: 'no-review-done' }
-  }
-  const results: ReviewToolResult[] = []
-  const doneCalls = calls.filter((call) => call.name === REVIEW_DONE_TOOL_NAME)
-  let accepted = false
-  // review_done is accepted ONLY as the sole call of the batch and only when its report parses.
-  if (doneCalls.length === 1 && calls.length === 1) {
-    state.toolCalls += 1
-    const parsed = parseReviewReport(doneCalls[0]!.arguments)
-    results.push(parsed === undefined
-      ? { callId: doneCalls[0]!.id, isError: true, text: 'invalid review_done arguments: expected JSON {summary, memoryChanged, skillsChanged, unresolved}', code: 'PLAN_INVALID' }
-      : { callId: doneCalls[0]!.id, isError: false, text: JSON.stringify(parsed) })
+    const parsed = parseReviewReport(turn.text ?? '')
+    const finalTurn: ReviewTurn = {
+      text: turn.text ?? '',
+      calls: [],
+      results: [],
+      ...(turn.assistant === undefined ? {} : { assistant: turn.assistant }),
+    }
     if (parsed !== undefined) {
+      state.turns.push(finalTurn)
       state.report = parsed
       state.done = true
-      accepted = true
+      pushTrace(state, traceOf(round, env.now() - roundStart, 'ok', turn))
+      return { kind: 'stop', status: 'completed' }
     }
+    if (state.corrections < 1) {
+      state.corrections += 1
+      state.turns.push({ ...finalTurn, correction: AUX_REPORT_CORRECTION })
+      pushTrace(state, traceOf(round, env.now() - roundStart, 'ok', turn))
+      return { kind: 'continue' }
+    }
+    state.turns.push(finalTurn)
+    pushTrace(state, traceOf(round, env.now() - roundStart, 'ok', turn))
+    return { kind: 'stop', partialReason: 'invalid-report' }
   }
-  let toolWaitMs = 0
-  if (!accepted) {
-    const executed = await executeCalls(env, state, calls, results)
-    toolWaitMs = executed.toolWaitMs
-  }
+  const results: ReviewToolResult[] = []
+  await executeCalls(env, state, calls, results)
   state.turns.push({ text: turn.text ?? '', calls, results, ...(turn.assistant === undefined ? {} : { assistant: turn.assistant }) })
   const roundAborted = env.controller.signal.aborted
-  pushTrace(state, traceOf(round, env.now() - roundStart, toolWaitMs, roundAborted ? 'aborted' : 'ok', turn))
-  if (state.done) return { kind: 'stop', status: 'completed' }
+  pushTrace(state, traceOf(round, env.now() - roundStart, roundAborted ? 'aborted' : 'ok', turn))
   if (roundAborted) return { kind: 'stop', status: env.timedOut() ? 'timeout' : 'aborted', ...(env.timedOut() ? { partialReason: 'timeout' } : {}) }
   return { kind: 'continue' }
 }
@@ -541,7 +472,7 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionO
   const env: RoundEnv = {
     boundary: input.boundary,
     ports: input.ports,
-    offered: [...(input.ports.toolsCatalog ?? []), ...REVIEW_ADDITION_TOOLS],
+    offered: input.ports.toolsCatalog ?? [],
     allow,
     instruction: `${input.instruction}\n\n${AUX_COMPLETION_INSTRUCTION}`,
     deadlineAt,
@@ -551,7 +482,7 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionO
     timedOut: () => timedOut,
   }
   const state: LoopState = {
-    turns: [], actions: [], trace: [], usage: undefined, requests: 0, toolCalls: 0, waitCount: 0, finalText: '',
+    turns: [], actions: [], trace: [], usage: undefined, requests: 0, toolCalls: 0, corrections: 0, finalText: '',
     report: undefined, done: false, hitRoundLimit: false, partialReason: undefined, error: undefined, status: undefined,
   }
   try {
@@ -585,8 +516,11 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionO
   if (!state.done && state.partialReason === undefined) {
     if (state.hitRoundLimit) state.partialReason = 'max-rounds'
     else if (state.toolCalls >= maxToolCalls) state.partialReason = 'max-tool-calls'
-    else if (state.status === 'partial') state.partialReason = 'no-review-done'
+    else if (state.status === 'partial') state.partialReason = 'invalid-report'
   }
+  const first = state.trace[0]
+  const baseline = input.boundary.parentCacheReadTokens
+  const cacheMiss = first !== undefined && first.inputTokens > 0 && (baseline !== undefined && baseline > 0 ? first.cacheReadTokens < baseline : first.cacheReadTokens === 0)
   return {
     status: state.status,
     finalText: state.finalText,
@@ -594,12 +528,12 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionO
     ...(state.usage === undefined ? {} : { usage: state.usage }),
     requests: state.requests,
     toolCalls: state.toolCalls,
-    waitCount: state.waitCount,
     done: state.done,
     hitRoundLimit: state.hitRoundLimit,
     ...(state.report === undefined ? {} : { report: state.report }),
     ...(state.partialReason === undefined ? {} : { partialReason: state.partialReason }),
     ...(state.error === undefined ? {} : { error: state.error }),
     trace: state.trace,
+    cacheMiss,
   }
 }

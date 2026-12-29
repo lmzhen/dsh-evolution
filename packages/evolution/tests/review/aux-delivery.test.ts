@@ -17,7 +17,7 @@ function failedRun(error = 'review model stream failed: error (INVALID_REQUEST):
   return {
     ok: false, runId: 'run_1', reportId: 'review-run_1', resultRef: 'artifact:review-run_1', status: 'failed', event: 'review.failed',
     kind: 'memory', sessionId: 's', findings: [], report: {}, message: 'failed',
-    execution: { status: 'failed', finalText: '', actions: [], requests: 1, toolCalls: 0, waitCount: 0, done: false, hitRoundLimit: false, error, trace: [] },
+    execution: { status: 'failed', finalText: '', actions: [], requests: 1, toolCalls: 0, done: false, hitRoundLimit: false, error, trace: [], cacheMiss: false },
   }
 }
 
@@ -25,7 +25,7 @@ function completedRun(): Record<string, unknown> {
   return {
     ok: true, runId: 'run_2', reportId: 'review-run_2', resultRef: 'artifact:review-run_2', status: 'completed', event: 'review.completed',
     kind: 'memory', sessionId: 's', findings: [], report: {}, message: 'done',
-    execution: { status: 'completed', finalText: 'done', actions: [], requests: 1, toolCalls: 1, waitCount: 0, done: true, hitRoundLimit: false, report: { summary: 'ok', memoryChanged: false, skillsChanged: [], unresolved: [] }, trace: [] },
+    execution: { status: 'completed', finalText: 'done', actions: [], requests: 1, toolCalls: 1, done: true, hitRoundLimit: false, report: { summary: 'ok', memoryChanged: false, skillsChanged: [], unresolved: [] }, trace: [], cacheMiss: false },
   }
 }
 
@@ -69,12 +69,13 @@ test('review notice helpers: result notices are classified separately and error 
 
 test('aux failure notice is one short followup carrying the failure code/detail and the frozen boundary reaches review.run', async () => {
   const h = harness()
-  await deliver(h, { prefix: PREFIX })
+  await deliver(h, { prefix: PREFIX, parentCacheReadTokens: 640 })
   assert.equal(h.calls.ports, 1)
   assert.equal(h.calls.boundaries.length, 1)
   assert.equal(h.calls.boundaries[0]?.prefix, PREFIX)
   assert.equal(h.calls.boundaries[0]?.boundarySeq, 9)
   assert.equal(h.calls.boundaries[0]?.messages, PREFIX.messages)
+  assert.equal(h.calls.boundaries[0]?.parentCacheReadTokens, 640)
   assert.deepEqual(h.calls.boundaries[0]?.toolAllow, [])
   assert.equal(h.calls.notices.length, 1)
   assert.equal(h.calls.notices[0]?.channel, 'followup')

@@ -97,5 +97,8 @@ export function reviewPrompt(kind: ReviewKind): string {
   return kind === 'memory' ? REVIEW_PROMPTS.memory : kind === 'skill' ? REVIEW_PROMPTS.skill : REVIEW_PROMPTS.combined
 }
 
-/** Appended to aux prompts only: finish with `review_done`, never stop silently; a no-op is complete. */
-export const AUX_COMPLETION_INSTRUCTION = 'When all durable changes for this review are complete, call review_done as the only tool call in your final batch. Do not call it while more edits remain. A precise no-op is still a completed review: always finish with review_done and an unchanged report instead of stopping without it. If a write is locked, call review_wait once, then re-read the target and retry; never reapply a stale patch.'
+/** Appended to aux prompts only: finish with a JSON report instead of adding review-only tools to the parent prefix. */
+export const AUX_COMPLETION_INSTRUCTION = 'When all durable changes for this review are complete, reply with ONLY one JSON object and no other text: {"summary":"...","memoryChanged":false,"skillsChanged":[],"unresolved":[]}. summary must be a string; memoryChanged must be a boolean; skillsChanged and unresolved must be arrays of strings. Do not call any tools in that final reply, and do not wrap the JSON in code fences. A precise no-op is a completed review: reply with the JSON object and an unchanged report instead of stopping silently. If a write reports a lock or conflict, re-read the target and retry once; if it still fails, finish with the JSON report and record the issue in unresolved. Never reapply a stale patch.'
+
+/** Follow-up user message after a final model reply that does not parse as the review report. */
+export const AUX_REPORT_CORRECTION = 'Your previous reply did not contain the required final JSON report. Do not call any tools. Reply with ONLY a JSON object with keys summary (string), memoryChanged (boolean), skillsChanged (string[]), and unresolved (string[]); no prose or code fences.'

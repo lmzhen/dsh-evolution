@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { captureReviewPrefix, createReviewPorts } from '../../src/platform/review-aux.ts'
-import { REVIEW_ADDITION_TOOLS, REVIEW_DONE_TOOL_NAME, REVIEW_WAIT_TOOL_NAME } from '../../src/domain/review/executor.ts'
 
 const PARENT_TOOLS = [{ name: 'read', description: 'read a file', parameters: { type: 'object' } }]
 const PARENT_MESSAGES = [
@@ -60,7 +59,7 @@ test('captureReviewPrefix freezes header config, tools, messages and tool histor
   assert.equal(captureReviewPrefix({ requestHeader: () => header, deriveMessages: () => [], toolHistory: () => { throw new Error('SESSION_STATE_UNREGISTERED') } }), undefined)
 })
 
-test('frozen prefix request: parent prefix byte-identical, developer tool-addition + instruction appended, no system override', async () => {
+test('frozen prefix request: parent messages/tools/toolHistory stay identical, only the instruction is appended, no system override', async () => {
   const seen: Array<Record<string, unknown>> = []
   const llm = {
     async *stream(options: Record<string, unknown>) {
@@ -69,17 +68,14 @@ test('frozen prefix request: parent prefix byte-identical, developer tool-additi
       yield { type: 'reasoning-delta', index: 0, text: 'pondering' }
       yield { type: 'block-end', index: 0, block: { type: 'reasoning', text: 'pondering' } }
       yield { type: 'block-start', index: 1, blockType: 'text' }
-      yield { type: 'text-delta', index: 1, text: 'review ' }
-      yield { type: 'block-end', index: 1, block: { type: 'text', text: 'review ' } }
-      yield { type: 'block-start', index: 2, blockType: 'tool-call' }
-      yield { type: 'tool-call-delta', index: 2, id: 'c1', name: 'review_done', argumentsDelta: '{"summary":' }
-      yield { type: 'tool-call-delta', index: 2, id: 'c1', argumentsDelta: '"ok"}' }
+      yield { type: 'text-delta', index: 1, text: '{"summary":"ok"}' }
+      yield { type: 'block-end', index: 1, block: { type: 'text', text: '{"summary":"ok"}' } }
       yield { type: 'usage', usage: { inputTokens: 100, outputTokens: 20, cacheReadTokens: 64, cacheWriteTokens: 2 } }
-      yield { type: 'finish', reason: { kind: 'tool-calls' }, replayState: { response: { rid: 'r1' }, blocks: [{ signature: 's0' }, {}, { signature: 's2' }] } }
+      yield { type: 'finish', reason: { kind: 'stop' }, replayState: { response: { rid: 'r1' }, blocks: [{ signature: 's0' }, {}] } }
     },
   }
   const prefix = parentPrefix()
-  const ports = createReviewPorts(llm, { model: { current: () => ({ provider: 'p', model: 'm' }) } }, undefined, undefined, REVIEW_ADDITION_TOOLS)
+  const ports = createReviewPorts(llm, { model: { current: () => ({ provider: 'p', model: 'm' }) } })
   assert.ok(ports !== undefined)
   const turn = await ports.model.next(inputOf(prefix))
   const options = seen[0]!
@@ -92,32 +88,27 @@ test('frozen prefix request: parent prefix byte-identical, developer tool-additi
   assert.equal(Object.hasOwn(options, 'system'), false, 'the parent system prompt stays in messages; no review system override')
   assert.equal(options.sessionId, 'sess-1')
   const messages = options.messages as Array<Record<string, unknown>>
-  assert.deepEqual(messages.map((message) => message.role), ['system', 'user', 'assistant', 'tool', 'assistant', 'developer', 'user'])
+  assert.deepEqual(messages.map((message) => message.role), ['system', 'user', 'assistant', 'tool', 'assistant', 'user'])
   const parentMessages = (prefix.messages as unknown[])
   for (const [index, message] of parentMessages.entries()) assert.equal(messages[index], message, `parent message ${index} is replayed verbatim`)
-  const developer = messages[5]!
-  assert.equal(developer.source && (developer.source as { kind?: string }).kind, 'evolution-review')
-  assert.deepEqual((developer.content as Array<{ type: string; toolName: string }>).map((block) => [block.type, block.toolName]), [['tool-addition', REVIEW_WAIT_TOOL_NAME], ['tool-addition', REVIEW_DONE_TOOL_NAME]])
-  const instruction = messages[6]!
+  const instruction = messages[parentMessages.length]!
   assert.equal(instruction.source && (instruction.source as { kind?: string }).kind, 'evolution-review')
   assert.deepEqual(instruction.content, [{ type: 'text', text: 'do the review' }])
-  assert.deepEqual((options.tools as Array<{ name: string }>).map((tool) => tool.name), ['read', REVIEW_WAIT_TOOL_NAME, REVIEW_DONE_TOOL_NAME])
+  assert.deepEqual((options.tools as Array<{ name: string }>).map((tool) => tool.name), ['read'])
   const history = options.toolHistory as { tools: Array<{ name: string }>; updates: Array<{ messageId: string; additions: Array<{ name: string }> }> }
   assert.deepEqual(history.tools.map((tool) => tool.name), ['read'])
-  assert.equal(history.updates.length, 1)
-  assert.equal(history.updates[0]?.messageId, developer.id)
-  assert.deepEqual(history.updates[0]?.additions.map((tool) => tool.name), [REVIEW_WAIT_TOOL_NAME, REVIEW_DONE_TOOL_NAME])
-  assert.equal(turn.text, 'review ')
-  assert.deepEqual(turn.toolCalls, [{ id: 'c1', name: REVIEW_DONE_TOOL_NAME, arguments: '{"summary":"ok"}' }])
+  assert.equal(history.updates.length, 0)
+  assert.equal(turn.text, '{"summary":"ok"}')
+  assert.deepEqual(turn.toolCalls, [])
   assert.deepEqual(turn.usage, { inputTokens: 100, outputTokens: 20, cacheReadTokens: 64, cacheWriteTokens: 2 })
   const assistant = turn.assistant as { id: string; role: string; content: Array<{ type: string }>; source: { kind: string; provider: string; model: string; replayState?: unknown } }
   assert.equal(assistant.role, 'assistant')
   assert.equal(typeof assistant.id, 'string')
-  assert.deepEqual(assistant.content.map((block) => block.type), ['reasoning', 'text', 'tool-call'])
+  assert.deepEqual(assistant.content.map((block) => block.type), ['reasoning', 'text'])
   assert.equal(assistant.source.kind, 'model')
   assert.equal(assistant.source.provider, 'p')
   assert.equal(assistant.source.model, 'm')
-  assert.deepEqual(assistant.source.replayState, { response: { rid: 'r1' }, blocks: [{ signature: 's0' }, {}, { signature: 's2' }] })
+  assert.deepEqual(assistant.source.replayState, { response: { rid: 'r1' }, blocks: [{ signature: 's0' }, {}] })
 })
 
 test('later rounds replay the original assistant message (reasoning + replay state) followed by tool results', async () => {
@@ -131,7 +122,7 @@ test('later rounds replay the original assistant message (reasoning + replay sta
   const oldDeveloper = { id: 'u-old', role: 'developer', source: { kind: 'evolution-review' }, content: [{ type: 'text', text: 'old update' }] }
   const parentMessages = [...PARENT_MESSAGES, oldDeveloper]
   const prefix = parentPrefix({ messages: parentMessages, toolHistory: { tools: PARENT_TOOLS, updates: [{ messageId: 'u-old', additions: [] }] } })
-  const ports = createReviewPorts(llm, { model: { current: () => ({ provider: 'p', model: 'm' }) } }, undefined, undefined, REVIEW_ADDITION_TOOLS)
+  const ports = createReviewPorts(llm, { model: { current: () => ({ provider: 'p', model: 'm' }) } })
   assert.ok(ports !== undefined)
   await ports.model.next(inputOf(prefix, {
     conversation: {
@@ -147,10 +138,9 @@ test('later rounds replay the original assistant message (reasoning + replay sta
   const options = seen[0]!
   const messages = options.messages as Array<Record<string, unknown>>
   assert.deepEqual(messages.slice(0, parentMessages.length), parentMessages)
-  const developer = messages[parentMessages.length]!
-  assert.equal(messages[parentMessages.length + 1]?.role, 'user')
-  assert.equal(messages[parentMessages.length + 2], assistant, 'assistant message object is replayed verbatim with replay state and reasoning blocks')
-  const toolMessages = messages.slice(parentMessages.length + 3)
+  assert.equal(messages[parentMessages.length]?.role, 'user')
+  assert.equal(messages[parentMessages.length + 1], assistant, 'assistant message object is replayed verbatim with replay state and reasoning blocks')
+  const toolMessages = messages.slice(parentMessages.length + 2)
   assert.deepEqual(toolMessages.map((message) => message.role), ['tool', 'tool', 'tool'])
   assert.deepEqual(toolMessages.map((message) => message.toolCallId), ['c1', 'c2', 'c3'])
   assert.deepEqual(toolMessages[0]?.source, { kind: 'tool', callId: 'c1' })
@@ -161,9 +151,37 @@ test('later rounds replay the original assistant message (reasoning + replay sta
   assert.equal(toolMessages[2]?.isError, true)
   assert.deepEqual(toolMessages[2]?.content, [{ type: 'text', text: 'tool returned no result' }])
   const history = options.toolHistory as { updates: Array<{ messageId: string }> }
-  assert.equal(history.updates.length, 2)
+  assert.equal(history.updates.length, 1)
   assert.equal(history.updates[0]?.messageId, 'u-old')
-  assert.equal(history.updates[1]?.messageId, developer.id)
+})
+
+test('an invalid final reply replays its assistant message and the correction user message without touching tools', async () => {
+  const seen: Array<Record<string, unknown>> = []
+  const llm = { async *stream(options: Record<string, unknown>) { seen.push(options); yield { type: 'text-delta', index: 0, text: '{"summary":"fixed"}' }; yield { type: 'finish', reason: { kind: 'stop' } } } }
+  const assistant = { id: 'bad-assistant', role: 'assistant', source: { kind: 'model', provider: 'p', model: 'm' }, content: [{ type: 'text', text: 'not json' }] }
+  const prefix = parentPrefix()
+  const ports = createReviewPorts(llm, { model: { current: () => ({ provider: 'p', model: 'm' }) } })
+  assert.ok(ports !== undefined)
+  await ports.model.next(inputOf(prefix, {
+    conversation: {
+      instruction: 'do the review',
+      turns: [{ text: 'not json', assistant, calls: [], results: [], correction: 'your previous reply did not contain the required final JSON report' }],
+    },
+  }))
+  const options = seen[0]!
+  const messages = options.messages as Array<Record<string, unknown>>
+  const parentMessages = prefix.messages as unknown[]
+  assert.equal(messages.length, parentMessages.length + 3)
+  assert.equal(messages[parentMessages.length]?.role, 'user')
+  assert.equal(messages[parentMessages.length + 1], assistant)
+  const correction = messages[parentMessages.length + 2]!
+  assert.equal(correction.role, 'user')
+  assert.deepEqual(correction.source, { kind: 'evolution-review' })
+  assert.deepEqual(correction.content, [{ type: 'text', text: 'your previous reply did not contain the required final JSON report' }])
+  assert.deepEqual((options.tools as Array<{ name: string }>).map((tool) => tool.name), ['read'])
+  const history = options.toolHistory as { tools: Array<{ name: string }>; updates: unknown[] }
+  assert.deepEqual(history.tools.map((tool) => tool.name), ['read'])
+  assert.equal(history.updates.length, 0)
 })
 
 test('stream finish failures reject with the platform code and detail; missing prefix rejects explicitly', async () => {

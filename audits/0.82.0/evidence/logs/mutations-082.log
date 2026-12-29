@@ -1,0 +1,392 @@
+{
+  "schemaVersion": 1,
+  "gate": "verify-mutations",
+  "root": "D:\\dsh\\dsh-evolution-1.0",
+  "layout": "flat",
+  "verdict": "pass",
+  "exit": 0,
+  "reason": null,
+  "work": null,
+  "anchors": [
+    {
+      "id": "platform.with-lock-busy",
+      "kind": "behaviour",
+      "invariant": "the Node IO lock port maps FILE_LOCK_TIMEOUT to typed HOME_BUSY",
+      "status": "killed",
+      "ms": 6195,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "policy.read-evidence-stale",
+      "kind": "behaviour",
+      "invariant": "read evidence gate: READ_REQUIRED / STALE / PLAN_INVALID (stale evidence never admitted)",
+      "status": "killed",
+      "ms": 3040,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "policy.protection-bundled",
+      "kind": "behaviour",
+      "invariant": "bundled/hub-installed skills reject every writer; protection is fail-closed",
+      "status": "killed",
+      "ms": 10508,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "policy.protection-protected-name",
+      "kind": "behaviour",
+      "invariant": "protectedSkillNames reject non-foreground background/subagent writes on the real path",
+      "status": "killed",
+      "ms": 6742,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "vault.commit-cas",
+      "kind": "behaviour",
+      "invariant": "Vault commit rejects a stale base instead of overwriting newer state",
+      "status": "killed",
+      "ms": 11685,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "migration.receipt-validation",
+      "kind": "behaviour",
+      "invariant": "rollback rejects a receipt that does not match the stored switch receipt",
+      "status": "killed",
+      "ms": 11646,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "policy.threat-block",
+      "kind": "behaviour",
+      "invariant": "block-level threat content is refused on every write path without writing",
+      "status": "killed",
+      "ms": 2251,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "domain.extract-approval",
+      "kind": "behaviour",
+      "invariant": "extract approval on: the proposal stays pending on resume; only operator approval applies it",
+      "status": "killed",
+      "ms": 10364,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "domain.extract-cs11-baseline",
+      "kind": "behaviour",
+      "invariant": "extract target-support baseline change → SUPPORT_CHANGED, intruder never overwritten",
+      "status": "killed",
+      "ms": 8131,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "domain.archive-markers",
+      "kind": "behaviour",
+      "invariant": "archive carries the marker sidecar and restores markers exactly (bundled markers round-trip)",
+      "status": "killed",
+      "ms": 10050,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "domain.provider-publish-filter",
+      "kind": "behaviour",
+      "invariant": "provider never publishes 0-byte/empty-description/no-body/no-frontmatter skills",
+      "status": "killed",
+      "ms": 4307,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "domain.search-limit",
+      "kind": "behaviour",
+      "invariant": "skill_search limit defaults to 3 (and clamps 1..20); truncation counts filtered hits",
+      "status": "killed",
+      "ms": 6750,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "domain.skill-doc-bom",
+      "kind": "behaviour",
+      "invariant": "SkillDoc codec repairs a leading BOM (CS-01) without losing content",
+      "status": "killed",
+      "ms": 3074,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "domain.memory-noop",
+      "kind": "behaviour",
+      "invariant": "memory duplicate add is a noop (no new tx/event, revision unchanged)",
+      "status": "killed",
+      "ms": 10399,
+      "baseline": {
+        "pass": 1,
+        "fail": 0
+      },
+      "mutated": {
+        "exit": 1,
+        "pass": 0,
+        "fail": 1
+      }
+    },
+    {
+      "id": "gate.f1-generated-code",
+      "kind": "gate",
+      "invariant": "F1: src/generated/** is non-code only; a hidden .ts is GENERATED_CODE",
+      "gate": "structure",
+      "status": "killed",
+      "ms": 14450,
+      "baselineExit": 0,
+      "mutatedExit": 1,
+      "deltas": [
+        "GENERATED_CODE:0->1"
+      ]
+    },
+    {
+      "id": "gate.f3-dynamic-eval",
+      "kind": "gate",
+      "invariant": "F3: eval/new Function/process.getBuiltinModule forbidden in all src",
+      "gate": "structure",
+      "status": "killed",
+      "ms": 6961,
+      "baselineExit": 0,
+      "mutatedExit": 1,
+      "deltas": [
+        "DYNAMIC_CODE_EXEC:0->1"
+      ]
+    },
+    {
+      "id": "gate.f4-policy-leaf",
+      "kind": "gate",
+      "invariant": "F4: domain/policy/** is a pure leaf (no skills/kernel values)",
+      "gate": "structure",
+      "status": "killed",
+      "ms": 4923,
+      "baselineExit": 0,
+      "mutatedExit": 1,
+      "deltas": [
+        "POLICY_LEAF_IMPORT:0->1"
+      ]
+    },
+    {
+      "id": "gate.structure-import-matrix",
+      "kind": "gate",
+      "invariant": "G02 import matrix: domain may not import platform",
+      "gate": "structure",
+      "status": "killed",
+      "ms": 5962,
+      "baselineExit": 0,
+      "mutatedExit": 1,
+      "deltas": [
+        "IMPORT_EDGE:0->1"
+      ]
+    },
+    {
+      "id": "gate.f2-fn-over-100",
+      "kind": "gate",
+      "invariant": "F2: TS-AST function budget catches an object-property arrow >100 lines (lexical fallback missed it)",
+      "gate": "budget",
+      "status": "killed",
+      "ms": 12226,
+      "baselineExit": 0,
+      "mutatedExit": 1,
+      "deltas": [
+        "FN_OVER_100:0->1"
+      ]
+    },
+    {
+      "id": "gate.f2-tsx-fn-over-100",
+      "kind": "gate",
+      "invariant": "F2: TSX ScriptKind counts a long arrow inside a top-level JSX attribute (old ScriptKind.TS counts 0 functions)",
+      "gate": "budget",
+      "status": "killed",
+      "ms": 6745,
+      "baselineExit": 0,
+      "mutatedExit": 1,
+      "deltas": [
+        "FN_OVER_100:0->1"
+      ]
+    },
+    {
+      "id": "gate.file-over-600",
+      "kind": "gate",
+      "invariant": "G01 single handwritten file budget (>600 non-empty lines is red)",
+      "gate": "budget",
+      "status": "killed",
+      "ms": 6000,
+      "baselineExit": 0,
+      "mutatedExit": 1,
+      "deltas": [
+        "FILE_OVER_600:0->1"
+      ]
+    },
+    {
+      "id": "gate.generated-stale-artifact",
+      "kind": "gate",
+      "invariant": "G03 generated artifact freshness: an edited locale file is GENERATED_STALE",
+      "gate": "generated",
+      "status": "killed",
+      "ms": 4259,
+      "baselineExit": 0,
+      "mutatedExit": 1,
+      "deltas": [
+        "GENERATED_STALE:0->1"
+      ]
+    },
+    {
+      "id": "gate.generated-stale-source",
+      "kind": "gate",
+      "invariant": "G03 generated source freshness: an edited capabilities.ts source is GENERATED_SOURCE_STALE",
+      "gate": "generated",
+      "status": "killed",
+      "ms": 2746,
+      "baselineExit": 0,
+      "mutatedExit": 1,
+      "deltas": [
+        "GENERATED_SOURCE_STALE:0->26"
+      ]
+    },
+    {
+      "id": "gate.expiry-second-registry",
+      "kind": "gate",
+      "invariant": "G04 single registry: an expiry/expires/sunset key outside the registry is EXPIRY_SECOND_REGISTRY",
+      "gate": "expiry-registry",
+      "status": "killed",
+      "ms": 4721,
+      "baselineExit": 0,
+      "mutatedExit": 1,
+      "deltas": [
+        "EXPIRY_SECOND_REGISTRY:0->1"
+      ]
+    },
+    {
+      "id": "gate.platform-client-declaration",
+      "kind": "gate",
+      "invariant": "G05 platform contract: removing dsh.client from the runtime package is red",
+      "gate": "platform-contract",
+      "status": "killed",
+      "ms": 46248,
+      "baselineExit": 0,
+      "mutatedExit": 1,
+      "deltas": [
+        "DSH_CLIENT_MISSING:0->1"
+      ]
+    }
+  ],
+  "summary": {
+    "anchors": 25,
+    "killed": 25,
+    "failed": 0,
+    "behaviour": 14,
+    "gate": 11,
+    "budget": 30,
+    "expected": 25,
+    "totalMs": 220384,
+    "tsArg": "D:\\dsh\\dsh-evolution-1.0\\node_modules\\typescript"
+  },
+  "violations": [],
+  "cannotDecide": []
+}

@@ -19,6 +19,8 @@ export interface TurnState {
   noticeObserved: boolean
   userObserved: boolean
   noticeTurn?: boolean
+  /** Cache-read tokens of the latest parent assistant message usage (baseline for the aux cache-miss metric). */
+  parentCacheReadTokens?: number
 }
 export interface TurnFeedRaw { readonly kind: string; readonly data?: unknown }
 export interface TurnFeedEvent {
@@ -27,6 +29,7 @@ export interface TurnFeedEvent {
   readonly turn?: number
   readonly raw?: unknown
   readonly evidence?: unknown
+  readonly usage?: unknown
   readonly reasonKind?: string
 }
 export interface TurnPipeline {
@@ -127,6 +130,10 @@ export function createTurnPipeline(deps: { readonly now?: () => number } = {}): 
       } else {
         state.signals.assistantChars += messageTextChars(ev.raw)
         state.messages.push(ev.raw)
+        const usage = recordOf(ev.usage)
+        if (typeof usage?.cacheReadTokens === 'number' && Number.isFinite(usage.cacheReadTokens) && usage.cacheReadTokens >= 0) {
+          state.parentCacheReadTokens = usage.cacheReadTokens
+        }
         const routed = routeFromAssistant(ev.raw)
         if (routed.route !== undefined) { state.routes.push(routed.route); state.last = routed.route }
         else state.routeUnknown = true
@@ -166,7 +173,7 @@ export function createTurnPipeline(deps: { readonly now?: () => number } = {}): 
       case 'user-message':
         return observe({ sessionId, kind: 'user', raw: data })
       case 'assistant-message':
-        return observe({ sessionId, kind: 'assistant-message', raw: d?.message })
+        return observe({ sessionId, kind: 'assistant-message', raw: d?.message, ...(recordOf(d?.usage) === null ? {} : { usage: d?.usage }) })
       case 'tool-call': {
         const evidence = { role: 'tool-call', name: d?.name, id: d?.id ?? d?.callId, arguments: d?.arguments ?? d?.input ?? d?.args }
         return observe({ sessionId, kind: 'tool-call', evidence })

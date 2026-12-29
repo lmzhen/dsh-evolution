@@ -268,7 +268,7 @@
 | 记忆 | `memory.addDatePrefix` | false | true 时新条目加 `## YYYY-MM-DD` 前缀并按去日期后的正文去重 |
 | 记忆 | `memory.maxConsolidationFailures` | 声明存在，未读取 | 旧“合并失败重试”语义在 1.0 没有消费者；设置值不改变行为；设置页明确只读“未接入” |
 | 复核 | `review.reviewEnabled` | true | 复核总开关；自动复核在 turnEnd 经 live agent 投递（inject 走 agent.inject，aux 走平台 model/tool 端口，缺端口 typed unavailable） |
-| 复核 | `review.reviewMode` | aux | `inject` 将复核提示注入 live 父会话并发 notice；`aux` 在 completed 回合边界同步冻结父请求前缀（请求头 config/tools、deriveMessages、toolHistory），用平台 llm.stream 原样重放父消息与父 assistant（含 reasoning、replayState）及采样参数，review_wait/done 经 developer tool-addition + 扩展 toolHistory 追加，按 review_done JSON 上报；父消息不重建、不追加父会话 |
+| 复核 | `review.reviewMode` | aux | `inject` 将复核提示注入 live 父会话并发 notice；`aux` 在 completed 回合边界同步冻结父请求前缀（请求头 config/tools、deriveMessages、toolHistory），用平台 llm.stream 原样重放父消息与父 assistant（含 reasoning、replayState）及采样参数，只在末尾追加 review user 指令；不追加顶层 tools、不新增 developer tool-addition、不扩展 toolHistory；完成协议为最终 assistant 文本 JSON 报告（`{summary,memoryChanged,skillsChanged,unresolved}`），解析失败追加一次更正 user 消息，再失败 partial `invalid-report`；父消息不重建、不追加父会话；报告按父最后 assistant usage 的 cacheReadTokens 基线记录 cacheMiss 与首轮 cacheReuseRatio |
 | 复核 | `review.reviewSkillInterval` / `reviewMemoryInterval` | 10 / 10 | 活动量间隔 |
 | 白名单 | `review.modelWhitelistMode` / `review.modelWhitelist` | false / [] | 模型白名单开关与名单；开启时自动 aux 复核/curator 模型提名/condense 只允许名单内路由，memory/skill_manage 写工具拒绝名单外/未知路由；关闭时旧行为 |
 | 复核 | `review.skillReviewTrigger` | cadence | `cadence|completion|both` |

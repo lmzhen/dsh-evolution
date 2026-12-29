@@ -10,7 +10,6 @@ import { GraphService } from '../domain/skills/learning-graph.ts'
 import { ReplayService } from '../domain/skills/replay.ts'
 import { ReviewService } from '../domain/review/service.ts'
 import { createAuxQueue } from '../domain/review/aux-queue.ts'
-import { REVIEW_ADDITION_TOOLS } from '../domain/review/executor.ts'
 import { modelCatalogOf } from '../domain/review/model-catalog.ts'
 import { createTurnPipeline, turnSignals, type TurnState } from '../domain/review/turn-pipeline.ts'
 import { deliverCompletedTurn, deliverInjectNotice } from '../domain/review/auto-delivery.ts'
@@ -84,7 +83,7 @@ export function apply(ctx: RowContext): void {
   const diagnostics = (code: string, detail: string): void => { try { host.diagnostics.record('review', { code, detail }) } catch { /* advisory */ } }
   const auxQueue = createAuxQueue({
     review, signal: lifecycle.signal, get: (name) => get(name), diagnostics, readWhitelist: readSnapshot,
-    createPorts: (llm, agent, tools, selection) => createReviewPorts(llm, agent, tools, selection, REVIEW_ADDITION_TOOLS),
+    createPorts: (llm, agent, tools, selection) => createReviewPorts(llm, agent, tools, selection),
   })
   const deliver = async (state: TurnState, session: unknown): Promise<void> => {
     const sessionId = typeof (session as { id?: unknown } | undefined)?.id === 'string' ? (session as { id: string }).id : ''
@@ -112,6 +111,7 @@ export function apply(ctx: RowContext): void {
         sessionId, session, reasonKind: state.reasonKind ?? 'completed', turn: state.turn,
         messages: state.messages, signals: turnSignals(state), routes: state.routes,
         noticeTurn: state.noticeTurn === true, ...(prefix === undefined ? {} : { prefix }),
+        ...(state.parentCacheReadTokens === undefined ? {} : { parentCacheReadTokens: state.parentCacheReadTokens }),
         ...(state.last === undefined ? {} : { last: state.last }), routeUnknown: state.routeUnknown, started: state.started,
       })
     } catch (error) {

@@ -31,7 +31,6 @@ export interface ReviewRunReport {
     usage?: ReviewUsage
     requests: number
     toolCalls: number
-    waitCount: number
     done: boolean
     hitRoundLimit: boolean
     report?: ReviewReport
@@ -39,6 +38,8 @@ export interface ReviewRunReport {
     error?: string
     trace: ReviewExecutionResult['trace']
     cacheMiss: boolean
+    /** Fraction of the first aux round's prompt tokens served from the parent prefix cache. */
+    cacheReuseRatio: number
   }
   analyzers: AnalyzerReport
   findings: readonly ReviewFinding[]
@@ -96,6 +97,8 @@ export interface BuildRunReportInput {
 /** Assemble the full report artifact body. */
 export function buildRunReport(input: BuildRunReportInput): ReviewRunReport {
   const { execution } = input
+  const first = execution.trace[0]
+  const firstPromptTokens = first === undefined ? 0 : first.inputTokens + first.cacheReadTokens
   return {
     schemaVersion: 1,
     runId: input.runId,
@@ -114,14 +117,14 @@ export function buildRunReport(input: BuildRunReportInput): ReviewRunReport {
       ...(execution.usage === undefined ? {} : { usage: execution.usage }),
       requests: execution.requests,
       toolCalls: execution.toolCalls,
-      waitCount: execution.waitCount,
       done: execution.done,
       hitRoundLimit: execution.hitRoundLimit,
       ...(execution.report === undefined ? {} : { report: execution.report }),
       ...(execution.partialReason === undefined ? {} : { partialReason: execution.partialReason }),
       ...(execution.error === undefined ? {} : { error: execution.error }),
       trace: execution.trace,
-      cacheMiss: execution.trace[0] !== undefined && execution.trace[0].inputTokens > 0 && execution.trace[0].cacheReadTokens === 0,
+      cacheMiss: execution.cacheMiss,
+      cacheReuseRatio: firstPromptTokens === 0 || first === undefined ? 0 : Math.round((first.cacheReadTokens / firstPromptTokens) * 10_000) / 10_000,
     },
     analyzers: input.analyzers,
     findings: input.findings,

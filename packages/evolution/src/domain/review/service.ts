@@ -172,7 +172,7 @@ function parseJsonObject(raw: string | null): Record<string, unknown> | null {
 }
 
 function failedExecution(error: string): ReviewExecutionResult {
-  return { status: 'failed', finalText: '', actions: [], requests: 0, toolCalls: 0, waitCount: 0, done: false, hitRoundLimit: false, error, trace: [] }
+  return { status: 'failed', finalText: '', actions: [], requests: 0, toolCalls: 0, done: false, hitRoundLimit: false, error, trace: [], cacheMiss: false }
 }
 
 /** Three-way rebase after a STALE CAS: unchanged fields keep the fresh writer's value. */

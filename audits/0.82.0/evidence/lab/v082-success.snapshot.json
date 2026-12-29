@@ -1,0 +1,223 @@
+{
+  "sid": "session-4959b4e1-00b0-4ac4-bd29-2e8ca20a3485",
+  "before": {
+    "last": null,
+    "state": null,
+    "runs": [],
+    "events": [],
+    "objects": [],
+    "report": null
+  },
+  "after": {
+    "last": {
+      "runId": "run_e651759f2aba4fa3",
+      "status": "completed",
+      "success": true,
+      "kind": "combined",
+      "trigger": "cadence",
+      "at": 1798517178169,
+      "reportId": "review-run_e651759f2aba4fa3",
+      "resultRef": "artifact:review-run_e651759f2aba4fa3"
+    },
+    "state": {
+      "turnsSinceMemory": 0,
+      "turnsSinceSkill": 0,
+      "lastTurn": 1,
+      "completionToolCalls": 1
+    },
+    "runs": [
+      {
+        "id": "run_e651759f2aba4fa3",
+        "kind": "review",
+        "status": "succeeded",
+        "error": null,
+        "result": "{\"reportId\":\"review-run_e651759f2aba4fa3\",\"resultRef\":\"artifact:review-run_e651759f2aba4fa3\",\"status\":\"completed\",\"kind\":\"combined\",\"sessionId\":\"session-4959b4e1-00b0-4ac4-bd29-2e8ca20a3485\"}"
+      }
+    ],
+    "events": [
+      {
+        "seq": 1,
+        "kind": "meta.recorded",
+        "payload": "{\"key\":\"review.state:session-4959b4e1-00b0-4ac4-bd29-2e8ca20a3485\",\"value\":\"{\\\"turnsSinceMemory\\\":0,\\\"turnsSinceSkill\\\":0,\\\"lastTurn\\\":1,\\\"pendingDebt\\\":{\\\"memory\\\":true,\\\"skill\\\":true},\\\"completionToolCalls\\\":1}\"}"
+      },
+      {
+        "seq": 2,
+        "kind": "legacy.state.tx",
+        "payload": "{\"txId\":\"tx_b_my86ouzn_1\",\"kind\":\"review.state\",\"actor\":{\"type\":\"system\"},\"at\":1798517176547,\"rev\":1,\"runId\":null,\"result\":{}}"
+      },
+      {
+        "seq": 3,
+        "kind": "run.started",
+        "payload": "{\"runId\":\"run_e651759f2aba4fa3\",\"kind\":\"review\",\"key\":\"session-4959b4e1-00b0-4ac4-bd29-2e8ca20a3485:combined\"}"
+      },
+      {
+        "seq": 4,
+        "kind": "meta.recorded",
+        "payload": "{\"key\":\"review.state:session-4959b4e1-00b0-4ac4-bd29-2e8ca20a3485\",\"value\":\"{\\\"turnsSinceMemory\\\":0,\\\"turnsSinceSkill\\\":0,\\\"lastTurn\\\":1,\\\"completionToolCalls\\\":1}\"}"
+      },
+      {
+        "seq": 5,
+        "kind": "meta.recorded",
+        "payload": "{\"key\":\"review.last\",\"value\":\"{\\\"runId\\\":\\\"run_e651759f2aba4fa3\\\",\\\"status\\\":\\\"completed\\\",\\\"success\\\":true,\\\"kind\\\":\\\"combined\\\",\\\"trigger\\\":\\\"cadence\\\",\\\"at\\\":1798517178169,\\\"reportId\\\":\\\"review-run_e651759f2aba4fa3\\\",\\\"resultRef\\\":\\\"artifact:review-run_e651759f2aba4fa3\\\"}\"}"
+      },
+      {
+        "seq": 6,
+        "kind": "artifact.recorded",
+        "payload": "{\"artifactId\":\"review-run_e651759f2aba4fa3\",\"artifactKind\":\"review.report\",\"contentHash\":\"63a4d7a8f903f388397bbf1c5d34245c09c5006835404e5f7812cdce1f546b4f\",\"createdAt\":1798517178176,\"meta\":null}"
+      },
+      {
+        "seq": 7,
+        "kind": "migration.record",
+        "payload": "{\"legacyEventType\":\"review.completed\",\"legacyPayload\":{\"runId\":\"run_e651759f2aba4fa3\",\"sessionId\":\"session-4959b4e1-00b0-4ac4-bd29-2e8ca20a3485\",\"kind\":\"combined\",\"trigger\":\"cadence\",\"status\":\"completed\",\"reportId\":\"review-run_e651759f2aba4fa3\",\"resultRef\":\"artifact:review-run_e651759f2aba4fa3\",\"summary\":\"Nothing to save (memory). Nothing to save (skills). The request was a one-off file read with strict output constraints and yielded no durable preference or reusable lesson.\",\"requests\":1,\"toolCalls\":0,\"actions\":[],\"analyzerSummary\":{\"threatFindings\":0,\"feedbackWarned\":0,\"qualityWarned\":0,\"citationFindings\":0,\"healthUnreadable\":0,\"healthScan\":\"complete\",\"findings\":0},\"memoryChanged\":false,\"skillsChanged\":[],\"unresolved\":[]}}"
+      },
+      {
+        "seq": 8,
+        "kind": "legacy.state.tx",
+        "payload": "{\"txId\":\"tx_b_my86ow8w_2\",\"kind\":\"review.state\",\"actor\":{\"type\":\"system\"},\"at\":1798517178176,\"rev\":2,\"runId\":\"run_e651759f2aba4fa3\",\"result\":{}}"
+      },
+      {
+        "seq": 9,
+        "kind": "run.finished",
+        "payload": "{\"runId\":\"run_e651759f2aba4fa3\",\"kind\":\"review\",\"status\":\"succeeded\",\"reportId\":\"review-run_e651759f2aba4fa3\"}"
+      }
+    ],
+    "objects": [
+      {
+        "blob": "63a4d7a8f903f388397bbf1c5d34245c09c5006835404e5f7812cdce1f546b4f",
+        "size": 2252,
+        "kind": "artifact"
+      }
+    ],
+    "report": {
+      "schemaVersion": 1,
+      "runId": "run_e651759f2aba4fa3",
+      "sessionId": "session-4959b4e1-00b0-4ac4-bd29-2e8ca20a3485",
+      "kind": "combined",
+      "trigger": "cadence",
+      "startedAt": 1798517176687,
+      "finishedAt": 1798517178169,
+      "status": "completed",
+      "reportId": "review-run_e651759f2aba4fa3",
+      "resultRef": "artifact:review-run_e651759f2aba4fa3",
+      "execution": {
+        "status": "completed",
+        "finalText": "{\"summary\":\"Nothing to save (memory). Nothing to save (skills). The request was a one-off file read with strict output constraints and yielded no durable preference or reusable lesson.\",\"memoryChanged\":false,\"skillsChanged\":[],\"unresolved\":[]}",
+        "actions": [],
+        "usage": {
+          "inputTokens": 1107,
+          "outputTokens": 183,
+          "cacheReadTokens": 13056,
+          "cacheWriteTokens": 0
+        },
+        "requests": 1,
+        "toolCalls": 0,
+        "done": true,
+        "hitRoundLimit": false,
+        "report": {
+          "summary": "Nothing to save (memory). Nothing to save (skills). The request was a one-off file read with strict output constraints and yielded no durable preference or reusable lesson.",
+          "memoryChanged": false,
+          "skillsChanged": [],
+          "unresolved": []
+        },
+        "trace": [
+          {
+            "round": 1,
+            "durationMs": 1482,
+            "inputTokens": 1107,
+            "outputTokens": 183,
+            "cacheReadTokens": 13056,
+            "cacheWriteTokens": 0,
+            "outcome": "ok"
+          }
+        ],
+        "cacheMiss": false,
+        "cacheReuseRatio": 0.9218
+      },
+      "analyzers": {
+        "generatedAt": 1798517178170,
+        "rev": 1,
+        "switches": {
+          "threat": true,
+          "feedback": true,
+          "quality": true,
+          "citations": true,
+          "health": true,
+          "learningGraph": true,
+          "replay": true,
+          "activity": true
+        },
+        "threat": {
+          "enabled": true,
+          "findings": [],
+          "scanned": 0,
+          "unreadable": []
+        },
+        "feedback": {
+          "enabled": true,
+          "rows": [],
+          "warned": []
+        },
+        "quality": {
+          "enabled": true,
+          "scores": [],
+          "warned": [],
+          "unreadable": [],
+          "usageObserved": false
+        },
+        "citations": {
+          "enabled": true,
+          "findings": [],
+          "incomplete": []
+        },
+        "health": {
+          "enabled": true,
+          "scan": {
+            "status": "complete",
+            "unreadable": [],
+            "supportUnknown": [],
+            "supportIncomplete": [],
+            "truncated": false,
+            "reasons": []
+          },
+          "verdicts": {},
+          "unreadable": [],
+          "warned": [],
+          "warnUnknown": [],
+          "library": [
+            {
+              "id": "dedup_group",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "id": "prefix_cluster",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "id": "usage_observed",
+              "verdict": "unknown",
+              "value": "not-observed"
+            }
+          ],
+          "signals": []
+        },
+        "learningGraph": {
+          "enabled": true,
+          "nodes": 0,
+          "edges": 0,
+          "unreadable": []
+        },
+        "replay": {
+          "enabled": true,
+          "activityEnabled": true
+        },
+        "activity": {
+          "enabled": true
+        }
+      },
+      "findings": [],
+      "warnings": []
+    }
+  }
+}

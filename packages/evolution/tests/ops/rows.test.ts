@@ -303,7 +303,7 @@ test('rows/review: aux result notices suppress completed by default and inject a
     applyReview(h.ctx)
     const injected: Array<{ content?: Array<{ text?: string }> }> = []
     const agent = { inject: (message: { content?: Array<{ text?: string }> }) => { injected.push(message) }, model: { current: () => ({ provider: 'mock', model: 'mock' }) } }
-    const llm = { async *stream() { yield { type: 'tool-call-delta', index: 0, id: 'done-1', name: 'review_done', argumentsDelta: JSON.stringify({ summary: 'nothing durable', memoryChanged: false, skillsChanged: [], unresolved: [] }) } } }
+    const llm = { async *stream() { yield { type: 'text-delta', index: 0, text: JSON.stringify({ summary: 'nothing durable', memoryChanged: false, skillsChanged: [], unresolved: [] }) }; yield { type: 'finish', reason: { kind: 'stop' } } } }
     h.provided.set('agents', { get: (id: string) => id === 'sess-auto' ? agent : undefined })
     h.provided.set('llm', llm)
     h.provided.set('tools', { getAll: () => [], execute: async () => ({ results: [] }) })

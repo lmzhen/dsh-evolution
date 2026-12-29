@@ -1,0 +1,294 @@
+{
+  "schemaVersion": 1,
+  "runId": "run_df4ab5fa6bac4e41",
+  "sessionId": "session-bbe3087c-e011-44e5-b155-061a29dc0c7c",
+  "kind": "combined",
+  "trigger": "cadence",
+  "startedAt": 1798517259303,
+  "finishedAt": 1798517263701,
+  "status": "completed",
+  "reportId": "review-run_df4ab5fa6bac4e41",
+  "resultRef": "artifact:review-run_df4ab5fa6bac4e41",
+  "execution": {
+    "status": "completed",
+    "finalText": "{\"summary\":\"已检查现有技能 dsh-plugin-budget-check，它已准确记录“DSH 插件改动前必须先运行 node packages/scripts/verify-budget.mjs 并确认预算余量”的流程；本轮无需重复写入。该约束属于可复用流程而非记忆条目，因此不新增记忆。\",\"memoryChanged\":false,\"skillsChanged\":[],\"unresolved\":[]}",
+    "actions": [
+      {
+        "type": "skill",
+        "action": "inspect",
+        "target": "dsh-plugin-budget-check",
+        "status": "ok"
+      }
+    ],
+    "usage": {
+      "inputTokens": 1544,
+      "outputTokens": 851,
+      "cacheReadTokens": 37888,
+      "cacheWriteTokens": 0
+    },
+    "requests": 2,
+    "toolCalls": 1,
+    "done": true,
+    "hitRoundLimit": false,
+    "report": {
+      "summary": "已检查现有技能 dsh-plugin-budget-check，它已准确记录“DSH 插件改动前必须先运行 node packages/scripts/verify-budget.mjs 并确认预算余量”的流程；本轮无需重复写入。该约束属于可复用流程而非记忆条目，因此不新增记忆。",
+      "memoryChanged": false,
+      "skillsChanged": [],
+      "unresolved": []
+    },
+    "trace": [
+      {
+        "round": 1,
+        "durationMs": 2410,
+        "inputTokens": 1090,
+        "outputTokens": 479,
+        "cacheReadTokens": 18176,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 2,
+        "durationMs": 1988,
+        "inputTokens": 454,
+        "outputTokens": 372,
+        "cacheReadTokens": 19712,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      }
+    ],
+    "cacheMiss": false,
+    "cacheReuseRatio": 0.9434
+  },
+  "analyzers": {
+    "generatedAt": 1798517263702,
+    "rev": 6,
+    "switches": {
+      "threat": true,
+      "feedback": true,
+      "quality": true,
+      "citations": true,
+      "health": true,
+      "learningGraph": true,
+      "replay": true,
+      "activity": true
+    },
+    "threat": {
+      "enabled": true,
+      "findings": [],
+      "scanned": 1,
+      "unreadable": []
+    },
+    "feedback": {
+      "enabled": true,
+      "rows": [],
+      "warned": []
+    },
+    "quality": {
+      "enabled": true,
+      "scores": [
+        {
+          "skillId": "dsh-plugin-budget-check",
+          "score": 0.46,
+          "warn": false,
+          "factors": {
+            "usageFrequency": 0,
+            "stability": 1,
+            "recency": 1,
+            "references": 0,
+            "mutationMaturity": 0.3,
+            "richness": 0
+          }
+        }
+      ],
+      "warned": [],
+      "unreadable": [],
+      "usageObserved": false
+    },
+    "citations": {
+      "enabled": true,
+      "findings": [],
+      "incomplete": []
+    },
+    "health": {
+      "enabled": true,
+      "scan": {
+        "status": "complete",
+        "unreadable": [],
+        "supportUnknown": [],
+        "supportIncomplete": [],
+        "truncated": false,
+        "reasons": []
+      },
+      "verdicts": {
+        "dsh-plugin-budget-check": "warn"
+      },
+      "unreadable": [],
+      "warned": [],
+      "warnUnknown": [],
+      "library": [
+        {
+          "id": "dedup_group",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "id": "prefix_cluster",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "id": "usage_observed",
+          "verdict": "pass",
+          "value": "unobserved"
+        },
+        {
+          "id": "stamp_density",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "body_size",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "dup_heading",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "overlong_line",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "pointer_missing",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "citation_resolution",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "demand",
+          "verdict": "unknown",
+          "value": "0"
+        },
+        {
+          "id": "narrow_name",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "description_chars",
+          "verdict": "over",
+          "value": "1"
+        },
+        {
+          "id": "quality_low",
+          "verdict": "unknown",
+          "value": "0"
+        }
+      ],
+      "signals": [
+        {
+          "skillId": "dsh-plugin-budget-check",
+          "id": "stamp_density",
+          "verdict": "pass",
+          "value": "below-min-body"
+        },
+        {
+          "skillId": "dsh-plugin-budget-check",
+          "id": "body_size",
+          "verdict": "pass",
+          "value": "446 tokens / 584 chars"
+        },
+        {
+          "skillId": "dsh-plugin-budget-check",
+          "id": "dup_heading",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "skillId": "dsh-plugin-budget-check",
+          "id": "overlong_line",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "skillId": "dsh-plugin-budget-check",
+          "id": "pointer_missing",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "skillId": "dsh-plugin-budget-check",
+          "id": "citation_resolution",
+          "verdict": "pass",
+          "value": "citations=0 foreign=2"
+        },
+        {
+          "skillId": "dsh-plugin-budget-check",
+          "id": "demand",
+          "verdict": "unknown",
+          "value": "not-enumerated"
+        },
+        {
+          "skillId": "dsh-plugin-budget-check",
+          "id": "narrow_name",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "skillId": "dsh-plugin-budget-check",
+          "id": "description_chars",
+          "verdict": "over",
+          "value": "90"
+        },
+        {
+          "skillId": "dsh-plugin-budget-check",
+          "id": "quality_low",
+          "verdict": "unknown",
+          "value": "not-assessed"
+        }
+      ]
+    },
+    "learningGraph": {
+      "enabled": true,
+      "nodes": 1,
+      "edges": 0,
+      "unreadable": []
+    },
+    "replay": {
+      "enabled": true,
+      "activityEnabled": true
+    },
+    "activity": {
+      "enabled": true
+    }
+  },
+  "findings": [
+    {
+      "area": "health",
+      "level": "warn",
+      "code": "health.warn",
+      "skillId": "dsh-plugin-budget-check"
+    },
+    {
+      "area": "health",
+      "level": "warn",
+      "code": "health.library.description_chars",
+      "detail": "1"
+    },
+    {
+      "area": "health",
+      "level": "warn",
+      "code": "health.signal.description_chars",
+      "skillId": "dsh-plugin-budget-check",
+      "detail": "90"
+    }
+  ],
+  "warnings": []
+}

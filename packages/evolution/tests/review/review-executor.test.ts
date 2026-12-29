@@ -1,13 +1,13 @@
 /**
  * In-process aux review executor (old review-executor protocol, 10 §6.5/§6.6): frozen parent
- * prefix, review_done-only completion, execution-time allowlist, budgets, timeout/abort, structured
+ * prefix, JSON text completion, execution-time allowlist, budgets, timeout/abort, structured
  * report, typed unavailable without ports. A fake model/tool port stands in for the platform
  * native stream / sanctioned PTC view; no child session or parent append exists in this protocol.
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  isReviewUnavailable, parseReviewReport, runReview, REVIEW_DONE_TOOL_NAME, REVIEW_WAIT_TOOL_NAME,
+  isReviewUnavailable, parseReviewReport, runReview,
   type ReviewBoundary, type ReviewModelPort, type ReviewModelTurn, type ReviewPorts, type ReviewToolPort,
 } from '../../src/domain/review/executor.ts'
 
@@ -54,7 +54,10 @@ function portsOf(script: Script): { ports: ReviewPorts; state: { rounds: number;
 }
 
 const call = (id: string, name: string, args: unknown = {}): ReviewModelTurn['toolCalls'][number] => ({ id, name, arguments: JSON.stringify(args) })
-const done = (id: string, over: Record<string, unknown> = {}): ReviewModelTurn => ({ toolCalls: [call(id, REVIEW_DONE_TOOL_NAME, { summary: 'nothing durable', memoryChanged: false, skillsChanged: [], unresolved: [], ...over })] })
+const reportTurn = (over: Record<string, unknown> = {}): ReviewModelTurn => ({
+  text: JSON.stringify({ summary: 'nothing durable', memoryChanged: false, skillsChanged: [], unresolved: [], ...over }),
+  toolCalls: [],
+})
 
 test('no ports: typed unavailable NEEDS_LIVE_SESSION and no review started', async () => {
   const result = await runReview({ boundary: BOUNDARY, ports: undefined, instruction: 'review' })
@@ -65,11 +68,11 @@ test('no ports: typed unavailable NEEDS_LIVE_SESSION and no review started', asy
   assert.match(result.detail, /live session model\/tool port/)
 })
 
-test('completed: tool calls execute through the port, then review_done alone completes with the structured report', async () => {
+test('completed: allowed tool calls execute through the port, then a JSON final text completes with the structured report', async () => {
   const { ports, state } = portsOf({
     turns: [
       { text: 'reading', toolCalls: [call('c1', 'skill_manage', { action: 'create', name: 'new-skill' })] },
-      done('c2', { summary: 'created new-skill', memoryChanged: false, skillsChanged: ['new-skill'] }),
+      reportTurn({ summary: 'created new-skill', memoryChanged: false, skillsChanged: ['new-skill'] }),
     ],
     tool: (calls) => calls.map((c) => ({ callId: c.id, isError: false, text: 'created' })),
   })
@@ -79,7 +82,7 @@ test('completed: tool calls execute through the port, then review_done alone com
   assert.equal(result.status, 'completed')
   assert.equal(result.done, true)
   assert.equal(result.requests, 2)
-  assert.equal(result.toolCalls, 2, 'the accepted review_done counts as one tool call')
+  assert.equal(result.toolCalls, 1, 'only the executed parent tool counts as a tool call')
   assert.equal(result.report?.summary, 'created new-skill')
   assert.deepEqual(result.report?.skillsChanged, ['new-skill'])
   assert.equal(result.actions.length, 1)
@@ -87,9 +90,9 @@ test('completed: tool calls execute through the port, then review_done alone com
   assert.equal(state.rounds, 2)
   assert.equal(state.toolBatches, 1)
   assert.equal(state.seenBoundaries[0], BOUNDARY, 'the same frozen boundary object is used every round')
-  assert.deepEqual(state.seenTools[0], [REVIEW_WAIT_TOOL_NAME, REVIEW_DONE_TOOL_NAME], 'only the allowlisted catalog + review tools are offered')
+  assert.deepEqual(state.seenTools[0], [], 'no review-only tools are appended to the parent catalog')
   assert.ok(state.instructions[0]?.includes('review the session'))
-  assert.ok(state.instructions[0]?.includes('review_done as the only tool call'), 'the aux completion instruction is appended')
+  assert.ok(state.instructions[0]?.includes('reply with ONLY one JSON object'), 'the aux JSON completion instruction is appended')
   assert.equal(result.trace.length, 2)
   assert.equal(result.trace[1]?.outcome, 'ok')
 })
@@ -98,7 +101,7 @@ test('allowlist is enforced at execution time: an unlisted tool never reaches th
   const { ports, state } = portsOf({
     turns: [
       { toolCalls: [call('c1', 'bash', { command: 'rm -rf /' }), call('c2', 'memory', { action: 'add', facts: 'fact' })] },
-      done('c3'),
+      reportTurn(),
     ],
   })
   const result = await runReview({ boundary: BOUNDARY, ports, instruction: 'review' })
@@ -110,7 +113,7 @@ test('allowlist is enforced at execution time: an unlisted tool never reaches th
   assert.equal(bash?.errorKind, 'not-allowed')
   const mem = result.actions.find((action) => action.type === 'memory')
   assert.equal(mem?.status, 'ok')
-  assert.equal(result.toolCalls, 2, 'the refused call does not consume the executed-tool budget')
+  assert.equal(result.toolCalls, 1, 'the refused call does not consume the executed-tool budget')
 })
 
 test('aux executor offers the full parent tool catalog and replays the opaque assistant message into later rounds', async () => {
@@ -125,7 +128,7 @@ test('aux executor offers the full parent tool catalog and replays the opaque as
           return { toolCalls: [call('c1', 'memory', { action: 'add', facts: 'x' })], assistant }
         }
         replayed = input.conversation.turns[0]?.assistant
-        return done('d1')
+        return reportTurn()
       },
     },
     tools: { async execute(input) { return { results: input.calls.map((c) => ({ callId: c.id, isError: false, text: 'ok' })) } } },
@@ -138,53 +141,68 @@ test('aux executor offers the full parent tool catalog and replays the opaque as
   const result = await runReview({ boundary: { ...BOUNDARY, toolAllow: ['memory'] }, ports, instruction: 'review' })
   if (isReviewUnavailable(result)) return assert.fail('unexpected unavailable')
   assert.equal(result.status, 'completed')
-  assert.deepEqual(offered, ['memory', 'skill_manage', 'skill_search', REVIEW_WAIT_TOOL_NAME, REVIEW_DONE_TOOL_NAME])
+  assert.deepEqual(offered, ['memory', 'skill_manage', 'skill_search'])
   assert.equal(replayed, assistant)
 })
 
-test('review_done must be the only call in its batch; a mixed batch is rejected and the review stays partial without a second done', async () => {
+test('a tool-call batch is executed before completion; review-only or unknown tool names are rejected by the allowlist and a later JSON text completes', async () => {
   const { ports } = portsOf({
     turns: [
-      { toolCalls: [call('c1', 'review_done', { summary: 'early', memoryChanged: false, skillsChanged: [], unresolved: [] }), call('c2', 'memory', { action: 'add', facts: 'x' })] },
-      { toolCalls: [] },
+      { text: 'editing', toolCalls: [call('c1', 'not_a_tool', { summary: 'early' }), call('c2', 'memory', { action: 'add', facts: 'x' })] },
+      reportTurn({ summary: 'final' }),
     ],
   })
   const result = await runReview({ boundary: BOUNDARY, ports, instruction: 'review' })
   if (isReviewUnavailable(result)) return assert.fail('unexpected unavailable')
-  assert.equal(result.status, 'partial')
-  assert.equal(result.done, false)
-  assert.equal(result.report, undefined)
-  assert.equal(result.partialReason, 'no-review-done')
-  const rejected = result.actions.find((action) => action.action === 'review_done')
+  assert.equal(result.status, 'completed')
+  assert.equal(result.done, true)
+  assert.equal(result.report?.summary, 'final')
+  const rejected = result.actions.find((action) => action.action === 'not_a_tool')
   assert.equal(rejected?.status, 'error')
   assert.equal(rejected?.errorKind, 'not-allowed')
 })
 
-test('invalid review_done arguments get an error result and the model may retry; invalid alone is not completed', async () => {
+test('invalid final report text gets one correction follow-up; invalid twice ends partial invalid-report', async () => {
   const bad = await runReview({
     boundary: BOUNDARY,
-    ports: portsOf({ turns: [{ toolCalls: [call('c1', 'review_done', { summary: 42 })] }, { toolCalls: [] }] }).ports,
+    ports: portsOf({ turns: [{ text: 'not json', toolCalls: [] }, { text: 'still not json', toolCalls: [] }] }).ports,
     instruction: 'review',
   })
   if (isReviewUnavailable(bad)) return assert.fail('unexpected unavailable')
   assert.equal(bad.status, 'partial')
   assert.equal(bad.done, false)
   assert.equal(bad.report, undefined)
+  assert.equal(bad.partialReason, 'invalid-report')
+  assert.equal(bad.requests, 2)
+  let correctionSeen = ''
   const retried = await runReview({
     boundary: BOUNDARY,
-    ports: portsOf({ turns: [{ toolCalls: [call('c1', 'review_done', { summary: 42 })] }, done('c2', { summary: 'fixed' })] }).ports,
+    ports: {
+      model: {
+        async next(input) {
+          const last = input.conversation.turns.at(-1)
+          if (last?.correction !== undefined) correctionSeen = last.correction
+          if (input.round === 1) return { text: 'not json', toolCalls: [] }
+          return reportTurn({ summary: 'fixed' })
+        },
+      },
+      tools: { async execute() { return { results: [] } } },
+      toolsCatalog: [],
+    },
     instruction: 'review',
   })
   if (isReviewUnavailable(retried)) return assert.fail('unexpected unavailable')
   assert.equal(retried.status, 'completed')
   assert.equal(retried.report?.summary, 'fixed')
+  assert.match(correctionSeen, /previous reply did not contain the required final JSON report/)
+  assert.equal(retried.requests, 2)
 })
 
 test('structured tool errors map to errorKind from the result code only (no output-text sniffing, RT-21)', async () => {
   const { ports } = portsOf({
     turns: [
       { toolCalls: [call('c1', 'skill_manage', { action: 'patch', name: 'a' }), call('c2', 'skill_manage', { action: 'patch', name: 'b' }), call('c3', 'memory', { action: 'remove', target: 'memory' })] },
-      done('c4'),
+      reportTurn(),
     ],
     tool: (calls) => calls.map((c) => (c.id === 'c1'
       ? { callId: c.id, isError: true, text: 'STALE whatever', code: 'STALE' }
@@ -200,7 +218,7 @@ test('structured tool errors map to errorKind from the result code only (no outp
   assert.equal(result.actions[2]?.status, 'ok')
 })
 
-test('maxRounds: a model that never calls review_done ends partial with max-rounds (never completed)', async () => {
+test('maxRounds: a model that never returns a final report text ends partial with max-rounds (never completed)', async () => {
   let n = 0
   const { ports } = portsOf({
     turns: [],
@@ -258,7 +276,7 @@ test('abort: a signal aborted during the model call ends aborted; the default ro
   if (isReviewUnavailable(result)) return assert.fail('unexpected unavailable')
   assert.equal(result.status, 'aborted')
   assert.equal(result.done, false)
-  assert.equal(result.partialReason, undefined, 'an aborted run is not labelled no-review-done')
+  assert.equal(result.partialReason, undefined, 'an aborted run is not labelled invalid-report')
 })
 
 test('model failure: a thrown model error ends failed with the error recorded; tool exceptions become error results', async () => {
@@ -272,27 +290,13 @@ test('model failure: a thrown model error ends failed with the error recorded; t
   assert.equal(failed.error, '503 upstream')
   const toolFailed = await runReview({
     boundary: BOUNDARY,
-    ports: portsOf({ turns: [{ toolCalls: [call('c1', 'memory', { action: 'add', facts: 'x' })] }, done('c2')], tool: () => { throw new Error('tool down') } }).ports,
+    ports: portsOf({ turns: [{ toolCalls: [call('c1', 'memory', { action: 'add', facts: 'x' })] }, reportTurn()], tool: () => { throw new Error('tool down') } }).ports,
     instruction: 'review',
   })
   if (isReviewUnavailable(toolFailed)) return assert.fail('unexpected unavailable')
   assert.equal(toolFailed.status, 'completed', 'a tool exception is a tool error, not a review failure')
   assert.equal(toolFailed.actions[0]?.status, 'error')
   assert.match(toolFailed.actions[0]?.errorKind ?? '', /^$/)
-})
-
-test('review_wait: waits through the injected wait port and does not consume the tool-call budget', async () => {
-  const waits: number[] = []
-  const { ports } = portsOf({
-    turns: [{ toolCalls: [call('w1', REVIEW_WAIT_TOOL_NAME, { resource: 'skill:a', timeoutMs: 50 })] }, done('d1')],
-  })
-  ports.wait = async (ms) => { waits.push(ms) }
-  const result = await runReview({ boundary: BOUNDARY, ports, instruction: 'review' })
-  if (isReviewUnavailable(result)) return assert.fail('unexpected unavailable')
-  assert.equal(result.status, 'completed')
-  assert.equal(result.waitCount, 1)
-  assert.deepEqual(waits, [50])
-  assert.equal(result.toolCalls, 1, 'wait and the accepted review_done are not executed tools; review_done counts 1')
 })
 
 test('parseReviewReport accepts only the structured report shape and usage totals aggregate rounds', async () => {
@@ -303,7 +307,7 @@ test('parseReviewReport accepts only the structured report shape and usage total
   const { ports } = portsOf({
     turns: [
       { text: 'first', toolCalls: [call('c1', 'memory', { action: 'add', facts: 'x' })], usage: { inputTokens: 1000, outputTokens: 10, cacheReadTokens: 0 } },
-      { ...done('c2'), usage: { inputTokens: 400, outputTokens: 50, cacheReadTokens: 700 } },
+      { ...reportTurn(), usage: { inputTokens: 400, outputTokens: 50, cacheReadTokens: 700 } },
     ],
   })
   const result = await runReview({ boundary: BOUNDARY, ports, instruction: 'review' })
@@ -343,4 +347,29 @@ test('WP7 deadline aborts a hanging tool call and ends timeout rather than parti
   assert.equal(result.status, 'timeout')
   assert.equal(result.done, false)
   assert.equal(toolSignal?.aborted, true)
+})
+
+test('cacheMiss compares the first round cache read with the parent baseline, with cold fallback without a baseline', async () => {
+  const turn = (usage: ReviewModelTurn['usage']): ReviewModelTurn => ({ ...reportTurn(), usage })
+  const miss = await runReview({
+    boundary: { ...BOUNDARY, parentCacheReadTokens: 1000 },
+    ports: portsOf({ turns: [turn({ inputTokens: 100, cacheReadTokens: 500 })] }).ports,
+    instruction: 'review',
+  })
+  if (isReviewUnavailable(miss)) return assert.fail('unexpected unavailable')
+  assert.equal(miss.cacheMiss, true)
+  const hit = await runReview({
+    boundary: { ...BOUNDARY, parentCacheReadTokens: 1000 },
+    ports: portsOf({ turns: [turn({ inputTokens: 10, cacheReadTokens: 1000 })] }).ports,
+    instruction: 'review',
+  })
+  if (isReviewUnavailable(hit)) return assert.fail('unexpected unavailable')
+  assert.equal(hit.cacheMiss, false)
+  const cold = await runReview({
+    boundary: BOUNDARY,
+    ports: portsOf({ turns: [turn({ inputTokens: 100, cacheReadTokens: 0 })] }).ports,
+    instruction: 'review',
+  })
+  if (isReviewUnavailable(cold)) return assert.fail('unexpected unavailable')
+  assert.equal(cold.cacheMiss, true)
 })

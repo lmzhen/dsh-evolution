@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 export interface AuxToolSpec { readonly name: string; readonly description: string; readonly parameters: Record<string, unknown> }
 /** One historic tool-addition update carried by the parent tool history. */
 export interface AuxToolHistoryUpdate { readonly messageId: string; readonly additions: readonly AuxToolSpec[] }
-/** Parent tool history plus the review-tool addition update. */
+/** Parent tool history replayed verbatim with the frozen prefix. */
 export interface AuxToolHistory { readonly tools: readonly AuxToolSpec[]; readonly updates: readonly AuxToolHistoryUpdate[] }
 /** Parent request header/prefix frozen synchronously at the completed-turn boundary. */
 export interface AuxFrozenPrefix {
@@ -19,7 +19,7 @@ export interface AuxCall { readonly id: string; readonly name: string; readonly 
 /** One tool result paired with a call id. */
 export interface AuxToolResult { readonly callId: string; readonly isError: boolean; readonly text: string }
 /** One executed review round replayed after the instruction. */
-export interface AuxTurn { readonly assistant?: unknown; readonly calls: readonly AuxCall[]; readonly results: readonly AuxToolResult[] }
+export interface AuxTurn { readonly assistant?: unknown; readonly calls: readonly AuxCall[]; readonly results: readonly AuxToolResult[]; readonly correction?: string }
 /** Four-key token usage as exposed by platform usage chunks. */
 export interface AuxUsage { inputTokens?: number; outputTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number }
 /** One assembled assistant content block (text, reasoning or tool-call). */
@@ -65,15 +65,6 @@ export function auxRouteOf(prefix: AuxFrozenPrefix): { readonly provider: string
   return typeof provider === 'string' && provider !== '' && typeof model === 'string' && model !== '' ? { provider, model } : undefined
 }
 
-function developerAddition(additions: readonly AuxToolSpec[]): { id: string; role: 'developer'; source: { kind: string }; content: ReadonlyArray<{ type: 'tool-addition'; toolName: string }> } {
-  return {
-    id: randomUUID(),
-    role: 'developer',
-    source: { kind: 'evolution-review' },
-    content: additions.map((tool) => ({ type: 'tool-addition' as const, toolName: tool.name })),
-  }
-}
-
 function instructionMessage(instruction: string): { id: string; role: 'user'; source: { kind: string }; content: ReadonlyArray<{ type: 'text'; text: string }> } {
   return { id: randomUUID(), role: 'user', source: { kind: 'evolution-review' }, content: [{ type: 'text', text: instruction }] }
 }
@@ -89,29 +80,28 @@ function toolResultMessage(callId: string, result: AuxToolResult): Record<string
   }
 }
 
-/** Build one platform model request over the frozen parent prefix, the review-tool addition and executed rounds. */
+/** Build one platform model request over the frozen parent prefix and executed review rounds (no tool/history mutation). */
 export function buildAuxRequest(input: {
   readonly prefix: AuxFrozenPrefix
   readonly instruction: string
-  readonly additions: readonly AuxToolSpec[]
   readonly turns: readonly AuxTurn[]
   readonly sessionId?: string
   readonly signal?: AbortSignal
 }): Record<string, unknown> {
-  const addition = input.additions.length === 0 ? undefined : developerAddition(input.additions)
-  const messages: unknown[] = [...input.prefix.messages, ...(addition === undefined ? [] : [addition]), instructionMessage(input.instruction)]
+  const messages: unknown[] = [...input.prefix.messages, instructionMessage(input.instruction)]
   for (const turn of input.turns) {
     if (turn.assistant !== undefined) messages.push(turn.assistant)
     for (const call of turn.calls) {
       const result = turn.results.find((item) => item.callId === call.id) ?? { callId: call.id, isError: true, text: 'tool returned no result' }
       messages.push(toolResultMessage(call.id, result))
     }
+    if (turn.correction !== undefined) messages.push(instructionMessage(turn.correction))
   }
-  const tools = [...(input.prefix.header.tools ?? []), ...input.additions]
+  const tools = [...(input.prefix.header.tools ?? [])]
   const history = input.prefix.toolHistory
   const toolHistory: AuxToolHistory = {
     tools: [...history.tools],
-    updates: addition === undefined ? [...history.updates] : [...history.updates, { messageId: addition.id, additions: [...input.additions] }],
+    updates: history.updates.map((update) => ({ messageId: update.messageId, additions: [...update.additions] })),
   }
   return {
     ...input.prefix.header.config,

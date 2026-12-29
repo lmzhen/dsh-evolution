@@ -129,9 +129,10 @@ test('turn pipeline: raw mapping/evidence/routeUnknown/signals/turn fallback/not
   assert.equal(p.feed('s', { kind: 'tool-call', data: { name: 'skill_manage', callId: 'c1', input: 'x' } }), undefined)
   assert.equal(p.feed('s', { kind: 'tool-call', data: { name: 'skill', arguments: {} } }), undefined)
   assert.equal(p.feed('s', { kind: 'tool-result', data: { callId: 'c1', content: 'ok' } }), undefined)
-  assert.equal(p.feed('s', { kind: 'assistant-message', data: { message: { role: 'assistant', content: 'hi', source: { kind: 'model', provider: 'p', model: 'a' } } } }), undefined)
+  assert.equal(p.feed('s', { kind: 'assistant-message', data: { message: { role: 'assistant', content: 'hi', source: { kind: 'model', provider: 'p', model: 'a' } }, usage: { inputTokens: 67, outputTokens: 12, cacheReadTokens: 42500 } } }), undefined)
   assert.equal(p.feed('s', { kind: 'assistant-message', data: { message: { role: 'assistant', content: 'x', source: { kind: 'model', provider: '', model: 'a' } } } }), undefined)
   const peeked = p.peek('s'); assert.equal(peeked?.routes.length, 1); assert.equal(peeked?.routeUnknown, true); assert.equal(peeked?.turn, 0)
+  assert.equal(peeked?.parentCacheReadTokens, 42500, 'assistant-message usage becomes the aux cache baseline')
   assert.equal(peeked?.messages.length, 7); assert.deepEqual(peeked?.messages[2], { role: 'tool-call', name: 'skill_manage', id: 'c1', arguments: 'x' }); assert.deepEqual(peeked?.messages[4], { role: 'tool-result', data: { callId: 'c1', content: 'ok' } })
   const end = p.feed('s', { kind: 'turn-end', data: { turn: 4, reason: { kind: 'completed' } } })
   assert.equal(end?.turn, 4); assert.equal(end?.reasonKind, 'completed'); assert.equal(end?.signals.toolCalls, 3); assert.equal(end?.signals.memorySignal, true); assert.equal(end?.signals.skillSignal, true)
@@ -196,10 +197,10 @@ test('deliverCompletedTurn: non-completed original turnEnd before whitelist read
   calls.length = 0
   // off legacy -> turnEnd + aux push with no pinned model.
   const prefix = { marker: 'frozen-prefix' }
-  snapshot = snap(undefined, []); await deliverCompletedTurn(deps, { ...input, prefix }); assert.deepEqual(calls, ['turnEnd', 'push']); assert.equal((plans[0] as unknown[]).length, 6); assert.equal((plans[0] as unknown[])[4], undefined); assert.equal((plans[0] as unknown[])[5], prefix)
+  snapshot = snap(undefined, []); await deliverCompletedTurn(deps, { ...input, prefix }); assert.deepEqual(calls, ['turnEnd', 'push']); assert.equal((plans[0] as unknown[]).length, 7); assert.equal((plans[0] as unknown[])[4], undefined); assert.equal((plans[0] as unknown[])[5], prefix); assert.equal((plans[0] as unknown[])[6], undefined)
   calls.length = 0; plans.length = 0
   // on allow -> aux push carries pinned last route.
-  snapshot = snap(true, [A, B]); await deliverCompletedTurn(deps, { ...input, routes: [A, B], last: B }); assert.deepEqual(calls, ['turnEnd', 'push']); assert.deepEqual((plans[0] as unknown[])[4], B); assert.equal((plans[0] as unknown[])[5], undefined)
+  snapshot = snap(true, [A, B]); await deliverCompletedTurn(deps, { ...input, routes: [A, B], last: B, parentCacheReadTokens: 1234 }); assert.deepEqual(calls, ['turnEnd', 'push']); assert.deepEqual((plans[0] as unknown[])[4], B); assert.equal((plans[0] as unknown[])[5], undefined); assert.equal((plans[0] as unknown[])[6], 1234)
   // A review-result-notice turn never plans another review or advances the accounting.
   calls.length = 0; await deliverCompletedTurn(deps, { ...input, noticeTurn: true }); assert.deepEqual(calls, [])
   // on but non-allowed -> skip diag only, no turnEnd.
