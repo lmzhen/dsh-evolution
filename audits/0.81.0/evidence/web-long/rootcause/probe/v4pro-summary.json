@@ -1,0 +1,202 @@
+{
+  "summary": {
+    "tag": "v4pro",
+    "sid": "session-6e77dfdf-6ee6-48f5-9033-843a8c02ec60",
+    "old": {
+      "variant": "old_tools_appended",
+      "ok": true,
+      "finish": "stop",
+      "parentUsage": {
+        "inputTokens": 152,
+        "outputTokens": 9,
+        "cacheReadTokens": 26624,
+        "cacheWriteTokens": 0,
+        "totalTokens": 26785
+      },
+      "usage": {
+        "inputTokens": 8338,
+        "outputTokens": 8,
+        "cacheReadTokens": 18688,
+        "cacheWriteTokens": 0,
+        "totalTokens": 27034
+      },
+      "parentTools": 33,
+      "auxTools": 35,
+      "messageCount": 8,
+      "ms": 1866,
+      "error": null
+    },
+    "candidate": {
+      "variant": "candidate_prefix_invariant",
+      "ok": true,
+      "finish": "stop",
+      "parentUsage": {
+        "inputTokens": 67,
+        "outputTokens": 9,
+        "cacheReadTokens": 42496,
+        "cacheWriteTokens": 0,
+        "totalTokens": 42572
+      },
+      "usage": {
+        "inputTokens": 105,
+        "outputTokens": 8,
+        "cacheReadTokens": 42496,
+        "cacheWriteTokens": 0,
+        "totalTokens": 42609
+      },
+      "parentTools": 33,
+      "auxTools": 33,
+      "messageCount": 12,
+      "ms": 1152,
+      "error": null
+    }
+  },
+  "oldRec": {
+    "t": "2026-12-29T02:14:29.977Z",
+    "runIndex": 1,
+    "sessionId": "session-6e77dfdf-6ee6-48f5-9033-843a8c02ec60",
+    "variant": "old_tools_appended",
+    "parentTurnReason": "completed",
+    "parentUsage": {
+      "inputTokens": 152,
+      "outputTokens": 9,
+      "cacheReadTokens": 26624,
+      "cacheWriteTokens": 0,
+      "totalTokens": 26785
+    },
+    "headerConfig": {
+      "provider": "deepseek-official",
+      "model": "deepseek-v4-pro",
+      "reasoningEffort": "high",
+      "maxTokens": 256000
+    },
+    "parentToolsCount": 33,
+    "parentToolNames": [
+      "apply_patch",
+      "ask_user_question",
+      "cordis_inspect",
+      "create_goal",
+      "cua_run_code",
+      "edit",
+      "get_goal",
+      "glob",
+      "grep",
+      "job_kill",
+      "job_list",
+      "job_output",
+      "list_agents",
+      "list_subagent_models",
+      "plugin_manager",
+      "present",
+      "pwsh",
+      "read",
+      "read_image",
+      "schedule_create",
+      "schedule_edit",
+      "schedule_list",
+      "schedule_view",
+      "send_message",
+      "skill",
+      "subagent",
+      "subagent_fork",
+      "todo_write",
+      "update_goal",
+      "wait_agent",
+      "web_fetch",
+      "web_search",
+      "write"
+    ],
+    "toolHistory": {
+      "tools": 33,
+      "updates": 0
+    },
+    "messageCount": 8,
+    "ok": true,
+    "finishKind": "stop",
+    "usage": {
+      "inputTokens": 8338,
+      "outputTokens": 8,
+      "cacheReadTokens": 18688,
+      "cacheWriteTokens": 0,
+      "totalTokens": 27034
+    },
+    "text": "ROOTCAUSE_PROBE_OK",
+    "ms": 1866,
+    "firstChunkMs": 249,
+    "auxToolsCount": 35
+  },
+  "newRec": {
+    "t": "2026-12-29T02:14:35.972Z",
+    "runIndex": 2,
+    "sessionId": "session-6e77dfdf-6ee6-48f5-9033-843a8c02ec60",
+    "variant": "candidate_prefix_invariant",
+    "parentTurnReason": "completed",
+    "parentUsage": {
+      "inputTokens": 67,
+      "outputTokens": 9,
+      "cacheReadTokens": 42496,
+      "cacheWriteTokens": 0,
+      "totalTokens": 42572
+    },
+    "headerConfig": {
+      "provider": "deepseek-official",
+      "model": "deepseek-v4-pro",
+      "reasoningEffort": "high",
+      "maxTokens": 256000
+    },
+    "parentToolsCount": 33,
+    "parentToolNames": [
+      "apply_patch",
+      "ask_user_question",
+      "cordis_inspect",
+      "create_goal",
+      "cua_run_code",
+      "edit",
+      "get_goal",
+      "glob",
+      "grep",
+      "job_kill",
+      "job_list",
+      "job_output",
+      "list_agents",
+      "list_subagent_models",
+      "plugin_manager",
+      "present",
+      "pwsh",
+      "read",
+      "read_image",
+      "schedule_create",
+      "schedule_edit",
+      "schedule_list",
+      "schedule_view",
+      "send_message",
+      "skill",
+      "subagent",
+      "subagent_fork",
+      "todo_write",
+      "update_goal",
+      "wait_agent",
+      "web_fetch",
+      "web_search",
+      "write"
+    ],
+    "toolHistory": {
+      "tools": 33,
+      "updates": 0
+    },
+    "messageCount": 12,
+    "ok": true,
+    "finishKind": "stop",
+    "usage": {
+      "inputTokens": 105,
+      "outputTokens": 8,
+      "cacheReadTokens": 42496,
+      "cacheWriteTokens": 0,
+      "totalTokens": 42609
+    },
+    "text": "ROOTCAUSE_PROBE_OK",
+    "ms": 1152,
+    "firstChunkMs": 222,
+    "auxToolsCount": 33
+  }
+}

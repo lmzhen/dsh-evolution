@@ -1,0 +1,32 @@
+[
+  {
+    "id": "session-eaf0a70f-78be-4e78-a0ee-a0e2fd296bdb",
+    "workspaceDir": "--D-dsh--",
+    "referencedAttachmentObjects": 23,
+    "copied": 23,
+    "existing": 0,
+    "missing": 0,
+    "hashMismatch": 0,
+    "destinationSessionBytes": 3196631
+  },
+  {
+    "id": "session-54f3d14a-8977-49f6-8806-dab7fb8c7811",
+    "workspaceDir": "--D-claw--",
+    "referencedAttachmentObjects": 90,
+    "copied": 90,
+    "existing": 0,
+    "missing": 0,
+    "hashMismatch": 0,
+    "destinationSessionBytes": 4039711
+  },
+  {
+    "id": "session-3f47121a-f330-43ff-8b1b-22d74eafef0b",
+    "workspaceDir": "--D-~6295~8D44--",
+    "referencedAttachmentObjects": 2,
+    "copied": 2,
+    "existing": 0,
+    "missing": 0,
+    "hashMismatch": 0,
+    "destinationSessionBytes": 4820498
+  }
+]

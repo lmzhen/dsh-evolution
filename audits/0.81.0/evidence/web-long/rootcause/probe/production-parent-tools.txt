@@ -1,0 +1,4 @@
+# Production web session 3f47 last request header tools (seq 1883)
+model: deepseek-v4-pro
+toolsCount: 37
+hasAllowlist: memory, skill_manage, skill_search

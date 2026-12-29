@@ -4,7 +4,7 @@
 - **结论**：
   1. **长会话 aux 首轮未复用父前缀缓存**：不是缓存服务异常，而是 `deepseek-account/deepseek-v4-pro` 在模型目录中声明 `tool_update: leading-only`（同时 `system_prompt_update: leading-only`），被目录解析剥成 `toolUpdate=undefined`；平台 `projectToolUpdates` 走无工具更新能力分支，剥离 developer tool-addition 消息并把顶层 `tools` 原样发送；`buildAuxRequest` 又把 `review_wait`/`review_done` 直接加到顶层 `tools`，使 aux 请求在消息前缀之前就变成 39 个立即工具（父为 37 个），provider 的提示缓存前缀在 tools 段分叉，整段父消息缓存失效。最小真机 A/B：同消息仅 tools 37→39，`cacheReadTokens` 从 47,488 掉到 2,560。
   2. **`eaf0`/`54f3` 父请求 `TRANSPORT`**：不是上下文太长、也不是超时。复制时只复制了 `session.v4.jsonl.zstd`，没有复制桌面 `attachments/v1/objects`；这两个会话在模型可见历史里分别含 24 / 43 个图片块（去重后 23 / 36 个图片对象），在 Web home 中缺失率为 23/23、36/36，而桌面全部存在。`prepareImages` 在 `fetch` 之前读取缺失附件，抛出 `AttachmentError(ATTACHMENT_NOT_FOUND)`（非 `LlmError`）；`llm-deepseek` 适配器把任何非 `LlmError` 统一包装为 `TRANSPORT`，`llm-retry` 默认对 `TRANSPORT` 重试 5 次，确定性缺文件被重复重试。`3f47` 无图片，故成功。单次模型尝试约 6–15ms 即失败，整个回合约 16.7–17.6s（主要是退避）；此前报告的 ~307s 是测试脚本轮询等待，不是超时。
-- **修复状态**：本报告只做代码层归因与证据固化，未修改插件/平台代码，未发包；tag `v0.81.0` 未移动。
+- **修复状态**：本报告只做代码层归因与证据固化，未修改插件/平台代码，未发包；tag `v0.81.0` 未移动。**根治设计与最小探针**见 [ROOT-FIX-DESIGN-PROBE.md](ROOT-FIX-DESIGN-PROBE.md)：候选“父前缀不变 + 尾部指令”已在真实 `deepseek-v4-pro` 与 `deepseek-flash` 上通过前缀缓存测试（v4-pro 父 `cacheRead=42,496` → 候选 aux `42,496/input=105`；flash 父 `42,240` → 候选 `42,368/input=171`）；附件拷贝方案已通过 23/90/2 个引用对象的 SHA256 完整性校验。生产修复尚未实施。
 
 ## 1. 缺口 A：长会话 aux 首轮缓存未复用
 
