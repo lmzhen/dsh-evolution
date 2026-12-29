@@ -1,0 +1,26 @@
+{
+  "seq": 32,
+  "compactionId": "897acd95-bf41-4a57-baab-e27699a42262",
+  "shadowedRange": {
+    "start": 8,
+    "end": 25
+  },
+  "shadowedSeqs": 7,
+  "shadowedTokenCount": 1284,
+  "provider": "deepseek-account",
+  "model": "deepseek-flash",
+  "maxTokens": 65536,
+  "usage": {
+    "inputTokens": 170,
+    "outputTokens": 455,
+    "cacheReadTokens": 13184,
+    "cacheWriteTokens": 0,
+    "totalTokens": 13809
+  },
+  "summary": [
+    {
+      "type": "text",
+      "text": "## Task\n- User asked in Chinese: use only the `read` tool to read `D:\\dsh-web\\hello-081.txt`, then reply with only the file contents and call no other tools.\n\n## Completed\n- Called `read` on `D:\\dsh-web\\hello-081.txt`.\n- File contains one line: `WEB_HELLO_081`\n- Final response was exactly: `WEB_HELLO_081`\n- No other tools were called.\n\n## Constraints\n- If revisiting the task, use only `read`; do not call shell or other tools.\n- Reply should contain only the file contents, with no explanation, markdown fences, or added text.\n\n## Next Steps\n- None; the task is complete. Await the next user request."
+    }
+  ]
+}

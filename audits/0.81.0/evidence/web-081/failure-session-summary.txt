@@ -1,0 +1,19 @@
+TOTAL_LINES 38 rawBytes 78165 maxSeq 36
+TYPES [["session",1],["permission/preset",1],["sandbox/mode",1],["approval/policy",1],["agent/inbox/spliced",4],["turn/start",2],["step/start",3],["system/message",1],["user/message",5],["request/header",1],["request/context",1],["session/title",2],["session/title-llm-request",1],["session-log-deepseek/delivery-accepted",4],["assistant/message",3],["tool/call",1],["tool/result",1],["step/end",3],["turn/end",2]]
+EVENT {"seq":3,"type":"agent/inbox/spliced","text":"","keys":["target","start","inserted"]}
+EVENT {"seq":4,"type":"turn/start","text":"","keys":["turn"]}
+EVENT {"seq":5,"type":"agent/inbox/spliced","text":"","keys":["target","start","removedCount","inserted"]}
+EVENT {"seq":7,"type":"system/message","role":"system","sourceKind":"system-prompt","text":"You are an AI agent powered by DeepSeek Harness.You are a coding agent powered by the deepseek-flash model.Send the user a 1–2 sentence update before starting and at natural checkp","keys":["turn","step","message"]}
+EVENT {"seq":8,"type":"user/message","role":"user","sourceKind":"user","text":"请用 read 工具读取 D:\\dsh-web\\hello-081.txt，然后只回复文件内容。不要调用其他工具。","keys":["content","source","role","id"]}
+EVENT {"seq":9,"type":"user/message","role":"user","sourceKind":"runtime-context","form":"snapshot","text":"<system-reminder>\nThe following information describes your current session:\n\nCurrent working directory: \"D:\\\\dsh-web\".\n\nCurrent DSH file policy: workspace-write. Any available oper","keys":["content","source","role","id"]}
+EVENT {"seq":10,"type":"user/message","role":"user","sourceKind":"skill-catalog","form":"catalog","text":"<system-reminder>\nA skill is a reusable set of task-specific instructions. The following skills are available in this session:\n\n<available_skills>\n- `computer-use`: MUST read and f","keys":["content","source","role","id"]}
+EVENT {"seq":11,"type":"user/message","role":"user","sourceKind":"time-context","form":"snapshot","text":"<system-reminder>\nTime sampled while preparing turn 1, step 1: 2026-12-29T08:03:47+08:00[Asia/Shanghai]\nBrowser time zone for this request: unavailable. Ask the user to clarify oth","keys":["content","source","role","id"]}
+EVENT {"seq":19,"type":"assistant/message","role":"assistant","sourceKind":"model","text":"","keys":["turn","step","message","usage","stream"]}
+EVENT {"seq":25,"type":"assistant/message","role":"assistant","sourceKind":"model","text":"WEB_HELLO_081","keys":["turn","step","message","usage","stream"]}
+EVENT {"seq":27,"type":"turn/end","text":"","keys":["turn","reason"]}
+EVENT {"seq":28,"type":"agent/inbox/spliced","text":"","keys":["target","start","inserted"]}
+EVENT {"seq":29,"type":"turn/start","text":"","keys":["turn"]}
+EVENT {"seq":30,"type":"agent/inbox/spliced","text":"","keys":["target","start","removedCount","inserted"]}
+EVENT {"seq":32,"type":"user/message","role":"user","sourceKind":"evolution-review","form":"notice","summary":"self-improvement review","text":"self-improvement review (combined): timeout.","keys":["id","role","content","source"]}
+EVENT {"seq":34,"type":"assistant/message","role":"assistant","sourceKind":"model","text":"The user message is a system-ish \"self-improvement review (combined): timeout.\" This looks like an automated review prompt. The previous turn was completed fine. I should respond a","keys":["turn","step","message","usage","stream"]}
+EVENT {"seq":36,"type":"turn/end","text":"","keys":["turn","reason"]}

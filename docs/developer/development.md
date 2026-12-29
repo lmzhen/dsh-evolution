@@ -53,4 +53,4 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 
 ## 当前未完成工作
 
-见 [verification.md](verification.md)：0.81.0 已发布（tag `v0.81.0`、CI run 52346029493 success、CI/registry 3/3 字节一致、registry fresh all 安装 + 真实模型 aux 成功 cacheReadTokens 13,056/14,464）；独立审查（只关注 P0/P1）首次发现的平台上下文绕过 P0 已修复并**复审 PASS**（`audits/0.81.0/INDEPENDENT-PRINCIPLES-REVIEW.md`）。发布后未在 registry fresh 重跑 host-only/10 页 UI/失败路径/桌面端，双端 review 配置仍禁用待恢复；G09–G12 未签/历史 G11 FAIL；desktop 仍按用户口径 waived；真实模型预注册 A/B 未做。
+见 [verification.md](verification.md)：0.81.0 已发布（tag `v0.81.0`、CI run 52346029493 success、CI/registry 3/3 字节一致、registry fresh all 安装 + 真实模型 aux 成功）；发布后生产 web 端（3080）已升级 0.81.0 并恢复 review 启用，真实 `deepseek-account` 成功/失败路径与手动 `/compact` 后 aux 缓存命中（成功 cacheRead 13,184；compact 后 cacheRead 13,440/input 1,266）已实测，源码级兼容分析见 `audits/0.81.0/COMPACTION-COMPATIBILITY.md`；独立审查 P0 已修复并**复审 PASS**。桌面端 review 仍禁用待恢复（桌面/profile 未触碰）；registry fresh 未重跑 host-only/10 页 UI 全量/桌面端；G09–G12 未签/历史 G11 FAIL；desktop 仍按用户口径 waived；真实模型预注册 A/B 未做。

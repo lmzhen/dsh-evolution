@@ -45,7 +45,7 @@
 - `evidence/full-tests.log`、`evidence/gates-G01-G08.log`、`evidence/budget.json`、`evidence/budget.log`、`evidence/freeze-check.json`、`evidence/assets-check.json`、`evidence/freeze-rebaseline.json`、`evidence/dist-manifest.json`、`evidence/publish-order.json`、`evidence/sha256.txt`。
 - `evidence/lab/`：`success-review-report.json`、`success-session-summary.txt`、`success-snapshot.json`、`fail-review-report.json`、`fail-session-summary.txt`、`fail-snapshot.json`。
 - 探针报告：`D:\dsh\_upgrade-0.4.0-rc1\AUX-PREFIX-PROBE-REPORT.md`（lab-only，含 A/B/C/D 对比与 cacheReadTokens）。
-- 相关源码：`packages/evolution/src/platform/review-request.ts`、`platform/review-aux.ts`、`domain/review/executor.ts`、`auto-delivery.ts`、`aux-delivery.ts`、`aux-queue.ts`、`turn-pipeline.ts`、`model.ts`、`rows/review.ts`。
+- 相关源码：`packages/evolution/src/platform/review-request.ts`、`platform/review-aux.ts`、`domain/review/executor.ts`、`auto-delivery.ts`、`aux-delivery.ts`、`aux-queue.ts`、`turn-pipeline.ts`、`model.ts`、`rows/review.ts`。发布后 web 端补测与 compaction 兼容性分析见 `RELEASE-EVIDENCE.md` §2b 与 `COMPACTION-COMPATIBILITY.md`（真实 web 成功 run `run_d86ed1b05bbc49a3` cacheRead 13,184；手动 `/compact` 后 aux `run_bbb8a6b8f2334bf2` cacheRead 13,440 / input 1,266）。
 
 ## 6. 独立审查（上下文无关子智能体）与修复
 

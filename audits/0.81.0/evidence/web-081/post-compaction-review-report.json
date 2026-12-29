@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "runId": "run_bbb8a6b8f2334bf2",
+  "sessionId": "session-3f133e42-7167-4429-92af-db07b7ab2f4c",
+  "kind": "combined",
+  "trigger": "cadence",
+  "startedAt": 1798502515535,
+  "finishedAt": 1798502517140,
+  "status": "completed",
+  "reportId": "review-run_bbb8a6b8f2334bf2",
+  "resultRef": "artifact:review-run_bbb8a6b8f2334bf2",
+  "execution": {
+    "status": "completed",
+    "finalText": "Nothing to save (memory).\n\nNothing to save (skills).",
+    "actions": [],
+    "usage": {
+      "inputTokens": 1266,
+      "outputTokens": 261,
+      "cacheReadTokens": 13440,
+      "cacheWriteTokens": 0
+    },
+    "requests": 1,
+    "toolCalls": 1,
+    "waitCount": 0,
+    "done": true,
+    "hitRoundLimit": false,
+    "report": {
+      "summary": "The session was a one-off read-and-echo request with explicit per-request constraints; no durable user preferences, quality standards, or reusable techniques emerged. Memory and skill library left unchanged.",
+      "memoryChanged": false,
+      "skillsChanged": [],
+      "unresolved": []
+    },
+    "trace": [
+      {
+        "round": 1,
+        "durationMs": 1605,
+        "toolWaitMs": 0,
+        "inputTokens": 1266,
+        "outputTokens": 261,
+        "cacheReadTokens": 13440,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      }
+    ],
+    "cacheMiss": false
+  },
+  "analyzers": {
+    "generatedAt": 1798502517141,
+    "rev": 270,
+    "switches": {
+      "threat": true,
+      "feedback": true,
+      "quality": true,
+      "citations": true,
+      "health": true,
+      "learningGraph": true,
+      "replay": true,
+      "activity": true
+    },
+    "threat": {
+      "enabled": true,
+      "findings": [],
+      "scanned": 0,
+      "unreadable": []
+    },
+    "feedback": {
+      "enabled": true,
+      "rows": [],
+      "warned": []
+    },
+    "quality": {
+      "enabled": true,
+      "scores": [],
+      "warned": [],
+      "unreadable": [],
+      "usageObserved": false
+    },
+    "citations": {
+      "enabled": true,
+      "findings": [],
+      "incomplete": []
+    },
+    "health": {
+      "enabled": true,
+      "scan": {
+        "status": "complete",
+        "unreadable": [],
+        "supportUnknown": [],
+        "supportIncomplete": [],
+        "truncated": false,
+        "reasons": []
+      },
+      "verdicts": {},
+      "unreadable": [],
+      "warned": [],
+      "warnUnknown": [],
+      "library": [
+        {
+          "id": "dedup_group",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "id": "prefix_cluster",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "id": "usage_observed",
+          "verdict": "unknown",
+          "value": "not-observed"
+        }
+      ],
+      "signals": []
+    },
+    "learningGraph": {
+      "enabled": true,
+      "nodes": 0,
+      "edges": 0,
+      "unreadable": []
+    },
+    "replay": {
+      "enabled": true,
+      "activityEnabled": true
+    },
+    "activity": {
+      "enabled": true
+    }
+  },
+  "findings": [],
+  "warnings": []
+}
