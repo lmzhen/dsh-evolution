@@ -1,0 +1,6 @@
+# Attachment presence check (2026-12-29)
+eaf0: model-visible image blocks=24; unique refs after offload projection=23; present in D:\dsh-homes\web=0; present in D:\dsh-homes\desktop=23
+54f3: model-visible image blocks=43; unique refs after offload projection=36; present in D:\dsh-homes\web=0; present in D:\dsh-homes\desktop=36
+3f47: model-visible image blocks=0; unique refs=0
+web attachment object files=3; desktop attachment object files=2109
+copy only copied session.v4.jsonl.zstd for each selected session; attachments/v1/objects were not copied.

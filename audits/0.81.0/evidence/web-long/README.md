@@ -13,5 +13,6 @@
 - `small-sanity.json`：短回合 sanity check 结果。
 - `harness-web-long-test.mjs`：测试驱动（运行时从日志获取 token，不落盘；输出记录到 `D:\dsh\_lab`）。
 - `stable-dump-config-after-long.log`：测试结束恢复稳定配置后的 web `--dump-config` 输出（12 个家族行 + bundle 标题）。
+- `rootcause/`：根因归因证据——模型能力、请求重建、tools 缓存 A/B、缺附件 `prepareImages` 复现与附件存在性统计；结论见 `audits/0.81.0/LONG-SESSION-ROOT-CAUSE.md`。
 
 测试后 web profile `cordis.patch.yml` 已恢复为稳定版本（与 `D:\dsh\_lab\web-081-stable-patch.yml` 一致），3080 宿主重启为 PID 18312（runtime 0.81.0）。测试副本保留在 `D:\dsh-homes\web\sessions` 下：`eaf0`/`54f3` 含测试产生的 error turn，`3f47` 含 2 个 completed turn。

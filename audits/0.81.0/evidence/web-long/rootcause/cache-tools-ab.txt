@@ -1,0 +1,6 @@
+# DeepSeek Messages cache A/B (2026-12-29, model deepseek-v4-pro, lab API key, synthetic 1,600-line prompt, actual 37 tools from 3f47 header)
+R1_warm_37 {"status":200,"ms":4750,"tools":37,"usage":{"input_tokens":47496,"cache_read_input_tokens":0,"output_tokens":56}}
+R2_same_37 {"status":200,"ms":1244,"tools":37,"usage":{"input_tokens":8,"cache_read_input_tokens":47488,"output_tokens":22}}
+R3_plus_2_immediate {"status":200,"ms":4708,"tools":39,"usage":{"input_tokens":45148,"cache_read_input_tokens":2560,"output_tokens":43}}
+R4_same_39 {"status":200,"ms":784,"tools":39,"usage":{"input_tokens":92,"cache_read_input_tokens":47616,"output_tokens":17}}
+# Prompt tokens: R2 = 47496; R3 = 45148+2560=47708. R3 appended review_wait/review_done (defer_loading=false), same messages.

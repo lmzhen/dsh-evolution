@@ -1,0 +1,18 @@
+
+==== eaf0 (deepseek-flash) ====
+PARENT {"headerSeq":3985,"headerReason":"resume","config":{"provider":"deepseek-account","model":"deepseek-flash","maxTokens":256000,"reasoningEffort":"high"},"headerTools":37,"toolUpdate":"addition-only","nodes":1199,"derivedMessages":1198,"derivedBytes":2479601,"toolHistory":{"fallback":false,"baselineSeq":3985,"baselineTools":37,"available":37,"active":37,"updates":1},"historyTools":37,"historyUpdates":1,"projectedMessages":1197,"projectedTools":37,"projectedToolsDeferred":0,"hasImages":true}
+
+==== 54f3 (deepseek-flash) ====
+PARENT {"headerSeq":5051,"headerReason":"resume","config":{"provider":"deepseek-account","model":"deepseek-flash","maxTokens":256000,"reasoningEffort":"high"},"headerTools":37,"toolUpdate":"addition-only","nodes":366,"derivedMessages":366,"derivedBytes":759462,"toolHistory":{"fallback":false,"baselineSeq":5051,"baselineTools":37,"available":37,"active":37,"updates":1},"historyTools":37,"historyUpdates":1,"projectedMessages":365,"projectedTools":37,"projectedToolsDeferred":0,"hasImages":true}
+
+==== 3f47 (deepseek-v4-pro) ====
+PARENT {"headerSeq":1883,"headerReason":"resume","config":{"provider":"deepseek-account","model":"deepseek-v4-pro","reasoningEffort":"max","maxTokens":256000},"headerTools":37,"toolUpdate":"(leading-only/undefined)","nodes":17,"derivedMessages":17,"derivedBytes":412051,"toolHistory":{"fallback":false,"baselineSeq":1860,"baselineTools":95,"available":37,"active":37,"updates":1},"historyTools":95,"historyUpdates":1,"projectedMessages":16,"projectedTools":37,"projectedToolsDeferred":0,"hasImages":false,"wireBytes":429960,"wireMessages":8,"wireTools":37,"wireToolsDeferred":0}
+AUX-BASE {"headerSeq":1883,"headerReason":"resume","config":{"provider":"deepseek-account","model":"deepseek-v4-pro","reasoningEffort":"max","maxTokens":256000},"headerTools":37,"toolUpdate":"(leading-only/undefined)","nodes":18,"derivedMessages":18,"derivedBytes":412473,"toolHistory":{"fallback":false,"baselineSeq":1860,"baselineTools":95,"available":37,"active":37,"updates":1},"historyTools":95,"historyUpdates":1,"projectedMessages":17,"projectedTools":37,"projectedToolsDeferred":0,"hasImages":false,"wireBytes":430117,"wireMessages":9,"wireTools":37,"wireToolsDeferred":0}
+AUX-ACTUAL {"toolUpdate":"(leading-only/undefined)","projectedMessages":18,"projectedTools":39,"projectedToolsDeferred":0,"wireBytes":430945,"wireMessages":10,"wireTools":39,"wireToolsDeferred":0}
+PARENT-VS-AUX prefix messages diffCount 0 []
+PARENT-VS-AUX tools diff []
+PARENT-VS-AUX non-message/tool diff []
+AUX-EXTRA-TOOLS [{"name":"review_wait","defer_loading":false},{"name":"review_done","defer_loading":false}]
+PARENT-VS-AUX top-level keys {"parent":["model","stream","messages","max_tokens","thinking","output_config","system","tools"],"aux":["model","stream","messages","max_tokens","thinking","output_config","system","tools"],"parentModels":"deepseek-v4-pro","auxModels":"deepseek-v4-pro","parentMessageCount":8,"auxMessageCount":10}
+FIRST-DIFF projected message index -1 parentProjLen 16 auxProjLen 18
+FIRST-DIFF projected tool index -1 parentTools 37 auxTools 39
