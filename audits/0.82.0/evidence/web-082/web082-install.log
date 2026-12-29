@@ -1,0 +1,16 @@
+? Verifying lockfile against supply-chain policies (51 entries)...
+Progress: resolved 1, reused 0, downloaded 0, added 0
+[WARN] 1 deprecated subdependencies found: domexception@4.0.0
+[WARN] Issues with peer dependencies found. Run "pnpm peers check" to list them.
+
+Packages: +2 -4
+++----
+Progress: resolved 51, reused 5, downloaded 0, added 0
+✓ Lockfile passes supply-chain policies (51 entries in 1.8s)
+Progress: resolved 51, reused 6, downloaded 0, added 1
+Progress: resolved 51, reused 6, downloaded 0, added 2
+Progress: resolved 51, reused 6, downloaded 0, added 2, done
+Added 2 entries to minimumReleaseAgeExclude in pnpm-workspace.yaml (set minimumReleaseAgeStrict to true to gate these updates with a prompt):
+  @lmzhen/dsh-evolution-all@0.82.0
+  @lmzhen/dsh-evolution@0.82.0
+Done in 4.7s using pnpm v11.17.0

@@ -1,0 +1,7 @@
+TOTAL_LINES 30 maxSeq 28
+TYPES [["session",1],["permission/preset",1],["sandbox/mode",1],["approval/policy",1],["agent/inbox/spliced",2],["turn/start",1],["step/start",2],["system/message",1],["user/message",4],["request/header",1],["request/context",1],["session/title",2],["session/title-llm-request",1],["session-log-deepseek/delivery-accepted",4],["assistant/message",2],["tool/call",1],["tool/result",1],["step/end",2],["turn/end",1]]
+ASSISTANTS [{"seq":19,"role":"assistant","contentTypes":["reasoning","tool-call"],"source":{"kind":"model","provider":"deepseek-account","model":"deepseek-flash"},"usage":{"inputTokens":13395,"outputTokens":77,"cacheReadTokens":0,"cacheWriteTokens":0,"totalTokens":13472}},{"seq":25,"role":"assistant","contentTypes":["reasoning","text"],"source":{"kind":"model","provider":"deepseek-account","model":"deepseek-flash"},"usage":{"inputTokens":226,"outputTokens":8,"cacheReadTokens":13312,"cacheWriteTokens":0,"totalTokens":13546}}]
+LAST_ASSISTANT_USAGE {"inputTokens":226,"outputTokens":8,"cacheReadTokens":13312,"cacheWriteTokens":0,"totalTokens":13546}
+TURNS [{"seq":27,"reason":{"kind":"completed"},"turn":1}]
+REQUESTS [{"seq":12,"reason":"initial"}]
+REVIEW_SOURCED []

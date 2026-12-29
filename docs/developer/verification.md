@@ -1,6 +1,18 @@
 # 当前验收台账
 
-本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-29（0.81.0 已发布并完成 CI/registry fresh 验收；证据见 `audits/0.81.0/RELEASE-EVIDENCE.md` 与 `IMPLEMENTATION-EVIDENCE.md`）。
+本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-29（0.82.0 已发布并完成 CI/registry fresh/生产 Web 验收；证据见 `audits/0.82.0/RELEASE-EVIDENCE.md` 与 `IMPLEMENTATION-EVIDENCE.md`）。
+
+## 0.82.0（DSH 0.4.0-rc.1；已发布 2026-12-29）
+
+- **发布结果**：发布提交 `55181fab77ecc64b51e4396831615c230afd7f84`；annotated tag `v0.82.0`（tag object `5cee879cdfc001116b23c80daef7e4780bb91135`，发布后未移动）；GitHub Actions run **52447435013** 整体 `success`（build job `162245009878`、publish job `162246336886`；`npm-publish` environment `20016144300` / deployment `8921687876` 按用户授权批准）。三包 `next=0.82.0`、`latest=0.77.0`，均带 SLSA attestations；CI artifact 与 registry `npm pack` 3/3 字节一致（runtime 881,051 B sha `72693542…`；all 5,743 B `e81799b5…`；host 4,356 B `f9e061a7…`；本地 Windows runtime 881,045 B 差 6 B，以 CI/registry 为准）。
+- 范围：review aux 改为父前缀精确扩展（header config/tools、父 messages、toolHistory 原样，仅末尾追加 review user 指令；不追加顶层 tools/developer tool-addition/toolHistory）；完成协议改为最终 assistant 文本 JSON 报告（一次更正，再失败 partial `invalid-report`），删除 review_wait/review_done 与 wait 端口；review 写入仍只允许 memory/skill_manage/skill_search（执行期 allowlist）；报告按父最后 assistant usage 的 `cacheReadTokens` 基线记录首轮 `cacheMiss`/`cacheReuseRatio`；保留 0.81.0 冻结父前缀与通知防自激修复。版本/expiry（migrate-v1-e2 续至 0.83.0）/freeze ledger 升 0.82.0；无 schema/配置 key 变更。
+- 自动验证：全量 **666 tests / 666 pass / 0 fail / 0 skip**（[full-tests.log](../audits/0.82.0/evidence/logs/full-tests.log)）；定向 68/68；G01–G08 **8/8 PASS**（G05 live 12 checks、G07 25/25 anchors killed、G08 3/3 tarballs files 348/13/13 all=12/host=8；[gates-G01-G08.log](../audits/0.82.0/evidence/logs/gates-G01-G08.log)）；预算 `src.total=46,161/50,000`、`src.maxFile=598/600`、`fn.ge80=30/30`；freeze 130/130、assets clean；overlay build-lib exit 0；prepare-release 0 audit violation。
+- 隔离真机（真实 DeepSeek 模型，standard preset，真实 0.4.0-rc.1 Web 宿主）：
+  - lab `home-v082a`（本地 0.82.0 tarball）：无操作 aux `run_e651759f2aba4fa3` completed（1 请求，cacheRead 13,056/input 1,107，ratio 0.9218，`cacheMiss=false`）；工具读取 `run_df4ab5fa6bac4e41`（2 轮/1 `skill_manage inspect`，ratio 0.9434）；**aux 写 Skill** `run_8e22496e4d234728`（5 轮/4 次执行：`skill_search`、`skill_manage inspect`、`skill_manage list`、`skill_manage create` `dsh-plugin-review-verification`；`pwsh`×1、`glob`×2 被 allowlist `not-allowed` 拒绝；`skillsChanged` 非空；commit `seq=2`；ratio 0.929；父会话 `REVIEW_SOURCED=[]`、1 turn）。
+  - registry fresh `home-pub-082`：安装 `@lmzhen/dsh-evolution-all@0.82.0` exit 0、installed runtime 0.82.0、dump 12 行；真实模型 aux `run_ebfbbfd93b974fa3` completed（4 请求/5 次工具调用，`skill_manage create` `dsh-plugin-change-verification`、`memory remove`；`skillsChanged` 非空、`memoryChanged=true`；commit `seq=3`；ratio 0.933；父会话 `REVIEW_SOURCED=[]`）。
+- 发布后生产 Web（`D:\dsh-homes\web\profiles\web`）：`@lmzhen/dsh-evolution-all` `^0.81.0` → `^0.82.0`（installed runtime 0.82.0）；临时 review 阈值 patch 重启 3080 后真实 `deepseek-account/deepseek-flash` standard 回合 aux `run_53d327f434334139` completed（1 请求、文本 JSON 无操作，cacheRead 13,440/input 1,101，ratio 0.9243，`cacheMiss=false`；父会话 1 turn、`REVIEW_SOURCED=[]`；父 last usage cacheRead 13,312/input 226）；证据 `audits/0.82.0/evidence/web-082/`。复验后撤销临时 patch 并恢复稳定 3080 宿主（PID 290388）。生产 Web 未写入测试技能（避免污染用户真实技能库；写技能 E2E 在 registry fresh 与隔离 lab 完成）。
+- 独立审查（仅 P0/P1）：上下文独立子智能体 **PASS — no P0/P1 found**（`audits/0.82.0/INDEPENDENT-PRINCIPLES-REVIEW.md`）；P2 观察保留（基线为 0 时 `cacheMiss`、父 `header.tools` 缺失发送 `tools: []`、每轮新建 UUID、未显式检查 `finish.stop`）。
+- 未验/边界：平台附件复制与 `AttachmentError` 分类/重试为上游/运维前置；长会话 v4-pro 新协议端到端（经过插件 aux 循环）未单独重跑（设计探针已验证 shape 缓存）；G09–G12 未签、G11 历史夹具 FAIL；桌面端未触碰（仍 0.80.0）；桌面/生产 Web 写技能未在用户真实技能库进行。
 
 ## 0.81.0（DSH 0.4.0-rc.1；已发布 2026-12-29）
 

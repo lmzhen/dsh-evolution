@@ -1,0 +1,21 @@
+# temporary 0.82.0 production-web aux verification override (not part of the profile)
+- id: review
+  name: "@lmzhen/dsh-evolution/rows/review"
+  config:
+    sessionScoped: true
+    reviewEnabled: true
+    reviewMode: aux
+    reviewMemoryInterval: 1
+    reviewSkillInterval: 1
+    substantiveMinToolCalls: 1
+    substantiveMinUserChars: 1
+    substantiveMinAgentChars: 1
+    skillReviewTrigger: cadence
+    skillReviewCompletionMinToolCalls: 20
+    reviewNotice: errors
+    reviewWakeInject: true
+    reviewTimeoutMs: 300000
+    reviewMaxRounds: 12
+    reviewMaxToolCalls: 50
+    modelWhitelistMode: false
+    modelWhitelist: []

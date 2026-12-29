@@ -1,0 +1,25 @@
+[
+  {
+    "shasum": "3cbd64ea0ea48e4211fafe8989794ae149c14971",
+    "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.82.0.tgz",
+    "fileCount": 348,
+    "integrity": "sha512-malTG6bjiQNlkmqMcltHAXyBhaSP1/rE0/YB0Z6y7IE1kZN8LB8j3jJCGpTiEcJNTk/uuXu48W8ZcQA1tIfpiw==",
+    "signatures": [
+      {
+        "sig": "MEYCIQD3lNQoGtqbN3E2oFIA15zgjczAIUNzbGR+nz6VTYzA8gIhAMOm4vmG+UVuzplMFA2BYiDCGz6kK/7WSQbSzxpXA3/0",
+        "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+      },
+      {
+        "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+        "sig": "MEYCIQDQ77PwC29sCyCFlaLUGZa6k6JYTn2KxPzLDsPwsrHzBQIhAIuLsJfTYwM+v07KZxwTaZCkK4wErWiF7hj6rvny420H"
+      }
+    ],
+    "attestations": {
+      "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.82.0",
+      "provenance": {
+        "predicateType": "https://slsa.dev/provenance/v1"
+      }
+    },
+    "unpackedSize": 3304236
+  }
+]

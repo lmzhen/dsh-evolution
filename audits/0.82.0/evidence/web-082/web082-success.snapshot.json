@@ -1,0 +1,307 @@
+{
+  "sid": "session-e9553dfc-acbe-4cce-b452-7db0e1b7b353",
+  "since": 1798505967221,
+  "last": {
+    "runId": "run_53d327f434334139",
+    "status": "completed",
+    "success": true,
+    "kind": "combined",
+    "trigger": "cadence",
+    "at": 1798518765602,
+    "reportId": "review-run_53d327f434334139",
+    "resultRef": "artifact:review-run_53d327f434334139"
+  },
+  "state": {
+    "turnsSinceMemory": 0,
+    "turnsSinceSkill": 0,
+    "lastTurn": 1,
+    "completionToolCalls": 1
+  },
+  "newRuns": [
+    {
+      "id": "run_53d327f434334139",
+      "kind": "review",
+      "status": "succeeded",
+      "error": null,
+      "result": "{\"reportId\":\"review-run_53d327f434334139\",\"resultRef\":\"artifact:review-run_53d327f434334139\",\"status\":\"completed\",\"kind\":\"combined\",\"sessionId\":\"session-e9553dfc-acbe-4cce-b452-7db0e1b7b353\"}"
+    }
+  ],
+  "report": {
+    "schemaVersion": 1,
+    "runId": "run_53d327f434334139",
+    "sessionId": "session-e9553dfc-acbe-4cce-b452-7db0e1b7b353",
+    "kind": "combined",
+    "trigger": "cadence",
+    "startedAt": 1798518764925,
+    "finishedAt": 1798518765602,
+    "status": "completed",
+    "reportId": "review-run_53d327f434334139",
+    "resultRef": "artifact:review-run_53d327f434334139",
+    "execution": {
+      "status": "completed",
+      "finalText": "{\"summary\":\"Nothing to save. The task was a one-off file read with a verbatim-only reply constraint; no durable user facts, conventions, or reusable procedures emerged.\",\"memoryChanged\":false,\"skillsChanged\":[],\"unresolved\":[]}",
+      "actions": [],
+      "usage": {
+        "inputTokens": 1101,
+        "outputTokens": 85,
+        "cacheReadTokens": 13440,
+        "cacheWriteTokens": 0
+      },
+      "requests": 1,
+      "toolCalls": 0,
+      "done": true,
+      "hitRoundLimit": false,
+      "report": {
+        "summary": "Nothing to save. The task was a one-off file read with a verbatim-only reply constraint; no durable user facts, conventions, or reusable procedures emerged.",
+        "memoryChanged": false,
+        "skillsChanged": [],
+        "unresolved": []
+      },
+      "trace": [
+        {
+          "round": 1,
+          "durationMs": 676,
+          "inputTokens": 1101,
+          "outputTokens": 85,
+          "cacheReadTokens": 13440,
+          "cacheWriteTokens": 0,
+          "outcome": "ok"
+        }
+      ],
+      "cacheMiss": false,
+      "cacheReuseRatio": 0.9243
+    },
+    "analyzers": {
+      "generatedAt": 1798518765603,
+      "rev": 290,
+      "switches": {
+        "threat": true,
+        "feedback": true,
+        "quality": true,
+        "citations": true,
+        "health": true,
+        "learningGraph": true,
+        "replay": true,
+        "activity": true
+      },
+      "threat": {
+        "enabled": true,
+        "findings": [],
+        "scanned": 1,
+        "unreadable": []
+      },
+      "feedback": {
+        "enabled": true,
+        "rows": [],
+        "warned": []
+      },
+      "quality": {
+        "enabled": true,
+        "scores": [
+          {
+            "skillId": "windows-image-ocr",
+            "score": 0.60875,
+            "warn": false,
+            "factors": {
+              "usageFrequency": 0,
+              "stability": 1,
+              "recency": 1,
+              "references": 0,
+              "mutationMaturity": 1,
+              "richness": 0.175
+            }
+          }
+        ],
+        "warned": [],
+        "unreadable": [],
+        "usageObserved": false
+      },
+      "citations": {
+        "enabled": true,
+        "findings": [],
+        "incomplete": []
+      },
+      "health": {
+        "enabled": true,
+        "scan": {
+          "status": "complete",
+          "unreadable": [],
+          "supportUnknown": [],
+          "supportIncomplete": [],
+          "truncated": false,
+          "reasons": []
+        },
+        "verdicts": {
+          "windows-image-ocr": "warn"
+        },
+        "unreadable": [],
+        "warned": [],
+        "warnUnknown": [],
+        "library": [
+          {
+            "id": "dedup_group",
+            "verdict": "pass",
+            "value": "none"
+          },
+          {
+            "id": "prefix_cluster",
+            "verdict": "pass",
+            "value": "none"
+          },
+          {
+            "id": "usage_observed",
+            "verdict": "pass",
+            "value": "unobserved"
+          },
+          {
+            "id": "stamp_density",
+            "verdict": "pass",
+            "value": "0"
+          },
+          {
+            "id": "body_size",
+            "verdict": "pass",
+            "value": "0"
+          },
+          {
+            "id": "dup_heading",
+            "verdict": "pass",
+            "value": "0"
+          },
+          {
+            "id": "overlong_line",
+            "verdict": "pass",
+            "value": "0"
+          },
+          {
+            "id": "pointer_missing",
+            "verdict": "pass",
+            "value": "0"
+          },
+          {
+            "id": "citation_resolution",
+            "verdict": "pass",
+            "value": "0"
+          },
+          {
+            "id": "demand",
+            "verdict": "unknown",
+            "value": "0"
+          },
+          {
+            "id": "narrow_name",
+            "verdict": "pass",
+            "value": "0"
+          },
+          {
+            "id": "description_chars",
+            "verdict": "over",
+            "value": "1"
+          },
+          {
+            "id": "quality_low",
+            "verdict": "unknown",
+            "value": "0"
+          }
+        ],
+        "signals": [
+          {
+            "skillId": "windows-image-ocr",
+            "id": "stamp_density",
+            "verdict": "pass",
+            "value": "below-min-body"
+          },
+          {
+            "skillId": "windows-image-ocr",
+            "id": "body_size",
+            "verdict": "pass",
+            "value": "680 tokens / 1231 chars"
+          },
+          {
+            "skillId": "windows-image-ocr",
+            "id": "dup_heading",
+            "verdict": "pass",
+            "value": "none"
+          },
+          {
+            "skillId": "windows-image-ocr",
+            "id": "overlong_line",
+            "verdict": "pass",
+            "value": "none"
+          },
+          {
+            "skillId": "windows-image-ocr",
+            "id": "pointer_missing",
+            "verdict": "pass",
+            "value": "none"
+          },
+          {
+            "skillId": "windows-image-ocr",
+            "id": "citation_resolution",
+            "verdict": "pass",
+            "value": "citations=2 foreign=0"
+          },
+          {
+            "skillId": "windows-image-ocr",
+            "id": "demand",
+            "verdict": "unknown",
+            "value": "window-closed"
+          },
+          {
+            "skillId": "windows-image-ocr",
+            "id": "narrow_name",
+            "verdict": "pass",
+            "value": "none"
+          },
+          {
+            "skillId": "windows-image-ocr",
+            "id": "description_chars",
+            "verdict": "over",
+            "value": "117"
+          },
+          {
+            "skillId": "windows-image-ocr",
+            "id": "quality_low",
+            "verdict": "unknown",
+            "value": "not-assessed"
+          }
+        ]
+      },
+      "learningGraph": {
+        "enabled": true,
+        "nodes": 4,
+        "edges": 0,
+        "unreadable": []
+      },
+      "replay": {
+        "enabled": true,
+        "activityEnabled": true
+      },
+      "activity": {
+        "enabled": true
+      }
+    },
+    "findings": [
+      {
+        "area": "health",
+        "level": "warn",
+        "code": "health.warn",
+        "skillId": "windows-image-ocr"
+      },
+      {
+        "area": "health",
+        "level": "warn",
+        "code": "health.library.description_chars",
+        "detail": "1"
+      },
+      {
+        "area": "health",
+        "level": "warn",
+        "code": "health.signal.description_chars",
+        "skillId": "windows-image-ocr",
+        "detail": "117"
+      }
+    ],
+    "warnings": []
+  }
+}

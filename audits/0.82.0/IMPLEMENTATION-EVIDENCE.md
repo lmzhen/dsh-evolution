@@ -1,6 +1,6 @@
 # 0.82.0 实现与验证证据
 
-- 日期：2026-12-29；状态：候选实现与本地/隔离真机验证完成，待发布。
+- 日期：2026-12-29；状态：**已发布 0.82.0**（发布与发布后验收见 [RELEASE-EVIDENCE.md](RELEASE-EVIDENCE.md)）。
 - 关联设计与根因：[0.81.0 ROOT-FIX-DESIGN-PROBE](../0.81.0/ROOT-FIX-DESIGN-PROBE.md) §1.1、[0.81.0 LONG-SESSION-ROOT-CAUSE](../0.81.0/LONG-SESSION-ROOT-CAUSE.md)。
 - 版本：`0.82.0`（根/三包/`FAMILY_VERSION`/`RELEASE_VERSION`/gen-registry/expiry registry/freeze ledger）；`v0.81.0` tag 未移动。
 

@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "runId": "run_ebfbbfd93b974fa3",
+  "sessionId": "session-d6f0d50f-1cfc-4dee-a43f-8505e8194452",
+  "kind": "combined",
+  "trigger": "cadence",
+  "startedAt": 1798518494686,
+  "finishedAt": 1798518504141,
+  "status": "completed",
+  "reportId": "review-run_ebfbbfd93b974fa3",
+  "resultRef": "artifact:review-run_ebfbbfd93b974fa3",
+  "execution": {
+    "status": "completed",
+    "finalText": "{\"summary\":\"已将 DSH 插件改动的验证流程从记忆迁移为类级技能：修改 review 相关代码后必须运行指定的定向测试，并核对 freeze 账本中对应文件的哈希、按需重基线；记忆中的重复流程条目已移除。\",\"memoryChanged\":true,\"skillsChanged\":[\"dsh-plugin-change-verification\"],\"unresolved\":[]}",
+    "actions": [
+      {
+        "type": "tool",
+        "action": "skill_search",
+        "target": "skill_search",
+        "status": "ok"
+      },
+      {
+        "type": "tool",
+        "action": "skill_search",
+        "target": "skill_search",
+        "status": "ok"
+      },
+      {
+        "type": "skill",
+        "action": "list",
+        "target": "skill_manage",
+        "status": "ok"
+      },
+      {
+        "type": "memory",
+        "action": "remove",
+        "target": "memory",
+        "status": "ok"
+      },
+      {
+        "type": "skill",
+        "action": "create",
+        "target": "dsh-plugin-change-verification",
+        "status": "ok"
+      }
+    ],
+    "usage": {
+      "inputTokens": 1614,
+      "outputTokens": 1839,
+      "cacheReadTokens": 62208,
+      "cacheWriteTokens": 0
+    },
+    "requests": 4,
+    "toolCalls": 5,
+    "done": true,
+    "hitRoundLimit": false,
+    "report": {
+      "summary": "已将 DSH 插件改动的验证流程从记忆迁移为类级技能：修改 review 相关代码后必须运行指定的定向测试，并核对 freeze 账本中对应文件的哈希、按需重基线；记忆中的重复流程条目已移除。",
+      "memoryChanged": true,
+      "skillsChanged": [
+        "dsh-plugin-change-verification"
+      ],
+      "unresolved": []
+    },
+    "trace": [
+      {
+        "round": 1,
+        "durationMs": 2390,
+        "inputTokens": 1021,
+        "outputTokens": 478,
+        "cacheReadTokens": 14208,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 2,
+        "durationMs": 983,
+        "inputTokens": 253,
+        "outputTokens": 46,
+        "cacheReadTokens": 15488,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 3,
+        "durationMs": 5149,
+        "inputTokens": 189,
+        "outputTokens": 1197,
+        "cacheReadTokens": 15616,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 4,
+        "durationMs": 932,
+        "inputTokens": 151,
+        "outputTokens": 118,
+        "cacheReadTokens": 16896,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      }
+    ],
+    "cacheMiss": false,
+    "cacheReuseRatio": 0.933
+  },
+  "analyzers": {
+    "generatedAt": 1798518504142,
+    "rev": 5,
+    "switches": {
+      "threat": true,
+      "feedback": true,
+      "quality": true,
+      "citations": true,
+      "health": true,
+      "learningGraph": true,
+      "replay": true,
+      "activity": true
+    },
+    "threat": {
+      "enabled": true,
+      "findings": [],
+      "scanned": 1,
+      "unreadable": []
+    },
+    "feedback": {
+      "enabled": true,
+      "rows": [],
+      "warned": []
+    },
+    "quality": {
+      "enabled": true,
+      "scores": [
+        {
+          "skillId": "dsh-plugin-change-verification",
+          "score": 0.46,
+          "warn": false,
+          "factors": {
+            "usageFrequency": 0,
+            "stability": 1,
+            "recency": 1,
+            "references": 0,
+            "mutationMaturity": 0.3,
+            "richness": 0
+          }
+        }
+      ],
+      "warned": [],
+      "unreadable": [],
+      "usageObserved": false
+    },
+    "citations": {
+      "enabled": true,
+      "findings": [],
+      "incomplete": []
+    },
+    "health": {
+      "enabled": true,
+      "scan": {
+        "status": "complete",
+        "unreadable": [],
+        "supportUnknown": [],
+        "supportIncomplete": [],
+        "truncated": false,
+        "reasons": []
+      },
+      "verdicts": {
+        "dsh-plugin-change-verification": "warn"
+      },
+      "unreadable": [],
+      "warned": [],
+      "warnUnknown": [],
+      "library": [
+        {
+          "id": "dedup_group",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "id": "prefix_cluster",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "id": "usage_observed",
+          "verdict": "pass",
+          "value": "unobserved"
+        },
+        {
+          "id": "stamp_density",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "body_size",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "dup_heading",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "overlong_line",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "pointer_missing",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "citation_resolution",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "demand",
+          "verdict": "unknown",
+          "value": "0"
+        },
+        {
+          "id": "narrow_name",
+          "verdict": "pass",
+          "value": "0"
+        },
+        {
+          "id": "description_chars",
+          "verdict": "over",
+          "value": "1"
+        },
+        {
+          "id": "quality_low",
+          "verdict": "unknown",
+          "value": "0"
+        }
+      ],
+      "signals": [
+        {
+          "skillId": "dsh-plugin-change-verification",
+          "id": "stamp_density",
+          "verdict": "pass",
+          "value": "below-min-body"
+        },
+        {
+          "skillId": "dsh-plugin-change-verification",
+          "id": "body_size",
+          "verdict": "pass",
+          "value": "438 tokens / 1313 chars"
+        },
+        {
+          "skillId": "dsh-plugin-change-verification",
+          "id": "dup_heading",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "skillId": "dsh-plugin-change-verification",
+          "id": "overlong_line",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "skillId": "dsh-plugin-change-verification",
+          "id": "pointer_missing",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "skillId": "dsh-plugin-change-verification",
+          "id": "citation_resolution",
+          "verdict": "pass",
+          "value": "citations=0 foreign=1"
+        },
+        {
+          "skillId": "dsh-plugin-change-verification",
+          "id": "demand",
+          "verdict": "unknown",
+          "value": "not-enumerated"
+        },
+        {
+          "skillId": "dsh-plugin-change-verification",
+          "id": "narrow_name",
+          "verdict": "pass",
+          "value": "none"
+        },
+        {
+          "skillId": "dsh-plugin-change-verification",
+          "id": "description_chars",
+          "verdict": "over",
+          "value": "196"
+        },
+        {
+          "skillId": "dsh-plugin-change-verification",
+          "id": "quality_low",
+          "verdict": "unknown",
+          "value": "not-assessed"
+        }
+      ]
+    },
+    "learningGraph": {
+      "enabled": true,
+      "nodes": 1,
+      "edges": 0,
+      "unreadable": []
+    },
+    "replay": {
+      "enabled": true,
+      "activityEnabled": true
+    },
+    "activity": {
+      "enabled": true
+    }
+  },
+  "findings": [
+    {
+      "area": "health",
+      "level": "warn",
+      "code": "health.warn",
+      "skillId": "dsh-plugin-change-verification"
+    },
+    {
+      "area": "health",
+      "level": "warn",
+      "code": "health.library.description_chars",
+      "detail": "1"
+    },
+    {
+      "area": "health",
+      "level": "warn",
+      "code": "health.signal.description_chars",
+      "skillId": "dsh-plugin-change-verification",
+      "detail": "196"
+    }
+  ],
+  "warnings": []
+}
