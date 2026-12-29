@@ -1,0 +1,93 @@
+{
+  "sanitized": true,
+  "note": "Only execution/status metadata retained. finalText, findings, warnings, actions, execution.report and conversation text were removed.",
+  "schemaVersion": 1,
+  "runId": "run_faa22b982e894370",
+  "sessionId": "session-3f47121a-f330-43ff-8b1b-22d74eafef0b",
+  "kind": "combined",
+  "trigger": "cadence",
+  "startedAt": 1798505724717,
+  "finishedAt": 1798505825244,
+  "status": "completed",
+  "reportId": "review-run_faa22b982e894370",
+  "resultRef": "artifact:review-run_faa22b982e894370",
+  "execution": {
+    "status": "completed",
+    "usage": {
+      "inputTokens": 98882,
+      "outputTokens": 10168,
+      "cacheReadTokens": 564992,
+      "cacheWriteTokens": 0
+    },
+    "requests": 6,
+    "toolCalls": 8,
+    "waitCount": 0,
+    "done": true,
+    "hitRoundLimit": false,
+    "cacheMiss": false,
+    "trace": [
+      {
+        "round": 1,
+        "durationMs": 56282,
+        "toolWaitMs": 0,
+        "inputTokens": 98390,
+        "outputTokens": 5456,
+        "cacheReadTokens": 6144,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 2,
+        "durationMs": 4304,
+        "toolWaitMs": 0,
+        "inputTokens": 87,
+        "outputTokens": 385,
+        "cacheReadTokens": 109952,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 3,
+        "durationMs": 5221,
+        "toolWaitMs": 0,
+        "inputTokens": 123,
+        "outputTokens": 423,
+        "cacheReadTokens": 110336,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 4,
+        "durationMs": 23116,
+        "toolWaitMs": 0,
+        "inputTokens": 56,
+        "outputTokens": 2549,
+        "cacheReadTokens": 110848,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 5,
+        "durationMs": 6493,
+        "toolWaitMs": 0,
+        "inputTokens": 69,
+        "outputTokens": 921,
+        "cacheReadTokens": 113408,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 6,
+        "durationMs": 5111,
+        "toolWaitMs": 0,
+        "inputTokens": 157,
+        "outputTokens": 434,
+        "cacheReadTokens": 114304,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      }
+    ]
+  },
+  "findingsCount": 3,
+  "warningsCount": 0
+}

@@ -1,0 +1,63 @@
+{
+  "sanitized": true,
+  "note": "Only execution/status metadata retained. finalText, findings, warnings, actions, execution.report and conversation text were removed.",
+  "schemaVersion": 1,
+  "runId": "run_e9f5d1c856c04f76",
+  "sessionId": "session-3f47121a-f330-43ff-8b1b-22d74eafef0b",
+  "kind": "combined",
+  "trigger": "cadence",
+  "startedAt": 1798505967255,
+  "finishedAt": 1798506025720,
+  "status": "completed",
+  "reportId": "review-run_e9f5d1c856c04f76",
+  "resultRef": "artifact:review-run_e9f5d1c856c04f76",
+  "execution": {
+    "status": "completed",
+    "usage": {
+      "inputTokens": 100908,
+      "outputTokens": 4430,
+      "cacheReadTokens": 226304,
+      "cacheWriteTokens": 0
+    },
+    "requests": 3,
+    "toolCalls": 3,
+    "waitCount": 0,
+    "done": true,
+    "hitRoundLimit": false,
+    "cacheMiss": false,
+    "trace": [
+      {
+        "round": 1,
+        "durationMs": 42770,
+        "toolWaitMs": 0,
+        "inputTokens": 99309,
+        "outputTokens": 3224,
+        "cacheReadTokens": 6272,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 2,
+        "durationMs": 12112,
+        "toolWaitMs": 0,
+        "inputTokens": 1522,
+        "outputTokens": 965,
+        "cacheReadTokens": 108800,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 3,
+        "durationMs": 3583,
+        "toolWaitMs": 0,
+        "inputTokens": 77,
+        "outputTokens": 241,
+        "cacheReadTokens": 111232,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      }
+    ]
+  },
+  "findingsCount": 3,
+  "warningsCount": 0
+}

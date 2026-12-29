@@ -1,0 +1,36 @@
+{
+  "sid": "session-d90973dc-1487-4dc7-b0fb-14d7ffdb6376",
+  "elapsedMs": 6145,
+  "runDelta": 1,
+  "last": {
+    "runId": "run_6fd2f22dc4634806",
+    "status": "completed",
+    "success": true,
+    "kind": "combined",
+    "trigger": "cadence",
+    "at": 1798505706006,
+    "reportId": "review-run_6fd2f22dc4634806",
+    "resultRef": "artifact:review-run_6fd2f22dc4634806"
+  },
+  "state": {
+    "turnsSinceMemory": 0,
+    "turnsSinceSkill": 0,
+    "lastTurn": 1
+  },
+  "runs": [
+    {
+      "id": "run_86ac4e1365a84c82",
+      "status": "failed",
+      "created_at": 1798502633821,
+      "finished_at": 1798502633933,
+      "error": null
+    },
+    {
+      "id": "run_6fd2f22dc4634806",
+      "status": "succeeded",
+      "created_at": 1798505704585,
+      "finished_at": 1798505706039,
+      "error": null
+    }
+  ]
+}

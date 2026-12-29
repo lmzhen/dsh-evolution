@@ -1,0 +1,92 @@
+[
+  {
+    "id": "session-3f47121a-f330-43ff-8b1b-22d74eafef0b",
+    "dir": "session-3f47121a-f330-43ff-8b1b-22d74eafef0b",
+    "workspaceDir": "--D-~6295~8D44--",
+    "origin": null,
+    "delegationDepth": 0,
+    "agentPreset": "standard",
+    "bytes": 4132343,
+    "events": 1873,
+    "turns": 111,
+    "toolCalls": 91,
+    "compactions": 1,
+    "checkpoints": 1,
+    "notices": 0,
+    "lastTurnEnd": "completed",
+    "lastHeader": {
+      "provider": "deepseek-account",
+      "model": "deepseek-v4-pro",
+      "effort": "max",
+      "maxTokens": 256000,
+      "tools": 95
+    },
+    "hasFamilyTools": [
+      "memory",
+      "skill_manage",
+      "skill_search"
+    ],
+    "lastAssistantRoute": "deepseek-account/deepseek-v4-pro",
+    "mtime": "2026-12-29T00:38:44.818Z"
+  },
+  {
+    "id": "session-54f3d14a-8977-49f6-8806-dab7fb8c7811",
+    "dir": "session-54f3d14a-8977-49f6-8806-dab7fb8c7811",
+    "workspaceDir": "--D-claw--",
+    "origin": null,
+    "delegationDepth": 0,
+    "agentPreset": "standard",
+    "bytes": 4039711,
+    "events": 5042,
+    "turns": 12,
+    "toolCalls": 570,
+    "compactions": 1,
+    "checkpoints": 1,
+    "notices": 0,
+    "lastTurnEnd": "completed",
+    "lastHeader": {
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "effort": "high",
+      "maxTokens": 256000,
+      "tools": 58
+    },
+    "hasFamilyTools": [
+      "memory",
+      "skill_manage",
+      "skill_search"
+    ],
+    "lastAssistantRoute": "deepseek-account/deepseek-flash",
+    "mtime": "2026-12-25T07:53:03.482Z"
+  },
+  {
+    "id": "session-eaf0a70f-78be-4e78-a0ee-a0e2fd296bdb",
+    "dir": "session-eaf0a70f-78be-4e78-a0ee-a0e2fd296bdb",
+    "workspaceDir": "--D-dsh--",
+    "origin": null,
+    "delegationDepth": 0,
+    "agentPreset": "standard",
+    "bytes": 3196631,
+    "events": 3974,
+    "turns": 38,
+    "toolCalls": 566,
+    "compactions": 0,
+    "checkpoints": 0,
+    "notices": 0,
+    "lastTurnEnd": "completed",
+    "lastHeader": {
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "effort": "high",
+      "maxTokens": 256000,
+      "tools": 164
+    },
+    "hasFamilyTools": [
+      "memory",
+      "skill_manage",
+      "skill_search"
+    ],
+    "lastAssistantRoute": "deepseek-account/deepseek-flash",
+    "mtime": "2026-12-03T13:39:25.879Z"
+  }
+]

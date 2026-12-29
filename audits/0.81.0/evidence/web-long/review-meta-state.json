@@ -1,0 +1,30 @@
+{
+  "last": {
+    "runId": "run_e9f5d1c856c04f76",
+    "status": "completed",
+    "success": true,
+    "kind": "combined",
+    "trigger": "cadence",
+    "at": 1798506025720,
+    "reportId": "review-run_e9f5d1c856c04f76",
+    "resultRef": "artifact:review-run_e9f5d1c856c04f76"
+  },
+  "longSessionState": {
+    "turnsSinceMemory": 0,
+    "turnsSinceSkill": 0,
+    "lastTurn": 113,
+    "completionToolCalls": 2
+  },
+  "failedSessionStates": {
+    "eaf0": {
+      "turnsSinceMemory": 1,
+      "turnsSinceSkill": 1,
+      "lastTurn": 39
+    },
+    "54f3": {
+      "turnsSinceMemory": 1,
+      "turnsSinceSkill": 1,
+      "lastTurn": 13
+    }
+  }
+}

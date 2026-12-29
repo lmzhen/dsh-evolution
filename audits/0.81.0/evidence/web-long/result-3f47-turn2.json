@@ -1,0 +1,140 @@
+{
+  "sid": "session-3f47121a-f330-43ff-8b1b-22d74eafef0b",
+  "workspaceDir": "--D-~6295~8D44--",
+  "elapsedMs": 78767,
+  "promptStatus": 200,
+  "promptText": "{\"type\":\"server-response\",\"rpcId\":\"rpc-long-1\",\"result\":{\"ok\":true,\"value\":{\"accepted\":true}}}",
+  "reviewRunDelta": 1,
+  "reviewLast": {
+    "runId": "run_e9f5d1c856c04f76",
+    "status": "completed",
+    "success": true,
+    "kind": "combined",
+    "trigger": "cadence",
+    "at": 1798506025720,
+    "reportId": "review-run_e9f5d1c856c04f76",
+    "resultRef": "artifact:review-run_e9f5d1c856c04f76"
+  },
+  "reviewState": {
+    "turnsSinceMemory": 0,
+    "turnsSinceSkill": 0,
+    "lastTurn": 113,
+    "completionToolCalls": 2
+  },
+  "newArtifacts": [
+    {
+      "blob": "787ea69ed688",
+      "size": 4899
+    }
+  ],
+  "report": {
+    "runId": "run_e9f5d1c856c04f76",
+    "status": "completed",
+    "kind": "combined",
+    "trigger": "cadence",
+    "requests": 3,
+    "toolCalls": 3,
+    "usage": {
+      "inputTokens": 100908,
+      "outputTokens": 4430,
+      "cacheReadTokens": 226304,
+      "cacheWriteTokens": 0
+    },
+    "trace": [
+      {
+        "round": 1,
+        "durationMs": 42770,
+        "toolWaitMs": 0,
+        "inputTokens": 99309,
+        "outputTokens": 3224,
+        "cacheReadTokens": 6272,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 2,
+        "durationMs": 12112,
+        "toolWaitMs": 0,
+        "inputTokens": 1522,
+        "outputTokens": 965,
+        "cacheReadTokens": 108800,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      },
+      {
+        "round": 3,
+        "durationMs": 3583,
+        "toolWaitMs": 0,
+        "inputTokens": 77,
+        "outputTokens": 241,
+        "cacheReadTokens": 111232,
+        "cacheWriteTokens": 0,
+        "outcome": "ok"
+      }
+    ],
+    "done": true
+  },
+  "beforeFile": {
+    "bytes": 4153819,
+    "events": 1902,
+    "turns": 112,
+    "compactions": 1,
+    "notices": 0,
+    "lastTurnEnd": "completed",
+    "types": {
+      "session": 1,
+      "permission/preset": 1,
+      "sandbox/mode": 1,
+      "approval/policy": 1,
+      "model/selection": 1,
+      "agent/inbox/spliced": 232,
+      "turn/start": 112,
+      "step/start": 205,
+      "system/message": 6,
+      "user/message": 198,
+      "request/header": 10,
+      "request/context": 1,
+      "session/title": 7,
+      "session/title-llm-request": 5,
+      "session-log-deepseek/delivery-accepted": 217,
+      "assistant/message": 205,
+      "step/end": 205,
+      "turn/end": 112,
+      "tool/call": 92,
+      "tool/result": 134,
+      "session/end-seed": 7,
+      "developer/message": 4,
+      "job/registered": 27,
+      "job/settled": 27,
+      "tool/ptc-dispatch-start": 22,
+      "tool/ptc-dispatch": 22,
+      "compaction/prune": 42,
+      "environment/change": 1,
+      "assistant/attempt": 1,
+      "compaction/start": 1,
+      "compaction/summary": 1,
+      "compaction/end": 1
+    }
+  },
+  "afterFile": {
+    "bytes": 4159990,
+    "events": 1922,
+    "turns": 113,
+    "compactions": 1,
+    "notices": 0,
+    "lastTurnEnd": "completed",
+    "newEventTypes": {
+      "agent/inbox/spliced": 2,
+      "turn/start": 1,
+      "step/start": 2,
+      "system/message": 1,
+      "user/message": 2,
+      "session-log-deepseek/delivery-accepted": 5,
+      "assistant/message": 2,
+      "step/end": 2,
+      "turn/end": 1,
+      "tool/call": 1,
+      "tool/result": 1
+    }
+  }
+}

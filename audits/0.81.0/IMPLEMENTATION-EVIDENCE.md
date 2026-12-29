@@ -7,7 +7,7 @@
 
 | 性质 | 本轮处理 | 证据 |
 |---|---|---|
-| ① 前缀缓存复用（严格） | completed 回合边界同步冻结父 `requestHeader()`（含 config/tools）、`deriveMessages()`、`toolHistory()`；每轮请求原样重放父消息，父 assistant 的 reasoning/tool-call + `source.replayState` 原样回放；仅追加 developer tool-addition（review_wait/review_done）+ 扩展 toolHistory + user 复核指令；不设 `system`，沿用父采样参数/路由；移除文本重建与 `llm-messages.ts` | `rows/review.ts:92`、`platform/review-aux.ts:45-90`、`platform/review-request.ts:93/127`、`domain/review/executor.ts:31/56/71/544` |
+| ① 前缀缓存复用（严格） | completed 回合边界同步冻结父 `requestHeader()`（含 config/tools）、`deriveMessages()`、`toolHistory()`；每轮请求原样重放父消息，父 assistant 的 reasoning/tool-call + `source.replayState` 原样回放；仅追加 developer tool-addition（review_wait/review_done）+ 扩展 toolHistory + user 复核指令；不设 `system`，沿用父采样参数/路由；移除文本重建与 `llm-messages.ts`（**post-tag 补测**：长会话 aux 首轮未复用父对话前缀缓存，见 `COMPACTION-COMPATIBILITY.md` §5 与 `RELEASE-EVIDENCE.md` §2c；tag 树未变） | `rows/review.ts:92`、`platform/review-aux.ts:45-90`、`platform/review-request.ts:93/127`、`domain/review/executor.ts:31/56/71/544` |
 | ② 存储/会话增速有界（程度） | 不新增 schema/配置；保留 `review.report` artifact、`review.completed/failed` 事件、run 行与 `review.state` 计数（供 UI/审计）；只打断失败通知→唤醒回合→再复核的确定性自激：仅由结果通知打开且**无真实用户输入**的回合不触发/不推进复核；平台注入的 `skill-catalog`/`time-context`/`runtime-context` 等上下文 user 消息（带 `source.form` 或已知注入 kind）不算真实输入 | `domain/review/turn-pipeline.ts:63-76,116-130,144`、`domain/review/auto-delivery.ts:47`、`domain/review/service.ts`（未改持久化路径） |
 | ③ 父会话插入必要、简短、直接、有效（程度） | `reviewNotice` 保留 `errors`(默认)/`all`/`off` 与 `reviewWakeInject`；错误通知含失败码/原因（空白折叠、详情 ≤160 字符；与 status 同词时省略重复），诊断记录失败原因；结果通知不计入用户消息/信号，通知回合不触发复审 | `domain/review/model.ts:132/140`、`domain/review/aux-delivery.ts` 通知构造、`domain/review/turn-pipeline.ts` |
 

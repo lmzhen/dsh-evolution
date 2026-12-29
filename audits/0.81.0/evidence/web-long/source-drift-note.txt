@@ -1,0 +1,6 @@
+Snapshot copy note (2026-12-29)
+
+- copy-hashes.txt records SHA256 of each desktop source immediately before copy, of the web copy, and of the desktop source immediately after copy; all three match for each session.
+- After the test began, the desktop source for session-3f47121a-f330-43ff-8b1b-22d74eafef0b was appended by the user's own ongoing desktop conversation: turn 115 at 2026-12-29T08:54:52+08:00 and turn 116 at 2026-12-29T08:58:49+08:00; desktop source is now 4,292,300 B, SHA256 d65d5ce5acda348c217af438364df88cf19cb4ce544db883d88a82db7db4e7d8. This changed the desktop original, not the web test copy (snapshot at copy time: 4,132,343 B, SHA256 570683414c5c25d0b2e83f99b506a69f9bb3794bb14ffcfd29c65c7c3a9902c1 for both source and copy).
+- The web copy used for tests is the point-in-time snapshot (111 turns, maxSeq 1911 before resume); it does not contain the desktop user's later turns 115-116. The plugin test did not write to the desktop home or desktop profile.
+- The other two desktop sources remained byte-identical to their recorded copy-time SHA256 at evidence collection time.

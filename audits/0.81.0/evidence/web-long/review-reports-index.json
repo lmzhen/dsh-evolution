@@ -1,0 +1,74 @@
+{
+  "run_e9f5d1c856c04f76": {
+    "sessionId": "session-3f47121a-f330-43ff-8b1b-22d74eafef0b",
+    "size": 4899,
+    "createdAt": 1798506025749,
+    "cacheMiss": false,
+    "firstTrace": {
+      "round": 1,
+      "durationMs": 42770,
+      "toolWaitMs": 0,
+      "inputTokens": 99309,
+      "outputTokens": 3224,
+      "cacheReadTokens": 6272,
+      "cacheWriteTokens": 0,
+      "outcome": "ok"
+    },
+    "usage": {
+      "inputTokens": 100908,
+      "outputTokens": 4430,
+      "cacheReadTokens": 226304,
+      "cacheWriteTokens": 0
+    },
+    "requests": 3,
+    "toolCalls": 3
+  },
+  "run_faa22b982e894370": {
+    "sessionId": "session-3f47121a-f330-43ff-8b1b-22d74eafef0b",
+    "size": 5919,
+    "createdAt": 1798505825287,
+    "cacheMiss": false,
+    "firstTrace": {
+      "round": 1,
+      "durationMs": 56282,
+      "toolWaitMs": 0,
+      "inputTokens": 98390,
+      "outputTokens": 5456,
+      "cacheReadTokens": 6144,
+      "cacheWriteTokens": 0,
+      "outcome": "ok"
+    },
+    "usage": {
+      "inputTokens": 98882,
+      "outputTokens": 10168,
+      "cacheReadTokens": 564992,
+      "cacheWriteTokens": 0
+    },
+    "requests": 6,
+    "toolCalls": 8
+  },
+  "run_6fd2f22dc4634806": {
+    "sessionId": "session-d90973dc-1487-4dc7-b0fb-14d7ffdb6376",
+    "size": 2148,
+    "createdAt": 1798505706041,
+    "cacheMiss": false,
+    "firstTrace": {
+      "round": 1,
+      "durationMs": 1006,
+      "toolWaitMs": 0,
+      "inputTokens": 1184,
+      "outputTokens": 198,
+      "cacheReadTokens": 13056,
+      "cacheWriteTokens": 0,
+      "outcome": "ok"
+    },
+    "usage": {
+      "inputTokens": 1184,
+      "outputTokens": 198,
+      "cacheReadTokens": 13056,
+      "cacheWriteTokens": 0
+    },
+    "requests": 1,
+    "toolCalls": 1
+  }
+}
