@@ -1,0 +1,99 @@
+build-lib: gen
+gen: wrote 24 locale + 2 patches + registry under D:\dsh\_lab\evolution-1.0\overlay-083-rc2\packages\evolution (version 0.83.0, 291 lines, generator 269 lines)
+build-lib: tsc -b evolution evolution-all evolution-host --force
+build-lib: tsdown evolution
+ℹ tsdown v0.22.2 powered by rolldown v1.1.1
+ℹ config file: D:\dsh\_lab\evolution-1.0\overlay-083-rc2\packages\evolution\evolution\.tsdown.build.tmp.mjs 
+ℹ entry: ./lib/types/index.js, ./lib/types/runtime.js, ./lib/types/rows/memory.js, ./lib/types/rows/skills.js, ./lib/types/rows/skill-authoring.js, ./lib/types/rows/skill-search.js, ./lib/types/rows/skill-health.js, ./lib/types/rows/review.js, ./lib/types/rows/evolution-approval.js, ./lib/types/rows/curator.js, ./lib/types/rows/merge.js, ./lib/types/rows/maintenance.js, ./lib/types/migrate.js, ./lib/types/migrate/e2-cli.js
+ℹ target: es2024
+ℹ tsconfig: tsconfig.json
+
+ WARN  `external` is deprecated. Use `deps.neverBundle` instead.
+
+ℹ Build start
+ℹ Granting execute permission to lib\migrate.js
+ℹ lib\runtime.js                       245.05 kB │ gzip: 59.55 kB
+ℹ lib\rows\merge.js                    116.41 kB │ gzip: 33.37 kB
+ℹ lib\rows\review.js                   107.99 kB │ gzip: 27.88 kB
+ℹ lib\rows\curator.js                   91.29 kB │ gzip: 25.33 kB
+ℹ lib\rows\skill-authoring.js           56.25 kB │ gzip: 17.16 kB
+ℹ lib\rows\maintenance.js               30.18 kB │ gzip:  8.61 kB
+ℹ lib\rows\skills.js                    17.35 kB │ gzip:  5.35 kB
+ℹ lib\rows\memory.js                    14.49 kB │ gzip:  4.85 kB
+ℹ lib\rows\skill-search.js              13.13 kB │ gzip:  4.78 kB
+ℹ lib\rows\skill-health.js               1.17 kB │ gzip:  0.65 kB
+ℹ lib\index.js                           1.06 kB │ gzip:  0.63 kB
+ℹ lib\migrate.js                         0.67 kB │ gzip:  0.40 kB
+ℹ lib\rows\evolution-approval.js         0.27 kB │ gzip:  0.20 kB
+ℹ lib\migrate\e2-cli.js                  0.10 kB │ gzip:  0.10 kB
+ℹ lib\skill-write-service-9R14M1py.js   99.65 kB │ gzip: 24.06 kB
+ℹ lib\vault-eQUCTCG8.js                 83.46 kB │ gzip: 19.48 kB
+ℹ lib\e2-cli-L4MLJtlm.js                75.14 kB │ gzip: 16.66 kB
+ℹ lib\history-DbKWWemw.js               74.19 kB │ gzip: 18.80 kB
+ℹ lib\write-shared-Ds6KW-o1.js          60.71 kB │ gzip: 17.74 kB
+ℹ lib\row-kit-BF9udfnY.js               52.69 kB │ gzip: 15.59 kB
+ℹ lib\health-Cq1EywqM.js                46.53 kB │ gzip: 12.46 kB
+ℹ lib\agency-BswOUKag.js                46.36 kB │ gzip: 12.07 kB
+ℹ lib\context-D8uUpbsX.js               44.37 kB │ gzip: 13.86 kB
+ℹ lib\usage-service-8BMRHVlN.js         26.46 kB │ gzip:  7.79 kB
+ℹ lib\reference-index-DcHiN_av.js       22.66 kB │ gzip:  7.78 kB
+ℹ lib\reference-citations-BS-_IjRw.js   15.10 kB │ gzip:  4.57 kB
+ℹ lib\references-r5uJwq1f.js            14.54 kB │ gzip:  5.00 kB
+ℹ lib\config-schema-DQXoSHKw.js         14.00 kB │ gzip:  3.84 kB
+ℹ lib\tool-events-Cti-UpUE.js           13.13 kB │ gzip:  4.31 kB
+ℹ lib\provider-rows-Diu8GQ9q.js         12.36 kB │ gzip:  4.09 kB
+ℹ lib\memory-service-BGbVFNM_.js        10.00 kB │ gzip:  3.55 kB
+ℹ lib\codec-BZHJ_kI3.js                  9.04 kB │ gzip:  2.52 kB
+ℹ lib\skill-service-BAU-Wc0w.js          8.63 kB │ gzip:  2.94 kB
+ℹ lib\paths-C-0d22kB.js                  6.19 kB │ gzip:  1.89 kB
+ℹ lib\quality-DeJpU0gY.js                5.64 kB │ gzip:  2.36 kB
+ℹ lib\health-similarity-BOgIMfzQ.js      4.33 kB │ gzip:  1.83 kB
+ℹ lib\read-ledger-Czhog--R.js            3.89 kB │ gzip:  1.40 kB
+ℹ lib\curator-model-DA0x4pF3.js          2.43 kB │ gzip:  1.03 kB
+ℹ lib\child-fence-CPZvBIeB.js            0.96 kB │ gzip:  0.51 kB
+ℹ lib\events-Bx3rb0Gm.js                 0.60 kB │ gzip:  0.33 kB
+ℹ lib\curator-summary-lDabt7wo.js        0.47 kB │ gzip:  0.31 kB
+ℹ 41 files, total: 1.45 MB
+✔ Build complete in 268ms
+build-lib: tsdown evolution-all
+ℹ tsdown v0.22.2 powered by rolldown v1.1.1
+ℹ config file: D:\dsh\_lab\evolution-1.0\overlay-083-rc2\packages\evolution\evolution-all\.tsdown.build.tmp.mjs 
+ℹ entry: ./lib/types/index.js
+ℹ target: es2024
+ℹ tsconfig: tsconfig.json
+
+ WARN  `external` is deprecated. Use `deps.neverBundle` instead.
+
+ℹ Build start
+ℹ lib\index.js  0.01 kB │ gzip: 0.03 kB
+ℹ 1 files, total: 0.01 kB
+✔ Build complete in 29ms
+build-lib: tsdown evolution-host
+ℹ tsdown v0.22.2 powered by rolldown v1.1.1
+ℹ config file: D:\dsh\_lab\evolution-1.0\overlay-083-rc2\packages\evolution\evolution-host\.tsdown.build.tmp.mjs 
+ℹ entry: ./lib/types/index.js
+ℹ target: es2024
+ℹ tsconfig: tsconfig.json
+
+ WARN  `external` is deprecated. Use `deps.neverBundle` instead.
+
+ℹ Build start
+ℹ lib\index.js  0.01 kB │ gzip: 0.03 kB
+ℹ 1 files, total: 0.01 kB
+✔ Build complete in 28ms
+build-lib: build-client
+client build: evolution
+ℹ tsdown v0.22.2 powered by rolldown v1.1.1
+ℹ config file: D:\dsh\_lab\evolution-1.0\overlay-083-rc2\packages\evolution\evolution\tsdown.client.tmp.mjs 
+ℹ entry: src/client/index.ts
+ℹ target: es2022
+ℹ tsconfig: tsconfig.json
+
+ WARN  `external` is deprecated. Use `deps.neverBundle` instead.
+
+ℹ Build start
+ℹ .client-build\client.body.js  899.67 kB │ gzip: 245.64 kB
+ℹ 1 files, total: 899.67 kB
+✔ Build complete in 142ms
+client build: wrote evolution/lib/client.js (id @deepseek-ai/dsh-evolution, 899675 B body)
+build-lib: OK — evolution:31.js evolution-all:1.js evolution-host:1.js

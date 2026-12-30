@@ -2,17 +2,19 @@
 
 Evolution 1.0（架构代称）的运行时、行实现与工作台：在 DeepSeek Harness（DSH）里维护技能、记忆、复核、写入审批、技能合并、生命周期整理、维护扫描与健康诊断。
 
-> 当前版本：**0.81.0**（原生适配 DSH `0.4.0-rc.1`；npm `next` 发布通道）。DSH `0.3.0-rc.5` 线使用 0.79.0，DSH `0.3.0-rc.4` 线使用 `latest` 0.77.0；旧 0.69.1 线已冻结。本包是 **3 包家族**的运行时核心，通常不单独安装，而是安装 `@lmzhen/dsh-evolution-all`（完整）或 `@lmzhen/dsh-evolution-host`（纯宿主）。
+> 当前版本：**0.83.0**（原生适配 DSH `0.4.0-rc.2`；npm `next` 发布通道）。DSH `0.3.0-rc.5` 线使用 0.79.0，DSH `0.3.0-rc.4` 线使用 `latest` 0.77.0；DSH `0.4.0-rc.1` 线使用 0.82.0；旧 0.69.1 线已冻结。本包是 **3 包家族**的运行时核心，通常不单独安装，而是安装 `@lmzhen/dsh-evolution-all`（完整）或 `@lmzhen/dsh-evolution-host`（纯宿主）。
 
 ## 安装
 
 DSH profile 安装请优先从 npm 安装 bundle：
 
 ```bash
-# DSH 0.4.0-rc.1（npm next 的 0.81.0）
-dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.81.0
+# DSH 0.4.0-rc.2（npm next 的 0.83.0）
+dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.83.0
 # 或仅宿主自动化（二者互斥，先卸 all 再装 host）
-dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.81.0
+dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.83.0
+# DSH 0.4.0-rc.1 用户使用 0.82.0
+dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.82.0
 # 旧平台线：DSH 0.3.0-rc.5 用 0.79.0；DSH 0.3.0-rc.4 用 npm latest 的 0.77.0
 dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.79.0
 ```
@@ -21,7 +23,7 @@ dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.79.0
 - `@lmzhen/dsh-evolution-host`：仅宿主自动化（8 装载行，不加载客户端；无工作台/设置面板）。
 - 本包 `@lmzhen/dsh-evolution`：runtime 与全部行模块、迁移 CLI（`lib/migrate.js`）。依赖 `@deepseek-ai/dsh-atomic-write`、`@deepseek-ai/dsh-error`、`@deepseek-ai/schemastery`、`minisearch`、`yaml`。
 
-要求：Node `^24.22.3 || >=26.13.1`；DSH 平台线 `0.4.0-rc.1`。0.81.0 的 all/host 包依赖同版本 runtime，由 npm 正常解析；从源码构建/本地 tarball 安装流程见 [docs/getting-started.md](../../docs/getting-started.md)（本地未发布 tarball 需要在 profile `pnpm-workspace.yaml` 用 `overrides` 指向 runtime tarball）。
+要求：Node `^24.22.3 || >=26.13.1`；DSH 平台线 `0.4.0-rc.2`。0.83.0 的 all/host 包依赖同版本 runtime，由 npm 正常解析；从源码构建/本地 tarball 安装流程见 [docs/getting-started.md](../../docs/getting-started.md)（本地未发布 tarball 需要在 profile `pnpm-workspace.yaml` 用 `overrides` 指向 runtime tarball）。
 
 ## 能力
 

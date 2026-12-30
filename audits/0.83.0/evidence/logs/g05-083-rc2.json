@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "gate": "verify-platform-contract",
+  "root": "D:\\dsh\\dsh-evolution-1.0",
+  "layout": "flat",
+  "anchors": {
+    "source": "platform-source",
+    "platformDir": "D:\\dsh\\_lab\\dsh-040-rc2-source\\extract\\deepseek-harness-dsh-v0.4.0-rc.2\\packages",
+    "expectedVersion": "0.4.0-rc.2",
+    "verifiedAgainstSource": true,
+    "checks": 12,
+    "packages": [
+      "@deepseek-ai/dsh-atomic-write@0.4.0-rc.2",
+      "@deepseek-ai/dsh-app-boot@0.4.0-rc.2",
+      "@deepseek-ai/dsh-client-modules@0.4.0-rc.2",
+      "@deepseek-ai/dsh-skill@0.4.0-rc.2",
+      "@deepseek-ai/dsh-tool-registry-native@0.4.0-rc.2",
+      "@deepseek-ai/dsh-user-questions@0.4.0-rc.2",
+      "@deepseek-ai/dsh-client-ui-sidebar@0.4.0-rc.2",
+      "@deepseek-ai/dsh-client-ui-layout@0.4.0-rc.2",
+      "@deepseek-ai/dsh-client-locale@0.4.0-rc.2",
+      "@deepseek-ai/dsh-client-ui-renderer@0.4.0-rc.2",
+      "@deepseek-ai/dsh-api-session-controller@0.4.0-rc.2",
+      "@deepseek-ai/dsh-client-ui-primitives@0.4.0-rc.2"
+    ]
+  },
+  "platformLine": {
+    "version": "0.4.0-rc.2",
+    "floor": "0.4.0-rc.2",
+    "cohort": [
+      "0.4.0-rc.2"
+    ],
+    "contract": 1
+  },
+  "manifests": {
+    "familyVersion": "0.83.0",
+    "packages": {
+      "evolution": {
+        "name": "@deepseek-ai/dsh-evolution",
+        "version": "0.83.0",
+        "exports": 17,
+        "dsh": "client"
+      },
+      "evolution-all": {
+        "name": "@deepseek-ai/dsh-evolution-all",
+        "version": "0.83.0",
+        "exports": 4,
+        "dsh": "bundle"
+      },
+      "evolution-host": {
+        "name": "@deepseek-ai/dsh-evolution-host",
+        "version": "0.83.0",
+        "exports": 4,
+        "dsh": "bundle"
+      }
+    }
+  },
+  "rows": {
+    "rows": {
+      "all": 12,
+      "host": 8,
+      "capability": 10
+    },
+    "bundles": {
+      "all": 12,
+      "host": 8
+    }
+  },
+  "client": {
+    "entry": "evolution/src/client/index.ts",
+    "envelope": true,
+    "inject": [
+      "@deepseek-ai/dsh-client-ui-sidebar",
+      "@deepseek-ai/dsh-client-ui-layout",
+      "@deepseek-ai/dsh-client-locale",
+      "@deepseek-ai/dsh-client-ui-renderer",
+      "@deepseek-ai/dsh-api-session-controller",
+      "@deepseek-ai/dsh-client-ui-primitives"
+    ],
+    "files": 88
+  },
+  "static": {
+    "files": 296,
+    "imports": 1380,
+    "platformImports": [
+      "client/ui/markdown/MarkdownDocument.tsx -> @deepseek-ai/dsh-client-ui-primitives/client",
+      "client/ui/markdown/reading.ts -> @deepseek-ai/dsh-client-ui-primitives/client (type)",
+      "platform/config-schema.ts -> @deepseek-ai/schemastery",
+      "platform/node-io.ts -> @deepseek-ai/dsh-atomic-write",
+      "platform/node-io.ts -> @deepseek-ai/dsh-atomic-write"
+    ],
+    "privateFields": 0,
+    "deferred": [
+      {
+        "surface": "tool-event normalizer (normalizeToolEvent / ToolDispatchNormalizer)",
+        "state": "present (platform/tool-events.ts; checked)"
+      },
+      {
+        "surface": "settings/configForms platform port",
+        "state": "no platform/ port; client reads the public configForms seat directly (G3/G4-UI)"
+      },
+      {
+        "surface": "approval/userQuestions platform use",
+        "state": "present in platform/ (userQuestions ask port; approval.ask/request absent — checked)"
+      },
+      {
+        "surface": "subagent/ptc-review platform use",
+        "state": "absent — G3 pending; NOT verified here"
+      },
+      {
+        "surface": "HTTP exact routes (connection.fetch registry)",
+        "state": "present in platform/rows (checked)"
+      },
+      {
+        "surface": "client UI registration (workbench/settings/locale)",
+        "state": "present in client/ (checked)"
+      }
+    ],
+    "normalizer": "platform/tool-events.ts"
+  },
+  "pending": [],
+  "cannotDecide": [],
+  "violations": [],
+  "exit": 0
+}

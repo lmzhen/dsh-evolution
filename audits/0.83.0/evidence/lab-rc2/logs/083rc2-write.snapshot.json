@@ -1,0 +1,386 @@
+{
+  "sid": "session-8bba2fe2-7f42-4a5e-97bf-23c99900297f",
+  "before": {
+    "last": null,
+    "state": null,
+    "runs": [],
+    "commits": [],
+    "objects": [],
+    "report": null
+  },
+  "after": {
+    "last": {
+      "runId": "run_94675593d5264faf",
+      "status": "completed",
+      "success": true,
+      "kind": "combined",
+      "trigger": "cadence",
+      "at": 1798639174321,
+      "reportId": "review-run_94675593d5264faf",
+      "resultRef": "artifact:review-run_94675593d5264faf"
+    },
+    "state": {
+      "turnsSinceMemory": 0,
+      "turnsSinceSkill": 0,
+      "lastTurn": 1,
+      "completionToolCalls": 1
+    },
+    "runs": [
+      {
+        "id": "run_94675593d5264faf",
+        "kind": "review",
+        "status": "succeeded",
+        "error": null,
+        "result": "{\"reportId\":\"review-run_94675593d5264faf\",\"resultRef\":\"artifact:review-run_94675593d5264faf\",\"status\":\"completed\",\"kind\":\"combined\",\"sessionId\":\"session-8bba2fe2-7f42-4a5e-97bf-23c99900297f\"}"
+      }
+    ],
+    "commits": [
+      {
+        "seq": 1,
+        "summary": "created dsh-review-change-verification",
+        "changes": "[{\"op\":\"put\",\"path\":\"skills/dsh-review-change-verification/SKILL.md\",\"blob\":\"acb7a2f6d12f5d03681d425de5a105aca3999fc8fd9d2977f0ef9e011a7c7a4e\",\"attrs\":{\"managed\":true}}]",
+        "created_at": 1798639173381
+      }
+    ],
+    "objects": [
+      {
+        "blob": "acb7a2f6d12f5d03681d425de5a105aca3999fc8fd9d2977f0ef9e011a7c7a4e",
+        "size": 988,
+        "kind": "blob"
+      },
+      {
+        "blob": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "size": 0,
+        "kind": "blob"
+      },
+      {
+        "blob": "5beeeac4dcd4ab4b6b5985ae20f8968c39f397a6bedb987d083c878a5b077a60",
+        "size": 5227,
+        "kind": "artifact"
+      }
+    ],
+    "report": {
+      "schemaVersion": 1,
+      "runId": "run_94675593d5264faf",
+      "sessionId": "session-8bba2fe2-7f42-4a5e-97bf-23c99900297f",
+      "kind": "combined",
+      "trigger": "cadence",
+      "startedAt": 1798639165499,
+      "finishedAt": 1798639174321,
+      "status": "completed",
+      "reportId": "review-run_94675593d5264faf",
+      "resultRef": "artifact:review-run_94675593d5264faf",
+      "execution": {
+        "status": "completed",
+        "finalText": "{\"summary\":\"Saved the durable pre-completion workflow for DSH review-related plugin changes: run the targeted review-executor test and verify whether changed-file hashes in the freeze ledger need rebaselining. No new memory fact was needed because this is a reusable procedure and belongs in the skill library.\",\"memoryChanged\":false,\"skillsChanged\":[\"dsh-review-change-verification\"],\"unresolved\":[]}",
+        "actions": [
+          {
+            "type": "skill",
+            "action": "list",
+            "target": "skill_manage",
+            "status": "ok"
+          },
+          {
+            "type": "skill",
+            "action": "inspect",
+            "target": "dsh-doc",
+            "status": "error"
+          },
+          {
+            "type": "tool",
+            "action": "skill_search",
+            "target": "skill_search",
+            "status": "ok"
+          },
+          {
+            "type": "skill",
+            "action": "create",
+            "target": "dsh-review-change-verification",
+            "status": "ok"
+          }
+        ],
+        "usage": {
+          "inputTokens": 1350,
+          "outputTokens": 1927,
+          "cacheReadTokens": 44800,
+          "cacheWriteTokens": 0
+        },
+        "requests": 3,
+        "toolCalls": 4,
+        "done": true,
+        "hitRoundLimit": false,
+        "report": {
+          "summary": "Saved the durable pre-completion workflow for DSH review-related plugin changes: run the targeted review-executor test and verify whether changed-file hashes in the freeze ledger need rebaselining. No new memory fact was needed because this is a reusable procedure and belongs in the skill library.",
+          "memoryChanged": false,
+          "skillsChanged": [
+            "dsh-review-change-verification"
+          ],
+          "unresolved": []
+        },
+        "trace": [
+          {
+            "round": 1,
+            "durationMs": 2918,
+            "inputTokens": 1071,
+            "outputTokens": 671,
+            "cacheReadTokens": 13440,
+            "cacheWriteTokens": 0,
+            "outcome": "ok"
+          },
+          {
+            "round": 2,
+            "durationMs": 4982,
+            "inputTokens": 135,
+            "outputTokens": 1134,
+            "cacheReadTokens": 15104,
+            "cacheWriteTokens": 0,
+            "outcome": "ok"
+          },
+          {
+            "round": 3,
+            "durationMs": 921,
+            "inputTokens": 144,
+            "outputTokens": 122,
+            "cacheReadTokens": 16256,
+            "cacheWriteTokens": 0,
+            "outcome": "ok"
+          }
+        ],
+        "cacheMiss": false,
+        "cacheReuseRatio": 0.9262
+      },
+      "analyzers": {
+        "generatedAt": 1798639174322,
+        "rev": 3,
+        "switches": {
+          "threat": true,
+          "feedback": true,
+          "quality": true,
+          "citations": true,
+          "health": true,
+          "learningGraph": true,
+          "replay": true,
+          "activity": true
+        },
+        "threat": {
+          "enabled": true,
+          "findings": [],
+          "scanned": 1,
+          "unreadable": []
+        },
+        "feedback": {
+          "enabled": true,
+          "rows": [],
+          "warned": []
+        },
+        "quality": {
+          "enabled": true,
+          "scores": [
+            {
+              "skillId": "dsh-review-change-verification",
+              "score": 0.46,
+              "warn": false,
+              "factors": {
+                "usageFrequency": 0,
+                "stability": 1,
+                "recency": 1,
+                "references": 0,
+                "mutationMaturity": 0.3,
+                "richness": 0
+              }
+            }
+          ],
+          "warned": [],
+          "unreadable": [],
+          "usageObserved": false
+        },
+        "citations": {
+          "enabled": true,
+          "findings": [],
+          "incomplete": []
+        },
+        "health": {
+          "enabled": true,
+          "scan": {
+            "status": "complete",
+            "unreadable": [],
+            "supportUnknown": [],
+            "supportIncomplete": [],
+            "truncated": false,
+            "reasons": []
+          },
+          "verdicts": {
+            "dsh-review-change-verification": "warn"
+          },
+          "unreadable": [],
+          "warned": [],
+          "warnUnknown": [],
+          "library": [
+            {
+              "id": "dedup_group",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "id": "prefix_cluster",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "id": "usage_observed",
+              "verdict": "pass",
+              "value": "unobserved"
+            },
+            {
+              "id": "stamp_density",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "body_size",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "dup_heading",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "overlong_line",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "pointer_missing",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "citation_resolution",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "demand",
+              "verdict": "unknown",
+              "value": "0"
+            },
+            {
+              "id": "narrow_name",
+              "verdict": "pass",
+              "value": "0"
+            },
+            {
+              "id": "description_chars",
+              "verdict": "over",
+              "value": "1"
+            },
+            {
+              "id": "quality_low",
+              "verdict": "unknown",
+              "value": "0"
+            }
+          ],
+          "signals": [
+            {
+              "skillId": "dsh-review-change-verification",
+              "id": "stamp_density",
+              "verdict": "pass",
+              "value": "below-min-body"
+            },
+            {
+              "skillId": "dsh-review-change-verification",
+              "id": "body_size",
+              "verdict": "pass",
+              "value": "330 tokens / 988 chars"
+            },
+            {
+              "skillId": "dsh-review-change-verification",
+              "id": "dup_heading",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "skillId": "dsh-review-change-verification",
+              "id": "overlong_line",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "skillId": "dsh-review-change-verification",
+              "id": "pointer_missing",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "skillId": "dsh-review-change-verification",
+              "id": "citation_resolution",
+              "verdict": "pass",
+              "value": "citations=0 foreign=1"
+            },
+            {
+              "skillId": "dsh-review-change-verification",
+              "id": "demand",
+              "verdict": "unknown",
+              "value": "not-enumerated"
+            },
+            {
+              "skillId": "dsh-review-change-verification",
+              "id": "narrow_name",
+              "verdict": "pass",
+              "value": "none"
+            },
+            {
+              "skillId": "dsh-review-change-verification",
+              "id": "description_chars",
+              "verdict": "over",
+              "value": "149"
+            },
+            {
+              "skillId": "dsh-review-change-verification",
+              "id": "quality_low",
+              "verdict": "unknown",
+              "value": "not-assessed"
+            }
+          ]
+        },
+        "learningGraph": {
+          "enabled": true,
+          "nodes": 1,
+          "edges": 0,
+          "unreadable": []
+        },
+        "replay": {
+          "enabled": true,
+          "activityEnabled": true
+        },
+        "activity": {
+          "enabled": true
+        }
+      },
+      "findings": [
+        {
+          "area": "health",
+          "level": "warn",
+          "code": "health.warn",
+          "skillId": "dsh-review-change-verification"
+        },
+        {
+          "area": "health",
+          "level": "warn",
+          "code": "health.library.description_chars",
+          "detail": "1"
+        },
+        {
+          "area": "health",
+          "level": "warn",
+          "code": "health.signal.description_chars",
+          "skillId": "dsh-review-change-verification",
+          "detail": "149"
+        }
+      ],
+      "warnings": []
+    }
+  }
+}

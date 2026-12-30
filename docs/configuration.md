@@ -98,7 +98,7 @@
 
 `review.reviewNotice` 为三态：`errors`（默认，仅注入未完成结果，不注入 `completed`）、`all`（全注入，包含 `completed`）、`off`（关闭结果通知）；失败通知带失败码/原因的简短摘要（去换行，详情最多 160 字符）。只由复核结果通知打开的回合（无真实用户输入；平台注入的 `skill-catalog`/`time-context`/`runtime-context` 等上下文 user 消息不算真实输入）不触发也不推进自动复核。设置页与 `reviewMode`（运行位置）在同一张「审查」卡。
 
-`review.sessionScoped`（非 E3 字段，默认 `false`；`all`/`host` 生成补丁设为 `true`）：仅当当前会话经平台公开 `tools.get(name, agent)` 能看到家族工具时才自动复核。DSH `0.4.0-rc.1` 的 `chat` 预设原生过滤家族工具后，该探针自然不通过，自动复核跳过并记 `review.scoped-probe-miss`；沿用旧的“预设名 deny-list”不属于 1.0。手动 `/evolution review` 与工作台不受此开关影响。`skills.usage.sessionScoped` 使用同一探针与同一规则（记 `usage.scoped-probe-miss`）。
+`review.sessionScoped`（非 E3 字段，默认 `false`；`all`/`host` 生成补丁设为 `true`）：仅当当前会话经平台公开 `tools.get(name, agent)` 能看到家族工具时才自动复核。DSH `0.4.0-rc.2` 的 `chat` 预设原生过滤家族工具后，该探针自然不通过，自动复核跳过并记 `review.scoped-probe-miss`；沿用旧的“预设名 deny-list”不属于 1.0。手动 `/evolution review` 与工作台不受此开关影响。`skills.usage.sessionScoped` 使用同一探针与同一规则（记 `usage.scoped-probe-miss`）。
 
 `review.modelWhitelistMode`（开关，默认 `false`）与 `review.modelWhitelist`（模型路由数组，默认 `[]`）：模型白名单模式的 V1 设置，在设置页「能力进化」→「会话回顾」卡底部的「白名单模式」子节里通过同一 configForms 表单保存，实时生效。白名单开启后，自动 aux 复核、`curator` 模型提名、`condense` 技能改写只允许名单内路由；`memory` 与 `skill_manage` 写工具在模型路由不在名单内/未知/配置或读取失败时返回 `[PROTECTED]` 并拒绝写入。关闭时保持旧行为。名单按 provider/model 归一、去重；坏项计入 `invalidCount`，开启状态遇到坏名单按配置无效处理（fail-closed），关闭状态不拦截。详见 [features.md](features.md#模型白名单模式0790)。
 

@@ -1,5 +1,14 @@
 # 发布 Runbook
 
+## 0.83.0 发布准备记录（DSH 0.4.0-rc.2；待发布 2026-12-30）
+
+- 范围：平台线升级 `0.4.0-rc.1` → `0.4.0-rc.2`：`platform-line.json`（version/floor/cohort rc.2、previousAnchor rc.1）、根/三包 version `0.83.0`、`engines.dsh` rc.2、依赖由 prepare-release 改写精确 rc.2、`verify-platform-contract` 期望版本 rc.2、expiry target 0.83.0（`migrate-v1-e2` 续期至 `0.84.0`）、gen/freeze ledger/gates 元数据、README/文档刷新到 0.83.0/rc.2；无业务代码改动。
+- 上游：DSH tag `dsh-v0.4.0-rc.2`（commit `29eacede0b60be1d4943f53ab40854d55a207ffd`）；rc.2 相对 rc.1 平台包源码仅 10 个文件变化（ui-chat/ui-layout/ui-sidebar/ui-sidebar-right 内部 UI、file-operations POSIX 0644），448 个 package.json 仅版本号变化；G05 对 rc.2 精确源码 0 violations（12 锚点）。
+- 本地验证：全量 666/666 tests、G01–G08 8/8 PASS（G05 rc.2 live 12 checks、G07 25/25、G08 3/3 tarballs files 348/13/13）、freeze 130/130、assets exit 0、rc.2 overlay `build-lib` exit 0、`prepare-release 0.83.0` 0 audit violation；本地 tarball runtime 881,066 B / all 5,760 B / host 4,382 B（sha 见 `audits/0.83.0/evidence/logs/tarballs-sha256.txt`）。
+- 独立审查（仅 P0/P1）：上下文独立子智能体 **PASS — no P0/P1 found**（`audits/0.83.0/INDEPENDENT-PRINCIPLES-REVIEW.md`）；此前 3 项文档/证据 P1 已逐条修正并复验关闭。
+- 本地 rc.2 真实宿主：DSH CLI `0.4.0-rc.2` + 隔离 profile `lab083` 安装本地 all@0.83.0，`--dump-config` 12 行；真实模型 aux run `run_94675593d5264faf` completed（`skill_manage create dsh-review-change-verification`、cacheMiss=false、ratio 0.9262、3 请求/4 工具），父会话 1 turn、`REVIEW_SOURCED=[]`；证据 `audits/0.83.0/evidence/lab-rc2/`。
+- 待发布后回填：提交/tag、GitHub Actions run 与 npm-publish 批准、CI artifact 与 registry 字节对照、registry fresh 0.83.0 安装 + 真实模型验收、生产 Web 升级结果。
+
 ## 0.82.0 发布记录（DSH 0.4.0-rc.1）
 
 - 范围：将 review aux 请求改为父前缀精确扩展（header config/tools、父 messages、toolHistory 原样，仅末尾追加 review user 指令；不追加顶层 tools/developer tool-addition/toolHistory）；完成协议改为最终 assistant 文本 JSON 报告（解析失败追加一次更正 user 消息，再失败 partial `invalid-report`），删除 `review_wait`/`review_done` 工具与 wait 端口，执行期 allowlist 保持；写入继续用父已有 memory/skill_manage/skill_search；报告以父最后 assistant usage 的 `cacheReadTokens` 为基线记录首轮 `cacheMiss`/`cacheReuseRatio`；保留 0.81.0 冻结父前缀/通知防自激；无 schema/配置 key 变更；版本 0.82.0、expiry migrator 续至 0.83.0、freeze ledger 重基线（rows/review、install-scope）。

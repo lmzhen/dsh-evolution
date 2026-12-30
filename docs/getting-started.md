@@ -4,8 +4,8 @@
 
 | 项 | 要求 |
 |---|---|
-| DSH 平台 | `0.4.0-rc.1`（`engines.dsh` 固定为 `0.4.0-rc.1`；平台契约门禁按 0.4 线校验） |
-| Node | 清单声明 `^24.22.3 \|\| >=26.13.1`（与 DSH 0.4.0-rc.1 的 engines 对齐）；测试在 Node 24.22.3 与 26.13.1 上运行，二者均在范围内；真机仍按 G5 验证 |
+| DSH 平台 | `0.4.0-rc.2`（`engines.dsh` 固定为 `0.4.0-rc.2`；平台契约门禁按 0.4 线校验） |
+| Node | 清单声明 `^24.22.3 \|\| >=26.13.1`（与 DSH 0.4.0-rc.2 的 engines 对齐）；测试在 Node 24.22.3 与 26.13.1 上运行，二者均在范围内；真机仍按 G5 验证 |
 | 存储 | 宿主提供 `node:sqlite`（`DatabaseSync`）；1.0 不提供第二套存储回退 |
 
 一个 profile 只能选一种安装形态：
@@ -21,17 +21,17 @@
 
 ### 2.1 从 npm 安装（推荐）
 
-`0.80.0` 适配 DSH `0.4.0-rc.1`，发布到 npm `next`（`@lmzhen/dsh-evolution-all` / `-host`；三包版本一致）：
+`0.83.0`（待发布）适配 DSH `0.4.0-rc.2`，发布后进入 npm `next`（`@lmzhen/dsh-evolution-all` / `-host`；三包版本一致）：
 
 ```bash
-# DSH 0.4.0-rc.1
-dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.80.0 --save-exact
+# DSH 0.4.0-rc.2（0.83.0 发布后）
+dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.83.0 --save-exact
 # 或仅宿主自动化（all/host 互斥，先卸 all 再装 host）
-dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.80.0 --save-exact
+dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.83.0 --save-exact
 # 重启宿主；all 的 Web 侧栏出现「能力进化」，设置页出现 7 张家族卡片
 ```
 
-- DSH `0.3.0-rc.5` 用户继续使用 **0.79.0**；DSH `0.3.0-rc.4` 用户使用 npm `latest` 的 **0.77.0**；不要把 0.80.0 装到旧平台线。
+- DSH `0.4.0-rc.1` 用户继续使用 **0.82.0**；DSH `0.3.0-rc.5` 用户继续使用 **0.79.0**；DSH `0.3.0-rc.4` 用户使用 npm `latest` 的 **0.77.0**；不要把 0.83.0 装到旧平台线。
 - 只安装 `all`（或 `host`）一个 bundle；同版本 runtime 由 npm 依赖解析自动安装，无需手动装 runtime。`all` 12 行 / host 8 行。
 
 ### 2.2 从源码本地构建与安装（开发/候选）
@@ -39,14 +39,14 @@ dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.80.0 --save-exact
 本地未发布 tarball（例如尚未推送 tag 的候选）需要先 profile `pnpm-workspace.yaml` 的 `overrides` 把 runtime 指向本地 tarball，再只 add all 或 host：
 
 ```powershell
-# 1) 准备干净 0.4.0-rc.1 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）
+# 1) 准备干净 0.4.0-rc.2 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）
 node packages/scripts/ci-overlay.mjs --upstream <upstream-checkout>
 # 2) 在 overlay 根安装依赖（yaml、minisearch、平台 cohort）
 pnpm install
 # 3) 构建三包：gen → tsc -b → tsdown → 客户端 bundle
 node <overlay>/packages/evolution/scripts/build-lib.mjs --root <overlay>
 # 4) 生成三份 tarball（审计 payload/exports/行数/scope）
-node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.80.0 --root <overlay>
+node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.83.0 --root <overlay>
 ```
 
 `prepare-release` 在 `packages/evolution/dist/` 下产出 `evolution`、`evolution-all`、`evolution-host` 三份 `.tgz` 与 `manifest.json`、`publish-order.json`，同时把包名、依赖、patch 行名、`engines.dsh` 改写成发布形态。
@@ -58,13 +58,13 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 $env:DSH_HOME = "<fresh-home>"
 # 在 <fresh-home>/profiles/web/pnpm-workspace.yaml 追加：
 # overrides:
-#   '@lmzhen/dsh-evolution': 'file:<dist>/lmzhen-dsh-evolution-0.80.0.tgz'
-dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.80.0.tgz
-# 或 host 形态：file:<path>/lmzhen-dsh-evolution-host-0.80.0.tgz
+#   '@lmzhen/dsh-evolution': 'file:<dist>/lmzhen-dsh-evolution-0.83.0.tgz'
+dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.83.0.tgz
+# 或 host 形态：file:<path>/lmzhen-dsh-evolution-host-0.83.0.tgz
 dsh plugin --profile <profile> --dump-config
 ```
 
-本地候选实测（0.80.0，最终 tarball 877,119 B / all 5,395 B / host 4,142 B）：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。真实 0.4 宿主中 doctor/params/review/curator/merge 查询与命令正常；真实模型完成深度复核、整理提名、合并作者三任务（结果经子代理作用域 `evolution_job_submit` 提交；子代理固定 `standard` preset + 作用域 shell deny；PTC/chat 父会话的 deep/nominate 也已通过）。证据、边界与发布结果见 `audits/0.80.0/` 与 `docs/developer/verification.md`。
+本地候选实测（0.83.0，tarball 881,066 B / all 5,760 B / host 4,382 B）：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。0.83.0 使用 DSH 0.4.0-rc.2 精确源码 overlay 构建并打包；真实 0.4.0-rc.2 宿主验收与发布结果在发布前后回填 `audits/0.83.0/` 与 `docs/developer/verification.md`。
 
 ### 2.3 从旧 1.0 home 迁移到 E2 Vault
 

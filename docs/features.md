@@ -1,15 +1,15 @@
 # 功能指南
 
-dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。当前版本 **0.80.0**（原生适配 DSH `0.4.0-rc.1`；npm `next`；DSH `0.3.0-rc.5` 线使用 0.79.0，`latest` 为 0.77.0 / rc.4）；本文以当前源码树为准，两类状态要分开看：
+dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。当前版本 **0.83.0**（原生适配 DSH `0.4.0-rc.2`；npm `next`；DSH `0.4.0-rc.1` 线使用 0.82.0，DSH `0.3.0-rc.5` 线使用 0.79.0，`latest` 为 0.77.0 / rc.4）；本文以当前源码树为准，两类状态要分开看：
 
 - **运行时可用的路径**：由 row 装配并由命令/工具/路由/查询直接触发的行为。本文标为“可用”。
 - **受端口/配置约束或未接的边界**：缺少宿主事件、模型、子代理或会话端口时返回明确的 typed 错误或空结果，不会伪造成功。汇总见[能力边界与明确结果](#能力边界与明确结果)。
 
 写操作都经过同一条 `TxPlan → apply` 写链；需要人审或延迟决策的写入落 `proposal` 表，等待 `/evolution approve` 或工作台。审批默认关闭，所以下文“默认直接写”指 `evolution-approval.enabled=false`。
 
-### 预设与工具过滤（DSH 0.4.0-rc.1 原生语义）
+### 预设与工具过滤（DSH 0.4.0-rc.2 原生语义）
 
-插件不再自己维护“哪些预设要隐藏家族工具”的名单：工具可见性由 DSH 预设的原生 root 决定。`0.4.0-rc.1` 的 `chat` 预设用 `tool-registry-native` 的 `allow: [web_search, web_fetch]` 原生过滤掉家族工具；`standard` / `ptc` / `cordis` 仍可见，`minimal` 按平台默认可见。`skills.usage.sessionScoped` 与 `review.sessionScoped` 使用同一个公开 `tools.get(name, agent)` 探针，探测不通过就跳过 usage 计数与自动复核（分别记 `usage.scoped-probe-miss` / `review.scoped-probe-miss`）；手动命令与工作台不受影响。细节见 [tools.md](tools.md#预设工具可见性与原生过滤)。
+插件不再自己维护“哪些预设要隐藏家族工具”的名单：工具可见性由 DSH 预设的原生 root 决定。`0.4.0-rc.2` 的 `chat` 预设用 `tool-registry-native` 的 `allow: [web_search, web_fetch]` 原生过滤掉家族工具；`standard` / `ptc` / `cordis` 仍可见，`minimal` 按平台默认可见。`skills.usage.sessionScoped` 与 `review.sessionScoped` 使用同一个公开 `tools.get(name, agent)` 探针，探测不通过就跳过 usage 计数与自动复核（分别记 `usage.scoped-probe-miss` / `review.scoped-probe-miss`）；手动命令与工作台不受影响。细节见 [tools.md](tools.md#预设工具可见性与原生过滤)。
 
 ### 能力状态总表
 
@@ -32,7 +32,7 @@ dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，
 
 ### Agency 任务交付（0.80.0，DSH 0.4）
 
-DSH `0.4.0-rc.1` 删除了子代理结构化输出协议（`outputSchema` / `result.structured`）。深度复核、合并作者、整理提名三个任务仍运行在**真实 spawn 子代理**中（保留子代理面板/目录、persona、系统提示、AGENTS.md、委派段、压缩、route/cwd/策略、配额与读证据）；子代理由平台 `spawn` 的独立 `agentPreset` 固定为 **`standard` preset**（不继承 PTC/chat 父预设：PTC 的 `run_code` 嵌套调用在 0.4 会卡住宿主，chat 预设缺少 `skill` 等读工具），结果交付改为：
+DSH `0.4`（`0.4.0-rc.1` 起）删除了子代理结构化输出协议（`outputSchema` / `result.structured`）。深度复核、合并作者、整理提名三个任务仍运行在**真实 spawn 子代理**中（保留子代理面板/目录、persona、系统提示、AGENTS.md、委派段、压缩、route/cwd/策略、配额与读证据）；子代理由平台 `spawn` 的独立 `agentPreset` 固定为 **`standard` preset**（不继承 PTC/chat 父预设：PTC 的 `run_code` 嵌套调用在 0.4 会卡住宿主，chat 预设缺少 `skill` 等读工具），结果交付改为：
 
 - 运行时在 `agent/created` 时给该任务子代理的作用域注入一个 `evolution_job_submit` 工具（父/主 Agent/其它子代理不可见）；子代理用平台的 `skill` 工具读取被点名的技能及其资源，完成后调用一次提交工具，参数为与旧 output 完全相同的对象（`{summary,findings}` / `{target,content,sources,supportFiles?}` / `{summary,nominations}`）。
 - 提交工具内执行完整的旧业务校验（范围、目标/来源匹配、support 路径、非空、256KiB 结果上限）；校验失败作为工具错误返回，模型可修正后再提交；首个合法提交被锁定；成功后调用平台 `exec.concludeTurn()` 收尾。最终 assistant 文本只是摘要，不解析、不用于结果。
