@@ -1,0 +1,55 @@
+### @lmzhen/dsh-evolution@0.83.0
+[
+  {
+    "version": "0.83.0",
+    "dist-tags": {
+      "latest": "0.77.0",
+      "next": "0.83.0"
+    },
+    "dist.integrity": "sha512-r66uqTceOFyHUdSsUGFOvqt5s3oj14nxTiM2EFESMi/KoNSTTjm++rrGuyOdK+xEqRWRS+0zt6/HnF8R3H/Rxg==",
+    "dist.attestations": {
+      "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.83.0",
+      "provenance": {
+        "predicateType": "https://slsa.dev/provenance/v1"
+      }
+    }
+  }
+]
+
+### @lmzhen/dsh-evolution-all@0.83.0
+[
+  {
+    "version": "0.83.0",
+    "dist-tags": {
+      "boot": "0.0.0",
+      "latest": "0.77.0",
+      "next": "0.83.0"
+    },
+    "dist.integrity": "sha512-Etw8xb5fGwpqc2BWxC9fpAEPo2qUZ5ZA9r+xYKpHjhKJnjhBs3X1k55YCmCFPuywzxn44QVOsS2uCK8I4QsrkA==",
+    "dist.attestations": {
+      "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution-all@0.83.0",
+      "provenance": {
+        "predicateType": "https://slsa.dev/provenance/v1"
+      }
+    }
+  }
+]
+
+### @lmzhen/dsh-evolution-host@0.83.0
+[
+  {
+    "version": "0.83.0",
+    "dist-tags": {
+      "latest": "0.77.0",
+      "next": "0.83.0"
+    },
+    "dist.integrity": "sha512-je3y59jwPGvXeQunW8yaKtXokG4NcM59bJbg0V4N0puHHOnLwTt5eQ488xv482EfejjSSfwAJD/X2WIix5cR5w==",
+    "dist.attestations": {
+      "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution-host@0.83.0",
+      "provenance": {
+        "predicateType": "https://slsa.dev/provenance/v1"
+      }
+    }
+  }
+]
+

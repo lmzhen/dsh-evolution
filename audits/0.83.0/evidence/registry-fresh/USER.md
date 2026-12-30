@@ -1,0 +1,1 @@
+User requires changes to DSH plugin review-related code to be verified with the targeted review-executor test and freeze-ledger hash baseline check; treats omitting this as a defect because CI's freeze gate fails.

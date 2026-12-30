@@ -1,13 +1,15 @@
 # 发布 Runbook
 
-## 0.83.0 发布准备记录（DSH 0.4.0-rc.2；待发布 2026-12-30）
+## 0.83.0 发布记录（DSH 0.4.0-rc.2）
 
+- **发布**：发布提交 `d211d280514581213bf3614166324456868df6af`；annotated tag `v0.83.0`（tag object `6b4bc44376ea36415f1144fc71f8b2d46db476e8`，发布后未移动）；GitHub Actions run **52766194640** 整体 `success`（build job `163319071348`、publish job `163321196770`；`npm-publish` environment `20016144300` / deployment `8960642029` 按用户授权批准；分支与标签经 GitHub Git Data API 推送，tree/commit/tag SHA 与本地一致）。三包 `next=0.83.0`、`latest=0.77.0`，均带 SLSA attestations；CI artifact 与 registry `npm pack` 3/3 字节一致（runtime 881,070 B `445605d2…`；all 5,760 B `d95be8fa…`；host 4,382 B `2164b717…`）。
 - 范围：平台线升级 `0.4.0-rc.1` → `0.4.0-rc.2`：`platform-line.json`（version/floor/cohort rc.2、previousAnchor rc.1）、根/三包 version `0.83.0`、`engines.dsh` rc.2、依赖由 prepare-release 改写精确 rc.2、`verify-platform-contract` 期望版本 rc.2、expiry target 0.83.0（`migrate-v1-e2` 续期至 `0.84.0`）、gen/freeze ledger/gates 元数据、README/文档刷新到 0.83.0/rc.2；无业务代码改动。
 - 上游：DSH tag `dsh-v0.4.0-rc.2`（commit `29eacede0b60be1d4943f53ab40854d55a207ffd`）；rc.2 相对 rc.1 平台包源码仅 10 个文件变化（ui-chat/ui-layout/ui-sidebar/ui-sidebar-right 内部 UI、file-operations POSIX 0644），448 个 package.json 仅版本号变化；G05 对 rc.2 精确源码 0 violations（12 锚点）。
 - 本地验证：全量 666/666 tests、G01–G08 8/8 PASS（G05 rc.2 live 12 checks、G07 25/25、G08 3/3 tarballs files 348/13/13）、freeze 130/130、assets exit 0、rc.2 overlay `build-lib` exit 0、`prepare-release 0.83.0` 0 audit violation；本地 tarball runtime 881,066 B / all 5,760 B / host 4,382 B（sha 见 `audits/0.83.0/evidence/logs/tarballs-sha256.txt`）。
 - 独立审查（仅 P0/P1）：上下文独立子智能体 **PASS — no P0/P1 found**（`audits/0.83.0/INDEPENDENT-PRINCIPLES-REVIEW.md`）；此前 3 项文档/证据 P1 已逐条修正并复验关闭。
 - 本地 rc.2 真实宿主：DSH CLI `0.4.0-rc.2` + 隔离 profile `lab083` 安装本地 all@0.83.0，`--dump-config` 12 行；真实模型 aux run `run_94675593d5264faf` completed（`skill_manage create dsh-review-change-verification`、cacheMiss=false、ratio 0.9262、3 请求/4 工具），父会话 1 turn、`REVIEW_SOURCED=[]`；证据 `audits/0.83.0/evidence/lab-rc2/`。
-- 待发布后回填：提交/tag、GitHub Actions run 与 npm-publish 批准、CI artifact 与 registry 字节对照、registry fresh 0.83.0 安装 + 真实模型验收、生产 Web 升级结果。
+- registry fresh（rc.2 CLI、隔离 `home-pub-083`/profile `labweb`）：从 registry 安装 all/runtime 0.83.0，12 行；真实模型 aux run `run_750755462abf4419` completed（6 请求/6 工具，`memory add user` + `skill_manage create dsh-review-change-verification` 落盘 commit seq 1/2，`cacheMiss=false`、ratio 0.9335；两次 `glob` not-allowed），父会话 1 turn、`REVIEW_SOURCED=[]`；证据 `audits/0.83.0/RELEASE-EVIDENCE.md` 与 `audits/0.83.0/evidence/registry-fresh/`。
+- 边界：生产 Web 宿主当前仍为 DSH 0.4.0-rc.1 / 插件 0.82.0，未升级（0.83.0 需 rc.2）；桌面端未触碰（waived）；长会话 v4-pro 新协议端到端未单独重跑；G09–G12 未签、G11 历史夹具 FAIL。
 
 ## 0.82.0 发布记录（DSH 0.4.0-rc.1）
 

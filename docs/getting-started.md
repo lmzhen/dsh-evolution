@@ -21,10 +21,10 @@
 
 ### 2.1 从 npm 安装（推荐）
 
-`0.83.0`（待发布）适配 DSH `0.4.0-rc.2`，发布后进入 npm `next`（`@lmzhen/dsh-evolution-all` / `-host`；三包版本一致）：
+`0.83.0` 适配 DSH `0.4.0-rc.2`，已发布到 npm `next`（`@lmzhen/dsh-evolution-all` / `-host`；三包版本一致）：
 
 ```bash
-# DSH 0.4.0-rc.2（0.83.0 发布后）
+# DSH 0.4.0-rc.2（npm next 的 0.83.0）
 dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.83.0 --save-exact
 # 或仅宿主自动化（all/host 互斥，先卸 all 再装 host）
 dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.83.0 --save-exact
@@ -64,7 +64,7 @@ dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.83.0.t
 dsh plugin --profile <profile> --dump-config
 ```
 
-本地候选实测（0.83.0，tarball 881,066 B / all 5,760 B / host 4,382 B）：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。0.83.0 使用 DSH 0.4.0-rc.2 精确源码 overlay 构建并打包；真实 0.4.0-rc.2 宿主验收与发布结果在发布前后回填 `audits/0.83.0/` 与 `docs/developer/verification.md`。
+本地构建实测（0.83.0，本地 tarball 881,066 B / all 5,760 B / host 4,382 B；CI/registry runtime 881,070 B，以 CI/registry 为准）：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。0.83.0 使用 DSH 0.4.0-rc.2 精确源码 overlay 构建并打包，已发布 npm `next`；本地 rc.2 宿主与 registry fresh（隔离 profile）真实模型辅助复核均通过：`skill_manage create dsh-review-change-verification`、memory 写入、`cacheMiss=false`、父会话无污染。证据见 `audits/0.83.0/` 与 `docs/developer/verification.md`。
 
 ### 2.3 从旧 1.0 home 迁移到 E2 Vault
 

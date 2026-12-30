@@ -1,0 +1,11 @@
+0.83.0 registry fresh acceptance (2026-12-30, DSH 0.4.0-rc.2)
+- Fresh isolated DSH_HOME: D:\dsh\_lab\aux-probe\home-pub-083; profile labweb (only cordis.patch.yml/cordis.yml seeded; no evolution packages in profile before install).
+- Installed from registry with rc2 CLI: node <rc2 bin> plugin --profile labweb add @lmzhen/dsh-evolution-all@0.83.0 --save-exact (log: logs/pub083-plugin-add.log).
+- Installed: @lmzhen/dsh-evolution-all 0.83.0 + @lmzhen/dsh-evolution 0.83.0 (engines.dsh=0.4.0-rc.2); profile-package.json dependency \"0.83.0\"; --dump-config 12 evolution rows (logs/dump-config-pub083.log).
+- Host: DSH 0.4.0-rc.2 CLI, profile labweb, port 50861, real model deepseek-official/deepseek-flash, standard preset.
+- Parent session: session-03403f77-bf17-421a-9ecb-0d452578d766; 1 turn, 2 assistant messages, REVIEW_SOURCED=[] (logs/pub083-parent-analysis.txt).
+- Aux run: run_750755462abf4419 completed, kind combined, trigger cadence; 6 requests / 6 tool calls; usage input 2046 / output 2363 / cacheRead 98304 / cacheWrite 0; cacheMiss=false; cacheReuseRatio=0.9335; memoryChanged=true; skillsChanged=[dsh-review-change-verification].
+- Actions: skill_manage list ok; skill_manage inspect dsh-doc error (absent in fresh home); skill_search ok x2; glob not-allowed x2 (review execution allowlist blocks shell/fs tools); memory add user ok; skill_manage create ok.
+- Vault commits: seq 1 memory/USER.md (blob 4a5f4ff10e3d675f5983f6fce2b18a537ce1cdc3e547cf41e3bba7a3a1838821, 214 B); seq 2 skills/dsh-review-change-verification/SKILL.md (blob 838471b7211a468825ca4faa8d26ce1a3677db719b61aa7380c4c0adf4e59c76, 1098 B).
+- Materialized: home-pub-083/evolution/skills/dsh-review-change-verification/SKILL.md (1098 B); home-pub-083/memories/USER.md (214 B).
+- CI artifact vs registry npm pack: 3/3 byte-identical (ci-vs-registry-sha256.txt).

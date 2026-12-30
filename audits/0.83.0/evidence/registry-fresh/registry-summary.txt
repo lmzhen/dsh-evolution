@@ -1,0 +1,11 @@
+0.83.0 registry verification (2026-12-30)
+release run: 52766194640 (success)
+build job: 163319071348; publish job: 163321196770; deployment: 8960642029; environment: npm-publish (20016144300)
+CI artifact evolution-dist vs npm pack @0.83.0 (downloaded from registry):
+lmzhen-dsh-evolution-0.83.0.tgz ci=881070 445605d2805872feb377f7dccf30e97f2bb89d3ccccf03a3fa5cdc36712ce09e registry=881070 445605d2805872feb377f7dccf30e97f2bb89d3ccccf03a3fa5cdc36712ce09e match=True
+lmzhen-dsh-evolution-all-0.83.0.tgz ci=5760 d95be8fa43a32545c60b8d8fee6d716307b6a3d20c54d03b0c924c1727977316 registry=5760 d95be8fa43a32545c60b8d8fee6d716307b6a3d20c54d03b0c924c1727977316 match=True
+lmzhen-dsh-evolution-host-0.83.0.tgz ci=4382 2164b71781d77dc22c2c89415c49b161c0b9df66f45c7b09b532f547f09dced5 registry=4382 2164b71781d77dc22c2c89415c49b161c0b9df66f45c7b09b532f547f09dced5 match=True
+dist-tags:
+@lmzhen/dsh-evolution latest=0.77.0 next=0.83.0
+@lmzhen/dsh-evolution-all boot=0.0.0 latest=0.77.0 next=0.83.0
+@lmzhen/dsh-evolution-host latest=0.77.0 next=0.83.0

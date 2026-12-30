@@ -1,6 +1,6 @@
 # 0.83.0 平台线升级实现与验证证据
 
-- 日期：2026-12-30；状态：候选实现与本地验证完成，待发布。
+- 日期：2026-12-30；状态：**已发布**（tag `v0.83.0`）；发布证据见 [RELEASE-EVIDENCE.md](RELEASE-EVIDENCE.md)。
 - 上游：DSH **0.4.0-rc.2**（tag `dsh-v0.4.0-rc.2`，commit `29eacede0b60be1d4943f53ab40854d55a207ffd`）；官方源码包 `tag-ghproxy.tar.gz` 58,180,891 B，sha256 `030fb396ba6147adb8c4a1a6861fd848cdef604b8234417d857eca00b54311f8`，解压于 `D:\dsh\_lab\dsh-040-rc2-source\extract\deepseek-harness-dsh-v0.4.0-rc.2`（与 GitHub tag tree 逐文件核对，`packages/**` 源码一致，差异仅符号链接/3 个 Windows `.cmd` 包装文件）。
 - 家族版本：`0.83.0`（根/三包/`FAMILY_VERSION`/`RELEASE_VERSION`/gen-registry/expiry registry/freeze ledger）。`v0.82.0` tag 未移动。
 - 上游变化：[upstream-rc2-changes.txt](evidence/logs/upstream-rc2-changes.txt) — rc.1→rc.2 共 587 个文件；平台包源码仅 10 个文件：
@@ -39,7 +39,7 @@
 - 装配：`--dump-config` 确认 12 个 `@lmzhen/dsh-evolution` 行（runtime、memory、skills、skill-authoring、skill-search、skill-health、review、evolution-approval、curator、merge、maintenance、ui）；review 行 `reviewMode=aux`、`reviewNotice=errors`、`reviewWakeInject=true`、`reviewMaxRounds=12`、`reviewMaxToolCalls=50`（[dump-config-083rc2.log](evidence/lab-rc2/logs/dump-config-083rc2.log)）。
 - 真实模型辅助复核写技能：父会话 `session-8bba2fe2-7f42-4a5e-97bf-23c99900297f` 只读 `hello.txt` 并教授“DSH 插件修改 review 代码后须跑定向测试并核对 freeze ledger 哈希”的可复用流程；aux run `run_94675593d5264faf` `completed`（kind combined、trigger cadence），3 次请求 / 4 次工具调用，usage input 1350 / output 1927 / cacheRead 44800 / cacheWrite 0，`cacheMiss=false`、`cacheReuseRatio=0.9262`；`skillsChanged=["dsh-review-change-verification"]`、`memoryChanged=false`；动作：`skill_manage list` ok、`skill_manage inspect dsh-doc` error（隔离全新 home 无该技能）、`skill_search` ok、`skill_manage create dsh-review-change-verification` ok（[083rc2-write.report.json](evidence/lab-rc2/logs/083rc2-write.report.json)、[083rc2-write.driver.log](evidence/lab-rc2/logs/083rc2-write.driver.log)）。
 - 落盘与父会话无污染：Vault commit seq 1 创建 `skills/dsh-review-change-verification/SKILL.md`（blob `acb7a2f6…`，988 B），物化于 `home-083-rc2/evolution/skills/dsh-review-change-verification/SKILL.md`（副本 [dsh-review-change-verification.SKILL.md](evidence/lab-rc2/dsh-review-change-verification.SKILL.md)）；父会话 1 turn、2 条 assistant 消息、`REVIEW_SOURCED=[]`（[083rc2-parent-analysis.txt](evidence/lab-rc2/logs/083rc2-parent-analysis.txt)、[session.v4.jsonl.zstd](evidence/lab-rc2/session-8bba2fe2-7f42-4a5e-97bf-23c99900297f.session.v4.jsonl.zstd)）。证据索引 [evidence/lab-rc2/README.txt](evidence/lab-rc2/README.txt)。
-- 发布后 registry fresh 0.83.0 安装 + 真实模型验收见发布后回填的 `RELEASE-EVIDENCE.md`。
+- registry fresh 0.83.0 安装 + 真实模型验收结果见 [RELEASE-EVIDENCE.md](RELEASE-EVIDENCE.md) §3 与 [evidence/registry-fresh/README.txt](evidence/registry-fresh/README.txt)。
 
 ## 4. 未验/边界
 

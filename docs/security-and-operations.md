@@ -51,4 +51,4 @@
 
 - 无加密、无多用户隔离、无跨宿主网络鉴权；依赖平台宿主准入。
 - 尚无自动 GC/归档保留执行器；`archiveRetention`/`skillVersionKeep` 仅为配置与读模型语义，不要依赖自动清理。
-- 0.77.0（rc.4，npm `latest`）已发布并完成独立复核、CI OIDC/provenance 与 registry fresh profile 真机验收（真实 1.0 home 演练沿用 0.71.0 结论）；0.79.0（rc.5）已完成复核与 registry fresh 验收，见 `audits/0.79.0/`；0.80.0（DSH 0.4.0-rc.1）历史见 `audits/0.80.0/`；0.82.0（DSH 0.4.0-rc.1，npm `next`）的 review 修复与验收见 `audits/0.82.0/`；**0.83.0（DSH 0.4.0-rc.2，待发布）** 的当前证据见 `audits/0.83.0/IMPLEMENTATION-EVIDENCE.md` 与 [developer/release-runbook.md](developer/release-runbook.md) 0.83.0 节（发布后回填发布结果）；0.78.0（rc.5）历史记录见 `audits/0.78.0/`。
+- 0.77.0（rc.4，npm `latest`）已发布并完成独立复核、CI OIDC/provenance 与 registry fresh profile 真机验收（真实 1.0 home 演练沿用 0.71.0 结论）；0.79.0（rc.5）已完成复核与 registry fresh 验收，见 `audits/0.79.0/`；0.80.0（DSH 0.4.0-rc.1）历史见 `audits/0.80.0/`；0.82.0（DSH 0.4.0-rc.1）的 review 修复与验收见 `audits/0.82.0/`；**0.83.0（DSH 0.4.0-rc.2，npm `next`）** 的发布与验收见 `audits/0.83.0/RELEASE-EVIDENCE.md`、`IMPLEMENTATION-EVIDENCE.md` 与 [developer/release-runbook.md](developer/release-runbook.md) 0.83.0 节；0.78.0（rc.5）历史记录见 `audits/0.78.0/`。

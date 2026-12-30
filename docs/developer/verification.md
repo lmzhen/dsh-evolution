@@ -1,15 +1,17 @@
 # 当前验收台账
 
-本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-30（0.83.0 平台线升级到 DSH 0.4.0-rc.2 候选：本地测试/门禁/构建/打包通过，待真实 rc.2 宿主验收与发布回填；证据见 `audits/0.83.0/`）。
+本页记录**当前工作树**的验证状态，以 `packages/scripts/verify-budget.mjs`、`run-gates` 与真实命令输出为准。最后更新：2026-12-30（0.83.0 已发布并完成 CI/registry fresh/真实 rc.2 宿主验收；证据见 `audits/0.83.0/`）。
 
-## 0.83.0（DSH 0.4.0-rc.2；候选，待发布 2026-12-30）
+## 0.83.0（DSH 0.4.0-rc.2；已发布 2026-12-30）
 
+- **发布结果**：发布提交 `d211d280514581213bf3614166324456868df6af`；annotated tag `v0.83.0`（tag object `6b4bc44376ea36415f1144fc71f8b2d46db476e8`，发布后未移动）；GitHub Actions run **52766194640** 整体 `success`（build job `163319071348`、publish job `163321196770`；`npm-publish` environment `20016144300` / deployment `8960642029` 按用户授权批准；因 `github.com:443` 不可直连，分支与标签经 GitHub Git Data API 推送，tree/commit/tag SHA 与本地一致）。三包 `next=0.83.0`、`latest=0.77.0`（all 另有 `boot=0.0.0`），均带 SLSA attestations；CI artifact 与 registry `npm pack` 3/3 字节一致（runtime 881,070 B sha `445605d2…`；all 5,760 B `d95be8fa…`；host 4,382 B `2164b717…`；本地 Windows runtime 881,066 B 差 4 B，以 CI/registry 为准）。
 - 范围：只做平台线升级 `0.4.0-rc.1` → `0.4.0-rc.2`：`platform-line.json` version/floor/cohort、根/三包 version `0.83.0`、`engines.dsh` rc.2、prepare-release 平台依赖精确 rc.2、`verify-platform-contract` 期望版本 rc.2、expiry target 0.83.0（migrator `migrate-v1-e2` 续期至 `0.84.0`）、gen/freeze ledger/gates 元数据；文档更新到 0.83.0/rc.2。无产品业务代码改动。
 - 上游源码：tag `dsh-v0.4.0-rc.2`（commit `29eacede0b60be1d4943f53ab40854d55a207ffd`），官方源码包 sha256 `030fb396…` 已下载并逐文件核对；rc.2 相对 rc.1 仅 10 个平台包源码文件变化（ui-chat/ui-layout/ui-sidebar/ui-sidebar-right 内部 UI；file-operations POSIX 0644 行为），448 个包仅版本号变化；G05 对 rc.2 精确源码 **0 violations**、12 锚点内容检查通过（期望版本已同步为 rc.2）。
 - 本地验证：rc.2 精确源码 overlay `build-lib` exit 0；`prepare-release 0.83.0` exit 0（runtime **881,066 B** sha `849126d4…` / all **5,760 B** `d95be8fa…` / host **4,382 B** `2164b717…`，manifest platformLine rc.2）；全量 **666 tests / 666 pass / 0 fail / 0 skip**（[full-tests.log](../../audits/0.83.0/evidence/logs/tests-full-083.log)）；G01–G08 **8/8 PASS**（G05 rc.2 live 12 checks、G07 25/25、G08 3/3 tarballs files 348/13/13 all=12/host=8；[gates-G01-G08.log](../../audits/0.83.0/evidence/logs/gates-G01-G08-083.log)）；freeze 130/130、assets exit 0。
 - 独立审查（仅 P0/P1）：上下文独立子智能体 **PASS — no P0/P1 found**（`audits/0.83.0/INDEPENDENT-PRINCIPLES-REVIEW.md`）；P2 观察保留（文档中旧基线数字、scripts README 注释措辞、release.yml 旧步骤名等，不阻塞发布）。
 - 本地 rc.2 真实宿主验收：DSH CLI `0.4.0-rc.2` + 隔离 profile `lab083` 安装本地 0.83.0 all tarball，`--dump-config` 12 行；真实模型 `deepseek-flash`（standard）aux run `run_94675593d5264faf` completed（3 请求/4 工具调用，`skill_manage create dsh-review-change-verification` 落盘 commit seq 1，`cacheMiss=false`、ratio 0.9262），父会话 1 turn、`REVIEW_SOURCED=[]`；证据 `audits/0.83.0/evidence/lab-rc2/`。
-- 待回填：CI 发布、registry fresh 0.83.0 安装 + 真实模型验收、生产 Web 升级结果（生产 Web 当前宿主为 DSH 0.4.0-rc.1，0.83.0 要求 rc.2）。
+- registry fresh（DSH 0.4.0-rc.2 CLI、隔离 `home-pub-083`/profile `labweb`，`plugin add @lmzhen/dsh-evolution-all@0.83.0 --save-exact` 从 registry 安装）：installed all/runtime `0.83.0`（engines rc.2）、`--dump-config` 12 行；真实模型 aux run `run_750755462abf4419` completed（6 请求/6 工具，`memory add user` 与 `skill_manage create dsh-review-change-verification` 落盘 commit seq 1/2，`cacheMiss=false`、ratio 0.9335；两次 `glob` 被 review allowlist 拒绝为 not-allowed），父会话 1 turn、`REVIEW_SOURCED=[]`；证据 `audits/0.83.0/evidence/registry-fresh/`。
+- 未验/边界：生产 Web 宿主当前仍为 DSH 0.4.0-rc.1（插件 0.82.0），0.83.0 需 rc.2，本轮未升级生产 Web；桌面端未触碰（waived）；长会话 v4-pro 新协议端到端未单独重跑；G09–G12 未签、G11 历史夹具 FAIL。
 
 ## 0.82.0（DSH 0.4.0-rc.1；已发布 2026-12-29）
 

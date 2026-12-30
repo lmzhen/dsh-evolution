@@ -24,7 +24,7 @@ dsh-evolution 是 DeepSeek Harness（DSH）的能力进化插件：把项目事�
 | 设置 | 8 张 namespace 卡 + 独立 policy 层 | 7 张行卡（44 E3）+ 行配置；policy 字段分配到行；`/evolution params` 只读 99 项 |
 | 数据 | 旧 home 原地演进 | 一次性 `evolve-migrate`（plan/stage/verify/switch/rollback）；0.69 旧管线已删除 |
 
-本文档描述的是当前源码树的真实状态。**当前源码树版本 0.83.0（待发布）**（2026-12-30；原生适配 DSH `0.4.0-rc.2`；npm `next` 发布通道）；DSH `0.4.0-rc.1` 线使用 0.82.0，DSH `0.3.0-rc.5` 线使用 0.79.0，DSH `0.3.0-rc.4` 线使用 npm `latest` 0.77.0。0.83.0 只做平台线升级：`0.4.0-rc.1` → `0.4.0-rc.2`，同步 `engines.dsh`、平台契约锚点、expiry 与 freeze 元数据；0.82.0 将 review aux 请求改为父前缀精确扩展（仅末尾追加 review user 指令、文本 JSON 完成协议、一次更正、`cacheMiss`/`cacheReuseRatio`），0.81.0 修复冻结父前缀与通知自激，0.80.0 完成内部执行架构重设（`src/agency/` 取代旧 `src/jobs/`）；产品命令、配置、页面、工具动作、审批、白名单、上下文与迁移器不变。验证、发布证据与未验证边界见 [developer/verification.md](developer/verification.md)、`audits/0.83.0/IMPLEMENTATION-EVIDENCE.md`（发布后回填 `audits/0.83.0/RELEASE-EVIDENCE.md`）；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1）。
+本文档描述的是当前源码树的真实状态。**当前版本 0.83.0**（2026-12-30 发布；原生适配 DSH `0.4.0-rc.2`；npm `next` 发布通道）；DSH `0.4.0-rc.1` 线使用 0.82.0，DSH `0.3.0-rc.5` 线使用 0.79.0，DSH `0.3.0-rc.4` 线使用 npm `latest` 0.77.0。0.83.0 只做平台线升级：`0.4.0-rc.1` → `0.4.0-rc.2`，同步 `engines.dsh`、平台契约锚点、expiry 与 freeze 元数据；0.82.0 将 review aux 请求改为父前缀精确扩展（仅末尾追加 review user 指令、文本 JSON 完成协议、一次更正、`cacheMiss`/`cacheReuseRatio`），0.81.0 修复冻结父前缀与通知自激，0.80.0 完成内部执行架构重设（`src/agency/` 取代旧 `src/jobs/`）；产品命令、配置、页面、工具动作、审批、白名单、上下文与迁移器不变。验证、发布证据与未验证边界见 [developer/verification.md](developer/verification.md)、`audits/0.83.0/IMPLEMENTATION-EVIDENCE.md` 与 `audits/0.83.0/RELEASE-EVIDENCE.md`；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1）。
 
 ## 三个包
 
@@ -57,7 +57,7 @@ host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false
 
 ## 安装与升级入口
 
-- 新装：见 [getting-started.md](getting-started.md)。**0.83.0（待发布）** 适配 DSH `0.4.0-rc.2`；发布后从 npm `next` 安装 `@lmzhen/dsh-evolution-all@0.83.0` 或 `-host@0.83.0`；DSH `0.4.0-rc.1` 用户使用 `@0.82.0`；DSH `0.3.0-rc.5` 用户使用 `@0.79.0`；DSH `0.3.0-rc.4` 用户使用 npm `latest` 的 `0.77.0`。all 12 行、host 8 行；发布证据见 `audits/0.83.0/`。
+- 新装：见 [getting-started.md](getting-started.md)。**0.83.0** 适配 DSH `0.4.0-rc.2`；从 npm `next` 安装 `@lmzhen/dsh-evolution-all@0.83.0` 或 `-host@0.83.0`；DSH `0.4.0-rc.1` 用户使用 `@0.82.0`；DSH `0.3.0-rc.5` 用户使用 `@0.79.0`；DSH `0.3.0-rc.4` 用户使用 npm `latest` 的 `0.77.0`。all 12 行、host 8 行；发布证据见 `audits/0.83.0/RELEASE-EVIDENCE.md`。
 - 从旧 1.0 home 迁移：先停旧宿主，运行 `evolve-migrate plan` 检查报告，再依次 `stage`、`verify`、`switch`；回滚用 `rollback --receipt`，步骤见 [migration.md](migration.md)。
 - 1.0 运行时不读取旧目录；旧 home 请只通过迁移器处理。
 
@@ -79,7 +79,7 @@ host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false
 
 ## 当前边界
 
-- **当前 npm 发布线**：`next` 当前为三包 **0.82.0**（DSH 0.4.0-rc.1；证据见 `audits/0.82.0/`）；本版 **0.83.0**（DSH 0.4.0-rc.2）发布后替换 `next`（发布前验收证据见 `audits/0.83.0/`）；`latest` 仍为 **0.77.0**（DSH 0.3.0-rc.4；证据见 `audits/0.77.0/`）；0.79.0（模型白名单模式）是 DSH 0.3.0-rc.5 线（证据见 `audits/0.79.0/`）。DSH 0.4.0-rc.1 用户安装 `@0.82.0`；rc.5 用户安装 `@0.79.0`；rc.4 用户固定 `@0.77.0`；DSH 0.4.0-rc.2 用户在 0.83.0 发布后安装 `@0.83.0`。0.83.0 的未验证边界见 [developer/verification.md](developer/verification.md)。桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），真实桌面未验。
+- **当前 npm 发布线**：`next` 为三包 **0.83.0**（DSH 0.4.0-rc.2；发布与验收证据见 `audits/0.83.0/RELEASE-EVIDENCE.md`）；0.82.0 是 DSH 0.4.0-rc.1 线（证据见 `audits/0.82.0/`）；`latest` 仍为 **0.77.0**（DSH 0.3.0-rc.4；证据见 `audits/0.77.0/`）；0.79.0（模型白名单模式）是 DSH 0.3.0-rc.5 线（证据见 `audits/0.79.0/`）。DSH 0.4.0-rc.2 用户安装 `@0.83.0`；rc.1 用户安装 `@0.82.0`；rc.5 用户安装 `@0.79.0`；rc.4 用户固定 `@0.77.0`。0.83.0 的未验证边界见 [developer/verification.md](developer/verification.md)。桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），真实桌面未验。
 - **迁移器**：0.69 旧迁移管线与 `migrate home` 已按 DCR-21 删除；1.0 源使用 `evolve-migrate`，保留 receipts/backup 直到确认无需回滚。
 - **已接与未接边界**：review aux 的 parent/model/tool 端口、merge 作者（live-session `merge.author` Agency 子代理任务+Proposal；0.80 通过内部 `evolution_job_submit` 提交）、AuxModel 复核/提名、`/evolution offload|condense`、curator LLM/consolidate/restore、review/learn inject、自动 turnEnd→inject、记忆自动注入、maintenance handoff 注入与 curator 自动 tick 均已接；归档技能已进入 Web `history.skills`/`skills.detail` 并可 restore；无平台 subagent/llm 时会话返回 `NEEDS_LIVE_SESSION` 或 typed 说明。仍未接：桌面真机验收；旧内核 GC/备份/重建接口已删除（E2 Vault retention/backup 待切 runtime）；0.80 的 PTC/chat 任务子代理、旧功能全链路 0.4 与 A/B 见 verification 的未验证项。逐项见 [features.md](features.md)。
 - **旧数据默认不复制**：旧 0.69 迁移管线已按 DCR-21 删除；1.0 旧 home 仅由 `evolve-migrate` 离线导入 E2 Vault，旧 `domain-map.json`、`projection-journal.json`、`view-snapshots.json`、`.root-migration.json` 不导入。
